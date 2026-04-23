@@ -1,0 +1,47 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Navigate, Route, BrowserRouter as Router, Routes } from 'react-router-dom';
+import { AppShell } from './components/app-shell';
+import { AuthPage } from './pages/auth-page';
+import { EventDetailPage } from './pages/event-detail-page';
+import { EventsPage } from './pages/events-page';
+import { ProfilePage } from './pages/profile-page';
+import { TransportPage } from './pages/transport-page';
+import { useAppStore } from './store/app-store';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+function ProtectedRoutes() {
+  const token = useAppStore((state) => state.token);
+
+  if (!token) {
+    return <Navigate to="/auth" replace />;
+  }
+
+  return <AppShell />;
+}
+
+export default function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <Router future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>
+        <Routes>
+          <Route path="/auth" element={<AuthPage />} />
+          <Route element={<ProtectedRoutes />}>
+            <Route path="/" element={<Navigate to="/profile" replace />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/transport" element={<TransportPage />} />
+            <Route path="/events" element={<EventsPage />} />
+            <Route path="/events/:eventId" element={<EventDetailPage />} />
+          </Route>
+        </Routes>
+      </Router>
+    </QueryClientProvider>
+  );
+}

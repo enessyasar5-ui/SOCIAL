@@ -1,0 +1,103 @@
+import { useEffect } from 'react';
+import axios from 'axios';
+import { Outlet, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { fetchProfile } from '../lib/api';
+import { useAppStore } from '../store/app-store';
+import { BottomNav } from './bottom-nav';
+
+export function AppShell() {
+  const navigate = useNavigate();
+  const token = useAppStore((state) => state.token);
+  const mode = useAppStore((state) => state.mode);
+  const theme = useAppStore((state) => state.theme);
+  const profile = useAppStore((state) => state.profile);
+  const setMode = useAppStore((state) => state.setMode);
+  const setProfile = useAppStore((state) => state.setProfile);
+  const logout = useAppStore((state) => state.logout);
+
+  const profileQuery = useQuery({
+    queryKey: ['profile'],
+    queryFn: fetchProfile,
+    enabled: Boolean(token),
+    retry: 1,
+  });
+
+  useEffect(() => {
+    const status = axios.isAxiosError(profileQuery.error) ? profileQuery.error.response?.status : undefined;
+
+    if (status === 401 || status === 403) {
+      logout();
+      navigate('/auth', { replace: true });
+    }
+  }, [logout, navigate, profileQuery.error]);
+
+  useEffect(() => {
+    if (profileQuery.data) {
+      setProfile(profileQuery.data);
+      const backendMode = profileQuery.data.activeContext === 'COMPANY' ? 'corporate' : 'individual';
+      if (backendMode !== mode) {
+        setMode(backendMode);
+      }
+    }
+  }, [mode, profileQuery.data, setMode, setProfile]);
+
+  const resolvedProfile = profile ?? profileQuery.data ?? null;
+
+  const shellTheme =
+    mode === 'corporate'
+      ? 'corporate bg-[var(--corp-bg)] text-white'
+      : theme === 'dark'
+        ? 'dark-mode bg-[var(--koyu-zemin)] text-white'
+        : 'bg-[var(--zemin)] text-[var(--baslik)]';
+
+  if (profileQuery.isLoading && !resolvedProfile) {
+    return (
+      <div className={`min-h-screen ${shellTheme}`}>
+        <div className="mx-auto flex min-h-screen max-w-[480px] items-center justify-center px-4">
+          <div className="w-full rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-6 text-center">
+            <p className="text-sm text-[var(--altmetin)]">Uygulama hazirlaniyor...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (profileQuery.error && !resolvedProfile) {
+    return (
+      <div className={`min-h-screen ${shellTheme}`}>
+        <div className="mx-auto flex min-h-screen max-w-[480px] items-center justify-center px-4">
+          <div className="w-full rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-6 text-center">
+            <p className="text-sm text-[var(--altmetin)]">
+              Backend baglantisi bekleniyor. Profil akisi acilinca sayfa kendini toparlayacak.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`min-h-screen transition-colors duration-200 ${shellTheme}`}>
+      <div className="mx-auto min-h-screen max-w-[480px] px-4 pb-[76px] pt-3">
+        <header className="mb-4 flex items-center justify-between text-xs text-[var(--baslik)]">
+          <span>9:41</span>
+          {mode === 'corporate' ? (
+            <div className="flex items-center gap-2 rounded-full border border-[var(--kenar)] px-3 py-1">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--kiremit)] text-[10px] font-semibold text-white">
+                {resolvedProfile?.companyName?.slice(0, 1) ?? 'K'}
+              </span>
+              <span className="text-[11px]">{resolvedProfile?.companyName ?? 'Sirket'} kilitli</span>
+            </div>
+          ) : (
+            <span>100%</span>
+          )}
+        </header>
+
+        <Outlet context={{ profile: resolvedProfile }} />
+      </div>
+
+      <BottomNav />
+    </div>
+  );
+}

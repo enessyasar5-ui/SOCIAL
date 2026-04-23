@@ -1,0 +1,46 @@
+package com.startup.social.controller;
+
+import com.startup.social.dto.DriverApplicationRequestDTO;
+import com.startup.social.dto.DriverPointRedemptionRequestDTO;
+import com.startup.social.dto.DriverProfileResponseDTO;
+import com.startup.social.entity.DriverApplicationStatus;
+import com.startup.social.service.DriverService;
+import com.startup.social.service.UserService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Locale;
+
+@RestController
+@RequestMapping("/api/drivers")
+public class DriverController {
+
+    private final DriverService driverService;
+    private final UserService userService;
+
+    public DriverController(DriverService driverService, UserService userService) {
+        this.driverService = driverService;
+        this.userService = userService;
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<DriverProfileResponseDTO> myProfile() {
+        return ResponseEntity.ok(driverService.getMyProfile(userService.getCurrentUser()));
+    }
+
+    @PostMapping("/applications")
+    public ResponseEntity<DriverProfileResponseDTO> apply(@RequestBody DriverApplicationRequestDTO request) {
+        return ResponseEntity.ok(driverService.apply(userService.getCurrentUser(), request));
+    }
+
+    @PatchMapping("/applications/{id}/status")
+    public ResponseEntity<DriverProfileResponseDTO> updateStatus(@PathVariable Long id, @RequestParam String status) {
+        DriverApplicationStatus nextStatus = DriverApplicationStatus.valueOf(status.toUpperCase(Locale.ROOT));
+        return ResponseEntity.ok(driverService.updateStatus(id, nextStatus));
+    }
+
+    @PostMapping("/me/point-redemptions")
+    public ResponseEntity<DriverProfileResponseDTO> redeemPoints(@RequestBody DriverPointRedemptionRequestDTO request) {
+        return ResponseEntity.ok(driverService.redeemPoints(userService.getCurrentUser(), request));
+    }
+}

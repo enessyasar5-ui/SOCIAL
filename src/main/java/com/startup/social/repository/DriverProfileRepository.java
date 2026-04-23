@@ -1,0 +1,12 @@
+package com.startup.social.repository;
+
+import com.startup.social.entity.DriverProfile;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.EntityGraph;
+
+import java.util.Optional;
+
+public interface DriverProfileRepository extends JpaRepository<DriverProfile, Long> {
+    @EntityGraph(attributePaths = "vehicleProfile")
+    Optional<DriverProfile> findByUserId(Long userId);
+}

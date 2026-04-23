@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+:root {
+  --zemin: #F9F6F0;
+  --kart: #EFECE6;
+  --kenar: #D1CCC5;
+  --baslik: #2D2A26;
+  --altmetin: #5C5852;
+  --kiremit: #D96C4A;
+  --adacayi: #7A8B76;
+  --koyu-zemin: #1C1A17;
+  --koyu-kart: #2A2723;
+  --corp-bg: #1C2A3A;
+  --corp-accent: #2A4A6A;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: var(--zemin);
+  color: var(--baslik);
+}
+
+.leaflet-container {
+  height: 100%;
+  width: 100%;
+  background: #d8e2e7;
+  font-family: inherit;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--kart);
+  color: var(--baslik);
+  box-shadow: none;
+}
+
+.leaflet-popup-content {
+  margin: 10px 12px;
+}
+
+.leaflet-control-zoom {
+  border: 1px solid var(--kenar) !important;
+  border-radius: 8px !important;
+  overflow: hidden;
+  box-shadow: none !important;
+}
+
+.leaflet-control-zoom a {
+  background: var(--kart) !important;
+  color: var(--baslik) !important;
+  border-bottom: 1px solid var(--kenar) !important;
+}
+
+.leaflet-control-zoom a:last-child {
+  border-bottom: 0 !important;
+}
+
+.leaflet-tooltip {
+  border: 1px solid var(--kenar);
+  border-radius: 8px;
+  background: var(--kart);
+  box-shadow: none;
+  color: var(--baslik);
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.corporate {
+  --baslik: #F5F2EC;
+  --altmetin: #C4CED9;
+  --kart: #2A2723;
+  --kenar: rgba(209, 204, 197, 0.24);
+}
+
+.dark-mode {
+  --baslik: #F5F2EC;
+  --altmetin: #C4CED9;
+  --kart: #2A2723;
+  --kenar: rgba(209, 204, 197, 0.24);
+}

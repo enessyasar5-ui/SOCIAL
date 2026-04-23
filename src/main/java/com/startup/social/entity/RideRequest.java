@@ -1,0 +1,65 @@
+package com.startup.social.entity;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "ride_requests")
+@Getter
+@Setter
+@NoArgsConstructor
+public class RideRequest {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "route_offer_id", nullable = false)
+    private RouteOffer routeOffer;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "passenger_id", nullable = false)
+    private User passenger;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ContextType context;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "origin_stop_id", nullable = false)
+    private VirtualStop originStop;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "destination_stop_id", nullable = false)
+    private VirtualStop destinationStop;
+
+    @Column(nullable = false)
+    private int requestedSeats;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private RideRequestStatus status;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "event_id")
+    private Event event;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "company_id")
+    private Company company;
+
+    @Column(updatable = false)
+    private LocalDateTime createdAt;
+
+    @PrePersist
+    private void onCreate() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
+        }
+    }
+}

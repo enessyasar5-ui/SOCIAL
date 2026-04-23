@@ -1,0 +1,14 @@
+package com.startup.social.repository;
+
+import com.startup.social.entity.User;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.EntityGraph;
+
+import java.util.Optional;
+
+public interface UserRepository extends JpaRepository<User, Long> {
+    Optional<User> findByEmail(String email);
+
+    @EntityGraph(attributePaths = {"memberships", "memberships.company", "driverProfile"})
+    Optional<User> findDetailedByEmail(String email);
+}
