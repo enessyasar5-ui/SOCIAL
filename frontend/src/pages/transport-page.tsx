@@ -142,6 +142,10 @@ function rejectionLabel(reason?: string | null) {
   }
 }
 
+function canCancelRideRequest(request: RideRequestResponse) {
+  return request.status === 'PENDING' || request.status === 'APPROVED';
+}
+
 function routeName(route: RouteOfferResponse) {
   return `${route.originStopName} -> ${route.destinationStopName}`;
 }
@@ -540,6 +544,7 @@ function MiniRouteMap(props: {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<any>(null);
   const routePolylineRef = useRef<any>(null);
+  const directionsRendererRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
   const [mapStatus, setMapStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
   const plan = useMemo(() => routeMapPlan(props), [props.route, props.requests, props.candidate, props.match]);
@@ -570,24 +575,9 @@ function MiniRouteMap(props: {
         mapRef.current = map;
 
         routePolylineRef.current?.setMap(null);
+        directionsRendererRef.current?.setMap(null);
         markersRef.current.forEach((marker) => marker.setMap(null));
         markersRef.current = [];
-
-        const decodedPath = plan.encodedPolyline && googleMaps.geometry?.encoding
-          ? googleMaps.geometry.encoding.decodePath(plan.encodedPolyline)
-          : [];
-        const routePath = decodedPath.length > 1 ? decodedPath : plan.path.map(googlePoint);
-        const routePolyline = new googleMaps.Polyline({
-          path: routePath,
-          map,
-          strokeColor: '#D96C4A',
-          strokeOpacity: 0.95,
-          strokeWeight: 5,
-        });
-        routePolylineRef.current = routePolyline;
-
-        const bounds = new googleMaps.LatLngBounds();
-        routePath.forEach((point: { lat: number; lng: number } | any) => bounds.extend(point));
 
         const markerPoints = [
           {
@@ -607,21 +597,89 @@ function MiniRouteMap(props: {
           },
         ];
 
-        markersRef.current = markerPoints.map((markerPoint) => {
-          const position = googlePoint(markerPoint.point);
-          bounds.extend(position);
-          return new googleMaps.Marker({
-            map,
-            position,
-            label: markerPoint.label,
-            title: markerPoint.title,
+        const renderMarkers = (bounds: any) => {
+          markersRef.current.forEach((marker) => marker.setMap(null));
+          markersRef.current = markerPoints.map((markerPoint) => {
+            const position = googlePoint(markerPoint.point);
+            bounds.extend(position);
+            return new googleMaps.Marker({
+              map,
+              position,
+              label: markerPoint.label,
+              title: markerPoint.title,
+            });
           });
-        });
+        };
 
-        if (!bounds.isEmpty()) {
-          map.fitBounds(bounds, 42);
+        const drawPolylineFallback = () => {
+          const decodedPath = plan.encodedPolyline && googleMaps.geometry?.encoding
+            ? googleMaps.geometry.encoding.decodePath(plan.encodedPolyline)
+            : [];
+          const routePath = decodedPath.length > 1 ? decodedPath : plan.path.map(googlePoint);
+          const routePolyline = new googleMaps.Polyline({
+            path: routePath,
+            map,
+            strokeColor: '#D96C4A',
+            strokeOpacity: 0.95,
+            strokeWeight: 5,
+          });
+          routePolylineRef.current = routePolyline;
+
+          const bounds = new googleMaps.LatLngBounds();
+          routePath.forEach((point: { lat: number; lng: number } | any) => bounds.extend(point));
+          renderMarkers(bounds);
+
+          if (!bounds.isEmpty()) {
+            map.fitBounds(bounds, 42);
+          }
+          setMapStatus('ready');
+        };
+
+        if (plan.waypoints.length > 0 && googleMaps.DirectionsService && googleMaps.DirectionsRenderer) {
+          const directionsRenderer = directionsRendererRef.current ?? new googleMaps.DirectionsRenderer({
+            suppressMarkers: true,
+            preserveViewport: true,
+            polylineOptions: {
+              strokeColor: '#D96C4A',
+              strokeOpacity: 0.95,
+              strokeWeight: 5,
+            },
+          });
+          directionsRenderer.setMap(map);
+          directionsRendererRef.current = directionsRenderer;
+
+          const directionsService = new googleMaps.DirectionsService();
+          directionsService.route({
+            origin: googlePoint(plan.origin),
+            destination: googlePoint(plan.destination),
+            waypoints: plan.waypoints.map((waypoint) => ({
+              location: googlePoint(waypoint),
+              stopover: true,
+            })),
+            travelMode: googleMaps.TravelMode.DRIVING,
+          }, (result: any, status: string) => {
+            if (cancelled) {
+              return;
+            }
+
+            if (status === googleMaps.DirectionsStatus.OK && result) {
+              directionsRenderer.setDirections(result);
+              const bounds = result.routes?.[0]?.bounds ?? new googleMaps.LatLngBounds();
+              renderMarkers(bounds);
+              if (!bounds.isEmpty()) {
+                map.fitBounds(bounds, 42);
+              }
+              setMapStatus('ready');
+              return;
+            }
+
+            directionsRenderer.setMap(null);
+            drawPolylineFallback();
+          });
+          return;
         }
-        setMapStatus('ready');
+
+        drawPolylineFallback();
       })
       .catch(() => {
         if (!cancelled) {
@@ -912,7 +970,11 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
     mutationFn: ({ requestId, status }: { requestId: number; status: string }) =>
       updateRideRequestStatus(requestId, status),
     onSuccess: async (_data, variables) => {
-      setMessage(variables.status === 'APPROVED' ? 'Talep onaylandi.' : 'Talep guncellendi.');
+      setMessage(variables.status === 'APPROVED'
+        ? 'Talep onaylandi.'
+        : variables.status === 'CANCELLED'
+          ? 'Durak iptal edildi.'
+          : 'Talep guncellendi.');
       if (variables.status === 'APPROVED') {
         setDriverState('stops');
       }
@@ -1206,9 +1268,19 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
                               {request.passengerName}
                             </p>
                           </div>
-                          <span className="rounded-full bg-[var(--kart)] px-3 py-1 text-[11px] font-semibold text-[var(--altmetin)]">
-                            {metersLabel(request.pickupWalkMeters)}
-                          </span>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <span className="rounded-full bg-[var(--kart)] px-3 py-1 text-[11px] font-semibold text-[var(--altmetin)]">
+                              {metersLabel(request.pickupWalkMeters)}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={statusMutation.isPending}
+                              onClick={() => statusMutation.mutate({ requestId: request.id, status: 'CANCELLED' })}
+                              className="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-[11px] font-semibold text-red-700 disabled:opacity-45"
+                            >
+                              Iptal
+                            </button>
+                          </div>
                         </div>
                       ))}
                   </div>
@@ -1419,6 +1491,13 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
       setMessage('Talep gonderildi. Surucu onaylarsa durak Google Maps waypoint zincirine eklenecek.');
       await queryClient.invalidateQueries({ queryKey: ['transport', 'ride-requests'] });
       await queryClient.invalidateQueries({ queryKey: ['transport', 'driver-routes'] });
+    },
+  });
+  const cancelRequestMutation = useMutation({
+    mutationFn: (requestId: number) => updateRideRequestStatus(requestId, 'CANCELLED'),
+    onSuccess: async () => {
+      setMessage('Talep iptal edildi.');
+      await queryClient.invalidateQueries({ queryKey: ['transport'] });
     },
   });
 
@@ -1663,6 +1742,16 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                 {request.status}
               </span>
             </div>
+            {canCancelRideRequest(request) ? (
+              <button
+                type="button"
+                disabled={cancelRequestMutation.isPending}
+                onClick={() => cancelRequestMutation.mutate(request.id)}
+                className="mt-3 w-full rounded-[14px] border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 disabled:opacity-45"
+              >
+                Talebi iptal et
+              </button>
+            ) : null}
           </article>
         ))}
       </section>
