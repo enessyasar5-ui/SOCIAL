@@ -322,7 +322,7 @@ function loadGoogleMapsScript() {
     };
 
     const script = document.createElement('script');
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&language=tr&region=TR&libraries=geometry&loading=async&callback=__transportGoogleMapsInit`;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&language=tr&region=TR&libraries=geometry,routes&loading=async&callback=__transportGoogleMapsInit`;
     script.async = true;
     script.defer = true;
     script.dataset.transportGoogleMaps = 'true';
@@ -342,12 +342,23 @@ async function ensureGoogleMapsGeometryLibrary() {
     return;
   }
 
-  if (googleMaps.geometry?.encoding) {
+  if (googleMaps.geometry?.encoding && googleMaps.DirectionsService && googleMaps.DirectionsRenderer) {
     return;
   }
 
   if (typeof googleMaps.importLibrary === 'function') {
-    await googleMaps.importLibrary('geometry');
+    const geometryLibrary = googleMaps.geometry?.encoding
+      ? null
+      : googleMaps.importLibrary('geometry');
+    const routesLibrary = (!googleMaps.DirectionsService || !googleMaps.DirectionsRenderer)
+      ? googleMaps.importLibrary('routes')
+      : null;
+
+    const [, routes] = await Promise.all([geometryLibrary, routesLibrary]);
+    if (routes) {
+      googleMaps.DirectionsService = googleMaps.DirectionsService ?? routes.DirectionsService;
+      googleMaps.DirectionsRenderer = googleMaps.DirectionsRenderer ?? routes.DirectionsRenderer;
+    }
   }
 }
 
@@ -386,15 +397,14 @@ function routeMapPlan({
       origin,
       destination,
       waypoints,
-      path: waypoints.length > 0
-        ? [origin, ...waypoints, destination]
-        : route.routePath && route.routePath.length >= 2
+      path: route.routePath && route.routePath.length >= 2
         ? route.routePath
         : [
           origin,
+          ...waypoints,
           destination,
         ],
-      encodedPolyline: waypoints.length > 0 ? null : route.routeEncodedPolyline ?? null,
+      encodedPolyline: route.routeEncodedPolyline ?? null,
     };
   }
 
@@ -442,6 +452,31 @@ function routeMapPlan({
   }
 
   return null;
+}
+
+function googleMapsEmbedDirectionsUrl(plan: NonNullable<ReturnType<typeof routeMapPlan>>) {
+  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+  if (!apiKey) {
+    return null;
+  }
+
+  const params = new URLSearchParams({
+    key: apiKey,
+    origin: `${plan.origin.latitude},${plan.origin.longitude}`,
+    destination: `${plan.destination.latitude},${plan.destination.longitude}`,
+    mode: 'driving',
+    language: 'tr',
+    region: 'tr',
+  });
+
+  if (plan.waypoints.length > 0) {
+    params.set(
+      'waypoints',
+      plan.waypoints.map((waypoint) => `${waypoint.latitude},${waypoint.longitude}`).join('|'),
+    );
+  }
+
+  return `https://www.google.com/maps/embed/v1/directions?${params.toString()}`;
 }
 
 function FallbackRouteMap({
@@ -546,16 +581,19 @@ function MiniRouteMap(props: {
   const routePolylineRef = useRef<any>(null);
   const directionsRendererRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
-  const [mapStatus, setMapStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
+  const [mapStatus, setMapStatus] = useState<'loading' | 'google-waypoint' | 'google-polyline' | 'fallback'>('loading');
+  const [mapHint, setMapHint] = useState<string | null>(null);
   const plan = useMemo(() => routeMapPlan(props), [props.route, props.requests, props.candidate, props.match]);
+  const embedUrl = plan ? googleMapsEmbedDirectionsUrl(plan) : null;
 
   useEffect(() => {
-    if (!plan || !containerRef.current) {
+    if (embedUrl || !plan || !containerRef.current) {
       return undefined;
     }
 
     let cancelled = false;
     setMapStatus('loading');
+    setMapHint(null);
 
     loadGoogleMapsScript()
       .then(() => {
@@ -612,6 +650,9 @@ function MiniRouteMap(props: {
         };
 
         const drawPolylineFallback = () => {
+          setMapHint(plan.waypoints.length > 0
+            ? 'Waypoint rotasi hesaplanamadi; kayitli Google polyline gosteriliyor.'
+            : null);
           const decodedPath = plan.encodedPolyline && googleMaps.geometry?.encoding
             ? googleMaps.geometry.encoding.decodePath(plan.encodedPolyline)
             : [];
@@ -632,7 +673,7 @@ function MiniRouteMap(props: {
           if (!bounds.isEmpty()) {
             map.fitBounds(bounds, 42);
           }
-          setMapStatus('ready');
+          setMapStatus('google-polyline');
         };
 
         if (plan.waypoints.length > 0 && googleMaps.DirectionsService && googleMaps.DirectionsRenderer) {
@@ -662,17 +703,19 @@ function MiniRouteMap(props: {
               return;
             }
 
-            if (status === googleMaps.DirectionsStatus.OK && result) {
+            if ((status === 'OK' || status === googleMaps.DirectionsStatus?.OK) && result) {
               directionsRenderer.setDirections(result);
               const bounds = result.routes?.[0]?.bounds ?? new googleMaps.LatLngBounds();
               renderMarkers(bounds);
               if (!bounds.isEmpty()) {
                 map.fitBounds(bounds, 42);
               }
-              setMapStatus('ready');
+              setMapHint(`${plan.waypoints.length} waypoint Google rotasina eklendi.`);
+              setMapStatus('google-waypoint');
               return;
             }
 
+            setMapHint(`Google waypoint rotasi basarisiz: ${status}`);
             directionsRenderer.setMap(null);
             drawPolylineFallback();
           });
@@ -683,6 +726,7 @@ function MiniRouteMap(props: {
       })
       .catch(() => {
         if (!cancelled) {
+          setMapHint('Google Maps yuklenemedi; basit rota gorunumu kullaniliyor.');
           setMapStatus('fallback');
         }
       });
@@ -690,18 +734,50 @@ function MiniRouteMap(props: {
     return () => {
       cancelled = true;
     };
-  }, [plan]);
+  }, [embedUrl, plan]);
 
   if (!plan || mapStatus === 'fallback') {
     return <FallbackRouteMap {...props} />;
+  }
+
+  if (embedUrl) {
+    return (
+      <div className="relative overflow-hidden rounded-[24px] border border-[var(--kenar)] bg-[var(--kart)]">
+        <iframe
+          title="Google Maps rota"
+          src={embedUrl}
+          className="h-[270px] w-full border-0"
+          loading="lazy"
+          allowFullScreen
+          referrerPolicy="no-referrer-when-downgrade"
+        />
+        <div className="pointer-events-none absolute left-3 top-3 rounded-full border border-[var(--kenar)] bg-[var(--kart)]/90 px-3 py-1 text-[10px] font-semibold text-[var(--altmetin)] backdrop-blur">
+          Google Maps direkt rota
+        </div>
+        {plan.waypoints.length > 0 ? (
+          <div className="pointer-events-none absolute bottom-3 left-3 right-3 rounded-[14px] border border-[var(--kenar)] bg-[var(--kart)]/95 px-3 py-2 text-[10px] font-semibold text-[var(--altmetin)] shadow-sm backdrop-blur">
+            {plan.waypoints.length} waypoint Google Maps icinde acildi.
+          </div>
+        ) : null}
+      </div>
+    );
   }
 
   return (
     <div className="relative overflow-hidden rounded-[24px] border border-[var(--kenar)] bg-[var(--kart)]">
       <div ref={containerRef} className="h-[270px] w-full" />
       <div className="pointer-events-none absolute left-3 top-3 rounded-full border border-[var(--kenar)] bg-[var(--kart)]/90 px-3 py-1 text-[10px] font-semibold text-[var(--altmetin)] backdrop-blur">
-        {mapStatus === 'ready' ? 'Google Maps canlı rota' : 'Google Maps yukleniyor'}
+        {mapStatus === 'google-waypoint'
+          ? 'Google Maps waypoint rota'
+          : mapStatus === 'google-polyline'
+            ? 'Google Maps kayitli rota'
+            : 'Google Maps yukleniyor'}
       </div>
+      {mapHint ? (
+        <div className="pointer-events-none absolute bottom-3 left-3 right-3 rounded-[14px] border border-[var(--kenar)] bg-[var(--kart)]/95 px-3 py-2 text-[10px] font-semibold text-[var(--altmetin)] shadow-sm backdrop-blur">
+          {mapHint}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1055,9 +1131,9 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
       <section className="overflow-hidden rounded-[34px] border border-[var(--kenar)] bg-[var(--kart)] shadow-xl shadow-black/10">
         <div className="relative border-b border-[var(--kenar)] bg-[var(--kart)]">
           <MiniRouteMap
-            route={driverState === 'trip' && selectedCandidate ? undefined : selectedRoute ?? undefined}
+            route={selectedRoute ?? undefined}
             requests={approvedRequests}
-            candidate={driverState === 'trip' ? selectedCandidate ?? undefined : undefined}
+            candidate={!selectedRoute && driverState === 'trip' ? selectedCandidate ?? undefined : undefined}
           />
           <div className="absolute left-4 top-4 rounded-full border border-[var(--kenar)] bg-[var(--kart)]/90 px-3 py-1 text-[11px] font-semibold text-[var(--altmetin)] backdrop-blur">
             {selectedRoute ? (selectedRoute.activeForPassengers ? 'Surus aktif' : 'Rota hazir') : 'Rota yok'}
