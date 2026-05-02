@@ -9,6 +9,10 @@ import type {
   RideRequestCreatePayload,
   RideRequestResponse,
   RideRequestScope,
+  RouteCandidatePayload,
+  RouteCandidateResponse,
+  RouteMatchPayload,
+  RouteMatchResponse,
   RouteOfferCreatePayload,
   RouteOfferResponse,
   RoutePreviewPayload,
@@ -16,14 +20,13 @@ import type {
   RegisterPayload,
   ReservationResponse,
   StopSuggestionPayload,
+  TripSessionResponse,
   VenueResponse,
   VirtualStopResponse,
 } from '../types/api';
 
 interface FetchRoutesOptions {
-  nearLatitude?: number;
-  nearLongitude?: number;
-  radiusKm?: number;
+  activeOnly?: boolean;
 }
 
 const contextMap: Record<AppMode, 'INDIVIDUAL' | 'COMPANY'> = {
@@ -121,11 +124,14 @@ export async function fetchRoutes(mode: AppMode, options?: FetchRoutesOptions) {
   const { data } = await api.get<RouteOfferResponse[]>('/api/routes', {
     params: {
       context: contextMap[mode],
-      nearLatitude: options?.nearLatitude,
-      nearLongitude: options?.nearLongitude,
-      radiusKm: options?.radiusKm,
+      activeOnly: options?.activeOnly,
     },
   });
+  return data;
+}
+
+export async function fetchMyRoutes() {
+  const { data } = await api.get<RouteOfferResponse[]>('/api/routes/mine');
   return data;
 }
 
@@ -134,8 +140,35 @@ export async function previewRoute(payload: RoutePreviewPayload) {
   return data;
 }
 
+export async function fetchRouteCandidates(payload: RouteCandidatePayload) {
+  const { data } = await api.post<RouteCandidateResponse[]>('/api/routes/candidates', payload);
+  return data;
+}
+
 export async function createRoute(payload: RouteOfferCreatePayload) {
   const { data } = await api.post<RouteOfferResponse>('/api/routes', payload);
+  return data;
+}
+
+export async function startRouteTrip(routeOfferId: number) {
+  const { data } = await api.post<TripSessionResponse>(`/api/routes/${routeOfferId}/start`);
+  return data;
+}
+
+export async function updateRouteSeats(routeOfferId: number, availableSeats: number) {
+  const { data } = await api.patch<RouteOfferResponse>(`/api/routes/${routeOfferId}/seats`, null, {
+    params: { availableSeats },
+  });
+  return data;
+}
+
+export async function endRouteTrip(routeOfferId: number) {
+  const { data } = await api.patch<TripSessionResponse>(`/api/routes/${routeOfferId}/end`);
+  return data;
+}
+
+export async function matchRoutes(payload: RouteMatchPayload) {
+  const { data } = await api.post<RouteMatchResponse[]>('/api/routes/matches', payload);
   return data;
 }
 

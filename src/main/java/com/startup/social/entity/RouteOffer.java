@@ -53,7 +53,11 @@ public class RouteOffer {
 
     @Lob
     @Column(columnDefinition = "LONGTEXT")
-    private String routeGeometryJson;
+    private String routeEncodedPolyline;
+
+    @Lob
+    @Column(columnDefinition = "LONGTEXT")
+    private String routePathJson;
 
     @Column
     private Integer routeDistanceMeters;
@@ -63,6 +67,22 @@ public class RouteOffer {
 
     @Column
     private String routingProvider;
+
+    @Column
+    private LocalDateTime routingComputedAt;
+
+    @Column(nullable = false)
+    private int coveredStopCount = 0;
+
+    @Lob
+    @Column(columnDefinition = "LONGTEXT")
+    private String coveredStopIdsJson;
+
+    @Column
+    private String routeCandidateSource;
+
+    @Column
+    private String routeCandidateWarning;
 
     @Column
     private String notes;

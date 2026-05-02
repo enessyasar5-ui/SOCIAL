@@ -2,10 +2,15 @@ package com.startup.social.controller;
 
 import com.startup.social.dto.RideRequestCreateRequestDTO;
 import com.startup.social.dto.RideRequestResponseDTO;
+import com.startup.social.dto.RouteCandidateRequestDTO;
+import com.startup.social.dto.RouteCandidateResponseDTO;
+import com.startup.social.dto.RouteMatchRequestDTO;
+import com.startup.social.dto.RouteMatchResponseDTO;
 import com.startup.social.dto.RouteOfferRequestDTO;
 import com.startup.social.dto.RouteOfferResponseDTO;
 import com.startup.social.dto.RoutePreviewRequestDTO;
 import com.startup.social.dto.RoutePreviewResponseDTO;
+import com.startup.social.dto.TripSessionResponseDTO;
 import com.startup.social.entity.ContextType;
 import com.startup.social.entity.RideRequestStatus;
 import com.startup.social.service.TransportService;
@@ -30,17 +35,18 @@ public class RouteController {
 
     @GetMapping
     public ResponseEntity<List<RouteOfferResponseDTO>> getRoutes(@RequestParam(defaultValue = "INDIVIDUAL") String context,
-                                                                 @RequestParam(required = false) Double nearLatitude,
-                                                                 @RequestParam(required = false) Double nearLongitude,
-                                                                 @RequestParam(required = false) Double radiusKm) {
+                                                                 @RequestParam(defaultValue = "false") boolean activeOnly) {
         ContextType contextType = ContextType.valueOf(context.toUpperCase(Locale.ROOT));
         return ResponseEntity.ok(transportService.listRouteOffers(
                 contextType,
                 userService.getCurrentUser(),
-                nearLatitude,
-                nearLongitude,
-                radiusKm
+                activeOnly
         ));
+    }
+
+    @GetMapping("/mine")
+    public ResponseEntity<List<RouteOfferResponseDTO>> getMyRoutes() {
+        return ResponseEntity.ok(transportService.listMyRouteOffers(userService.getCurrentUser()));
     }
 
     @PostMapping
@@ -48,9 +54,35 @@ public class RouteController {
         return ResponseEntity.ok(transportService.createRouteOffer(userService.getCurrentUser(), request));
     }
 
+    @PostMapping("/{id}/start")
+    public ResponseEntity<TripSessionResponseDTO> startRouteTrip(@PathVariable Long id) {
+        return ResponseEntity.ok(transportService.startTrip(userService.getCurrentUser(), id));
+    }
+
+    @PatchMapping("/{id}/seats")
+    public ResponseEntity<RouteOfferResponseDTO> updateRouteSeats(@PathVariable Long id,
+                                                                  @RequestParam int availableSeats) {
+        return ResponseEntity.ok(transportService.updateRouteSeats(userService.getCurrentUser(), id, availableSeats));
+    }
+
+    @PatchMapping("/{id}/end")
+    public ResponseEntity<TripSessionResponseDTO> endRouteTrip(@PathVariable Long id) {
+        return ResponseEntity.ok(transportService.endTrip(userService.getCurrentUser(), id));
+    }
+
     @PostMapping("/preview")
     public ResponseEntity<RoutePreviewResponseDTO> previewRoute(@RequestBody RoutePreviewRequestDTO request) {
         return ResponseEntity.ok(transportService.previewRoute(userService.getCurrentUser(), request));
+    }
+
+    @PostMapping("/candidates")
+    public ResponseEntity<List<RouteCandidateResponseDTO>> getRouteCandidates(@RequestBody RouteCandidateRequestDTO request) {
+        return ResponseEntity.ok(transportService.listRouteCandidates(userService.getCurrentUser(), request));
+    }
+
+    @PostMapping("/matches")
+    public ResponseEntity<List<RouteMatchResponseDTO>> matchRoutes(@RequestBody RouteMatchRequestDTO request) {
+        return ResponseEntity.ok(transportService.listRouteMatches(userService.getCurrentUser(), request));
     }
 
     @PostMapping("/requests")

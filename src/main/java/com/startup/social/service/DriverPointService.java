@@ -18,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DriverPointService {
 
-    public static final int DEFAULT_POINT_VALUE_IN_TRY = 1;
     public static final int DEFAULT_POINTS_PER_PASSENGER = 10;
 
     private final DriverProfileRepository driverProfileRepository;
@@ -36,7 +35,6 @@ public class DriverPointService {
     public void configureRewardProgram(DriverProfile driverProfile, Integer requestedPointsPerPassenger) {
         boolean rewardProgramEnabled = !driverProfile.isCompanyOnly() && !driverProfile.isManagedByCompany();
         driverProfile.setRewardProgramEnabled(rewardProgramEnabled);
-        driverProfile.setPointValueInTry(DEFAULT_POINT_VALUE_IN_TRY);
         driverProfile.setRewardPointsPerPassenger(rewardProgramEnabled
                 ? normalizePointsPerPassenger(requestedPointsPerPassenger)
                 : 0);
@@ -76,7 +74,6 @@ public class DriverPointService {
         transaction.setRideRequest(rideRequest);
         transaction.setType(DriverPointTransactionType.RIDE_REWARD);
         transaction.setPointsDelta(awardedPoints);
-        transaction.setTryAmountDelta(awardedPoints * driverProfile.getPointValueInTry());
         transaction.setNote("Completed ride reward");
         driverPointTransactionRepository.save(transaction);
         return awardedPoints;
@@ -115,7 +112,6 @@ public class DriverPointService {
         transaction.setVenue(venue);
         transaction.setType(DriverPointTransactionType.VENUE_REDEMPTION);
         transaction.setPointsDelta(-request.getPoints());
-        transaction.setTryAmountDelta(-(request.getPoints() * venue.getPointValueInTry()));
         transaction.setNote(request.getNote() != null && !request.getNote().isBlank()
                 ? request.getNote()
                 : "Venue redemption at " + venue.getName());

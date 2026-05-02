@@ -55,7 +55,6 @@ class DriverPointServiceTest {
         driverProfile.setRewardProgramEnabled(true);
         driverProfile.setRewardPointsPerPassenger(12);
         driverProfile.setRewardPointBalance(30);
-        driverProfile.setPointValueInTry(1);
 
         RouteOffer routeOffer = new RouteOffer();
         routeOffer.setDriver(driver);
@@ -88,7 +87,6 @@ class DriverPointServiceTest {
         DriverPointTransaction savedTransaction = transactionCaptor.getValue();
         assertEquals(DriverPointTransactionType.RIDE_REWARD, savedTransaction.getType());
         assertEquals(24, savedTransaction.getPointsDelta());
-        assertEquals(24, savedTransaction.getTryAmountDelta());
         assertEquals(rideRequest, savedTransaction.getRideRequest());
     }
 }

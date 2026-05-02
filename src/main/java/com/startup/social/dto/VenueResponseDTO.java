@@ -11,5 +11,4 @@ public class VenueResponseDTO {
     private String address;
     private String contactEmail;
     private boolean acceptsDriverPoints;
-    private int pointValueInTry;
 }

@@ -1,0 +1,24 @@
+
+> frontend@0.0.0 dev
+> vite --host 0.0.0.0
+
+
+  [32m[1mVITE[22m v8.0.8[39m  [2mready in [0m[1m623[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m5173[22m/[39m
+  [32m➜[39m  [1mNetwork[22m: [36mhttp://192.168.56.1:[1m5173[22m/[39m
+  [32m➜[39m  [1mNetwork[22m: [36mhttp://10.253.73.22:[1m5173[22m/[39m
+[2m12:48:02[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/transport-page.tsx, /src/index.css[22m
+[2m12:48:35[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/transport-page.tsx, /src/index.css[22m
+[2m12:59:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/transport-map.tsx[22m
+[2m12:59:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/lib/google-maps-loader.ts[22m
+[2m12:59:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/lib/google-maps.ts[22m
+[2m12:59:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/lib/transport-route-preview.ts[22m
+[2m12:59:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/lib/transport-route.ts[22m
+[2m12:59:48[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/pages/event-detail-page.tsx, /src/pages/profile-page.tsx[22m
+[2m13:02:21[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/pages/event-detail-page.tsx, /src/pages/profile-page.tsx[22m
+[2m13:03:55[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/app-shell.tsx, /src/pages/event-detail-page.tsx, /src/pages/auth-page.tsx, /src/pages/profile-page.tsx[22m
+[2m12:30:54[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/index.css, /src/components/app-shell.tsx, /src/pages/event-detail-page.tsx, /src/pages/auth-page.tsx, /src/pages/profile-page.tsx[22m
+[2m12:37:14[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/transport-page.tsx, /src/index.css[22m
+[2m12:37:46[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/transport-page.tsx, /src/index.css[22m
+[2m12:38:32[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/pages/transport-page.tsx, /src/index.css[22m

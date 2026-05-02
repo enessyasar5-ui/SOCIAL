@@ -9,5 +9,11 @@ public class RideRequestCreateRequestDTO {
     private Long routeOfferId;
     private Long originStopId;
     private Long destinationStopId;
+    private Double pickupLatitude;
+    private Double pickupLongitude;
+    private Double destinationLatitude;
+    private Double destinationLongitude;
+    private String pickupName;
+    private String destinationName;
     private int requestedSeats;
 }

@@ -70,7 +70,6 @@ public class DriverService {
             DriverProfileResponseDTO dto = new DriverProfileResponseDTO();
             dto.setStatus(DriverApplicationStatus.NOT_APPLIED.name());
             dto.setApprovalNotes("No driver application has been submitted yet");
-            dto.setPointValueInTry(DriverPointService.DEFAULT_POINT_VALUE_IN_TRY);
             return dto;
         }
         return toResponse(profile);
@@ -105,7 +104,6 @@ public class DriverService {
         dto.setRewardPointBalance(profile.getRewardPointBalance());
         dto.setTotalRewardPointsEarned(profile.getTotalRewardPointsEarned());
         dto.setTotalRewardPointsSpent(profile.getTotalRewardPointsSpent());
-        dto.setPointValueInTry(profile.getPointValueInTry());
         dto.setApprovalNotes(profile.getApprovalNotes());
         if (profile.getVehicleProfile() != null) {
             dto.setPlateNumber(profile.getVehicleProfile().getPlateNumber());

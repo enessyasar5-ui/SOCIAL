@@ -37,9 +37,6 @@ public class DriverPointTransaction {
     @Column(nullable = false)
     private int pointsDelta;
 
-    @Column(nullable = false)
-    private int tryAmountDelta;
-
     @Column
     private String note;
 

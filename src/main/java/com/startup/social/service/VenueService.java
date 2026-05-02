@@ -26,9 +26,6 @@ public class VenueService {
         venue.setAddress(request.getAddress());
         venue.setContactEmail(request.getContactEmail());
         venue.setAcceptsDriverPoints(request.getAcceptsDriverPoints() == null || request.getAcceptsDriverPoints());
-        venue.setPointValueInTry(request.getPointValueInTry() == null || request.getPointValueInTry() <= 0
-                ? DriverPointService.DEFAULT_POINT_VALUE_IN_TRY
-                : request.getPointValueInTry());
         Venue savedVenue = venueRepository.save(venue);
         return convertToDTO(savedVenue);
     }
@@ -54,7 +51,6 @@ public class VenueService {
         dto.setAddress(venue.getAddress());
         dto.setContactEmail(venue.getContactEmail());
         dto.setAcceptsDriverPoints(venue.isAcceptsDriverPoints());
-        dto.setPointValueInTry(venue.getPointValueInTry());
         return dto;
     }
 }

@@ -7,4 +7,12 @@ import java.util.Optional;
 
 public interface VirtualStopRepository extends JpaRepository<VirtualStop, Long> {
     Optional<VirtualStop> findFirstByName(String name);
+
+    Optional<VirtualStop> findFirstByCreatedBy_IdAndTemporaryStopTrueAndLatitudeBetweenAndLongitudeBetween(
+            Long createdByUserId,
+            Double minLatitude,
+            Double maxLatitude,
+            Double minLongitude,
+            Double maxLongitude
+    );
 }

@@ -41,6 +41,36 @@ public class RideRequest {
     @Column(nullable = false)
     private int requestedSeats;
 
+    @Column
+    private Double requestedPickupLatitude;
+
+    @Column
+    private Double requestedPickupLongitude;
+
+    @Column
+    private Double requestedDestinationLatitude;
+
+    @Column
+    private Double requestedDestinationLongitude;
+
+    @Column
+    private Integer pickupWalkMeters;
+
+    @Column
+    private Integer destinationWalkMeters;
+
+    @Column
+    private Integer pickupRouteOffsetMeters;
+
+    @Column
+    private Integer dropoffRouteOffsetMeters;
+
+    @Column
+    private String matchQuality;
+
+    @Column
+    private String matchProvider;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private RideRequestStatus status;

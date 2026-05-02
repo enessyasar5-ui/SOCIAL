@@ -20,6 +20,5 @@ public class MeResponseDTO {
     private boolean driverRewardProgramEnabled;
     private int driverRewardPointBalance;
     private int driverRewardPointsPerPassenger;
-    private int driverPointValueInTry;
     private String subscriptionStatus;
 }

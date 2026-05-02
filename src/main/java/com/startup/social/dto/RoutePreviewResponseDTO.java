@@ -17,10 +17,9 @@ public class RoutePreviewResponseDTO {
     private String destinationStopName;
     private Double destinationLatitude;
     private Double destinationLongitude;
+    private String routeEncodedPolyline;
+    private List<RouteGeometryPointDTO> routePath;
     private Integer routeDistanceMeters;
     private Integer routeDurationSeconds;
     private String routingProvider;
-    private List<RoutePathPointDTO> routePath;
-    private Integer selectedAlternativeIndex;
-    private List<RouteAlternativeDTO> alternatives;
 }

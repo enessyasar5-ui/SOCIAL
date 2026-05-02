@@ -9,7 +9,7 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class RoutePathPointDTO {
-    private Double latitude;
-    private Double longitude;
+public class RouteGeometryPointDTO {
+    private double latitude;
+    private double longitude;
 }
