@@ -32,6 +32,29 @@ type LatLng = {
   longitude: number;
 };
 
+type RouteMapStopMarker = {
+  id: string;
+  sequence: number;
+  label: string;
+  title: string;
+  subtitle: string;
+  point: LatLng;
+  displayPoint: LatLng;
+  offset: number;
+  count?: number;
+};
+
+type RouteMapMarkerPoint = {
+  id: string;
+  kind: 'origin' | 'destination' | 'stop' | 'cluster';
+  label: string;
+  title: string;
+  subtitle?: string;
+  point: LatLng;
+  displayPoint: LatLng;
+  count?: number;
+};
+
 declare global {
   interface Window {
     google?: any;
@@ -235,6 +258,150 @@ function googlePoint(point: LatLng) {
   };
 }
 
+function distanceBetweenMeters(left: LatLng, right: LatLng) {
+  const latitudeMeters = (left.latitude - right.latitude) * 111_320;
+  const averageLatitude = ((left.latitude + right.latitude) / 2) * (Math.PI / 180);
+  const longitudeMeters = (left.longitude - right.longitude) * 111_320 * Math.cos(averageLatitude);
+  return Math.sqrt(latitudeMeters ** 2 + longitudeMeters ** 2);
+}
+
+function pointToSegmentDistanceMeters(point: LatLng, start: LatLng, end: LatLng) {
+  const averageLatitude = ((point.latitude + start.latitude + end.latitude) / 3) * (Math.PI / 180);
+  const toXY = (candidate: LatLng) => ({
+    x: candidate.longitude * 111_320 * Math.cos(averageLatitude),
+    y: candidate.latitude * 111_320,
+  });
+  const p = toXY(point);
+  const a = toXY(start);
+  const b = toXY(end);
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lengthSquared = dx * dx + dy * dy;
+
+  if (lengthSquared === 0) {
+    return distanceBetweenMeters(point, start);
+  }
+
+  const t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared, 0, 1);
+  const projected = {
+    x: a.x + t * dx,
+    y: a.y + t * dy,
+  };
+
+  return Math.sqrt((p.x - projected.x) ** 2 + (p.y - projected.y) ** 2);
+}
+
+function distanceToRoutePathMeters(point: LatLng, path: LatLng[]) {
+  if (path.length < 2) {
+    return Number.POSITIVE_INFINITY;
+  }
+
+  return path.slice(0, -1).reduce((minimumDistance, start, index) => Math.min(
+    minimumDistance,
+    pointToSegmentDistanceMeters(point, start, path[index + 1]),
+  ), Number.POSITIVE_INFINITY);
+}
+
+function pathWithRequiredWaypoints(path: RouteGeometryPoint[] | undefined, origin: LatLng, waypoints: LatLng[], destination: LatLng) {
+  const basePath = path && path.length >= 2 ? path : [origin, destination];
+  if (waypoints.length === 0) {
+    return basePath;
+  }
+
+  const missesWaypoint = waypoints.some((waypoint) => distanceToRoutePathMeters(waypoint, basePath) > 250);
+  return missesWaypoint ? [origin, ...waypoints, destination] : basePath;
+}
+
+function stopDistanceLabel(value?: number | null) {
+  if (value !== null && value !== undefined && value <= 15) {
+    return 'rota uzeri';
+  }
+  return metersLabel(value);
+}
+
+function offsetDisplayPoint(point: LatLng, index: number, count: number) {
+  if (count <= 1) {
+    return point;
+  }
+
+  const angle = (index / count) * Math.PI * 2;
+  const radiusMeters = 22 + count * 4;
+  const latitudeOffset = (Math.sin(angle) * radiusMeters) / 111_320;
+  const longitudeOffset = (Math.cos(angle) * radiusMeters)
+    / (111_320 * Math.cos(point.latitude * (Math.PI / 180)));
+
+  return {
+    latitude: point.latitude + latitudeOffset,
+    longitude: point.longitude + longitudeOffset,
+  };
+}
+
+function sortedApprovedRequests(requests: RideRequestResponse[]) {
+  return requests
+    .filter((request) => request.status === 'APPROVED')
+    .slice()
+    .sort((left, right) => (left.pickupRouteOffsetMeters ?? 0) - (right.pickupRouteOffsetMeters ?? 0));
+}
+
+function buildRouteStopMarkers(requests: RideRequestResponse[], destination: LatLng): RouteMapStopMarker[] {
+  const baseMarkers = sortedApprovedRequests(requests)
+    .filter((request) => !isSameCoordinate({
+      latitude: request.originLatitude,
+      longitude: request.originLongitude,
+    }, destination))
+    .map((request, index) => ({
+      id: `stop-${request.id}`,
+      sequence: index + 1,
+      label: String(index + 1),
+      title: `Durak ${index + 1}`,
+      subtitle: `${request.passengerName} · ${stopDistanceLabel(request.pickupWalkMeters)}`,
+      point: {
+        latitude: request.originLatitude,
+        longitude: request.originLongitude,
+      },
+      displayPoint: {
+        latitude: request.originLatitude,
+        longitude: request.originLongitude,
+      },
+      offset: request.pickupRouteOffsetMeters ?? index,
+    }));
+
+  const groups: RouteMapStopMarker[][] = [];
+  baseMarkers.forEach((marker) => {
+    const group = groups.find((candidate) => distanceBetweenMeters(candidate[0].point, marker.point) < 35);
+    if (group) {
+      group.push(marker);
+    } else {
+      groups.push([marker]);
+    }
+  });
+
+  return groups.flatMap((group) => {
+    if (group.length >= 4) {
+      const averagePoint = group.reduce((accumulator, marker) => ({
+        latitude: accumulator.latitude + marker.point.latitude / group.length,
+        longitude: accumulator.longitude + marker.point.longitude / group.length,
+      }), { latitude: 0, longitude: 0 });
+      return [{
+        id: `cluster-${group.map((marker) => marker.sequence).join('-')}`,
+        sequence: group[0].sequence,
+        label: String(group.length),
+        title: `${group.length} durak`,
+        subtitle: `Durak ${group[0].sequence}-${group[group.length - 1].sequence}`,
+        point: averagePoint,
+        displayPoint: averagePoint,
+        offset: group[0].offset,
+        count: group.length,
+      }];
+    }
+
+    return group.map((marker, index) => ({
+      ...marker,
+      displayPoint: offsetDisplayPoint(marker.point, index, group.length),
+    }));
+  });
+}
+
 function dedupeRouteWaypoints(points: Array<LatLng & { offset: number }>, destination: LatLng) {
   const seenWaypoints = new Set<string>();
   return points
@@ -251,7 +418,7 @@ function dedupeRouteWaypoints(points: Array<LatLng & { offset: number }>, destin
 }
 
 function pickupRouteWaypoints(requests: RideRequestResponse[], destination: LatLng) {
-  return dedupeRouteWaypoints(requests.map((request) => ({
+  return dedupeRouteWaypoints(sortedApprovedRequests(requests).map((request) => ({
     latitude: request.originLatitude,
     longitude: request.originLongitude,
     offset: request.pickupRouteOffsetMeters ?? 0,
@@ -378,6 +545,7 @@ function routeMapPlan({
       origin: candidate.routePath[0],
       destination: candidate.routePath[candidate.routePath.length - 1],
       waypoints: [],
+      stopMarkers: [],
       path: candidate.routePath,
       encodedPolyline: candidate.routeEncodedPolyline ?? null,
     };
@@ -393,17 +561,13 @@ function routeMapPlan({
       longitude: route.destinationLongitude,
     };
     const waypoints = pickupRouteWaypoints(requests, destination);
+    const stopMarkers = buildRouteStopMarkers(requests, destination);
     return {
       origin,
       destination,
       waypoints,
-      path: route.routePath && route.routePath.length >= 2
-        ? route.routePath
-        : [
-          origin,
-          ...waypoints,
-          destination,
-        ],
+      stopMarkers,
+      path: pathWithRequiredWaypoints(route.routePath, origin, waypoints, destination),
       encodedPolyline: route.routeEncodedPolyline ?? null,
     };
   }
@@ -437,6 +601,24 @@ function routeMapPlan({
       },
       destination,
       waypoints: dedupeRouteWaypoints(waypoints, destination),
+      stopMarkers: match.pickupLatitude && match.pickupLongitude
+        ? [{
+          id: `match-${match.routeOfferId}`,
+          sequence: 1,
+          label: '1',
+          title: 'Durak 1',
+          subtitle: `${match.driverName} · ${stopDistanceLabel(match.pickupWalkMeters)}`,
+          point: {
+            latitude: match.pickupLatitude,
+            longitude: match.pickupLongitude,
+          },
+          displayPoint: {
+            latitude: match.pickupLatitude,
+            longitude: match.pickupLongitude,
+          },
+          offset: match.pickupRouteOffsetMeters ?? 0,
+        }]
+        : [],
       path: match.routePath && match.routePath.length >= 2
         ? match.routePath
         : [
@@ -479,6 +661,94 @@ function googleMapsEmbedDirectionsUrl(plan: NonNullable<ReturnType<typeof routeM
   return `https://www.google.com/maps/embed/v1/directions?${params.toString()}`;
 }
 
+function routeMapMarkerPoints(plan: NonNullable<ReturnType<typeof routeMapPlan>>): RouteMapMarkerPoint[] {
+  return [
+    {
+      id: 'origin',
+      kind: 'origin',
+      label: 'A',
+      title: 'Kalkis',
+      point: plan.origin,
+      displayPoint: plan.origin,
+    },
+    ...plan.stopMarkers.map((marker) => ({
+      id: marker.id,
+      kind: marker.count ? 'cluster' as const : 'stop' as const,
+      label: marker.label,
+      title: marker.title,
+      subtitle: marker.subtitle,
+      point: marker.point,
+      displayPoint: marker.displayPoint,
+      count: marker.count,
+    })),
+    {
+      id: 'destination',
+      kind: 'destination',
+      label: 'B',
+      title: 'Varis',
+      point: plan.destination,
+      displayPoint: plan.destination,
+    },
+  ];
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+function overlayPointStyle(point: LatLng, plan: NonNullable<ReturnType<typeof routeMapPlan>>) {
+  const bounds = routeBounds(plan.path.length >= 2 ? plan.path : [plan.origin, plan.destination]);
+  const projected = projectRoutePoint(point, bounds);
+  return {
+    left: `${clamp(projected.x, 7, 93)}%`,
+    top: `${clamp(projected.y, 10, 88)}%`,
+  };
+}
+
+function RouteMapOverlayMarkers({ plan }: { plan: NonNullable<ReturnType<typeof routeMapPlan>> }) {
+  return (
+    <div className="pointer-events-none absolute inset-0">
+      {routeMapMarkerPoints(plan).map((marker) => {
+        const style = overlayPointStyle(marker.displayPoint, plan);
+        if (marker.kind === 'origin' || marker.kind === 'destination') {
+          return (
+            <div
+              key={marker.id}
+              className="absolute flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-[11px] font-bold text-white shadow-md"
+              style={{
+                ...style,
+                backgroundColor: marker.kind === 'origin' ? '#445E91' : '#7A8B76',
+              }}
+            >
+              {marker.label}
+            </div>
+          );
+        }
+
+        return (
+          <div
+            key={marker.id}
+            className="absolute -translate-x-1/2 -translate-y-1/2"
+            style={style}
+          >
+            <div className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-[var(--kiremit)] text-sm font-bold text-white shadow-lg">
+              {marker.label}
+            </div>
+            <div className="absolute left-1/2 top-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-[var(--kenar)] bg-[var(--kart)]/95 px-2 py-1 text-[10px] font-semibold text-[var(--baslik)] shadow-sm backdrop-blur">
+              {marker.kind === 'cluster' ? `${marker.count} durak` : `Durak ${marker.label}`}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function FallbackRouteMap({
   route,
   requests = [],
@@ -490,13 +760,9 @@ function FallbackRouteMap({
   candidate?: RouteCandidateResponse;
   match?: RouteMatchResponse;
 }) {
-  const routePoints = route?.routePath?.length
-    ? route.routePath
-    : candidate?.routePath?.length
-      ? candidate.routePath
-      : match?.routePath?.length
-      ? match.routePath
-      : [];
+  const plan = routeMapPlan({ route, requests, candidate, match });
+  const routePoints = plan?.path ?? [];
+  const markerPoints = plan ? routeMapMarkerPoints(plan) : [];
 
   return (
     <div className="overflow-hidden rounded-[24px] border border-[var(--kenar)] bg-[var(--kart)]">
@@ -518,53 +784,45 @@ function FallbackRouteMap({
           <path d="M12 78 C30 40 51 64 88 20" stroke="var(--kiremit)" strokeWidth="2.4" fill="none" strokeLinecap="round" />
         )}
 
-        {route && routePoints.length >= 2 ? (
-          <>
-            {(() => {
-              const start = routeMarker({ latitude: route.originLatitude, longitude: route.originLongitude }, routePoints);
-              const end = routeMarker({ latitude: route.destinationLatitude, longitude: route.destinationLongitude }, routePoints);
+        {routePoints.length >= 2
+          ? markerPoints
+            .filter((marker) => marker.kind === 'origin' || marker.kind === 'destination')
+            .map((marker) => {
+              const markerPosition = routeMarker(marker.point, routePoints);
+              const fill = marker.kind === 'origin' ? 'var(--corp-accent)' : 'var(--adacayi)';
               return (
-                <>
-                  <circle cx={start.x} cy={start.y} r="2.6" fill="var(--corp-accent)" />
-                  <circle cx={end.x} cy={end.y} r="2.8" fill="var(--adacayi)" />
-                </>
+                <g key={marker.id}>
+                  <circle cx={markerPosition.x} cy={markerPosition.y} r="3.2" fill={fill} />
+                  <text x={markerPosition.x} y={markerPosition.y + 1.3} textAnchor="middle" fontSize="3.5" fontWeight="700" fill="white">
+                    {marker.label}
+                  </text>
+                </g>
               );
-            })()}
-          </>
-        ) : null}
+            })
+          : null}
 
-        {requests
-          .filter((request) => request.status === 'APPROVED' && routePoints.length >= 2)
-          .map((request) => {
-            const pickup = routeMarker({ latitude: request.originLatitude, longitude: request.originLongitude }, routePoints);
+        {routePoints.length >= 2
+          ? markerPoints
+            .filter((marker) => marker.kind === 'stop' || marker.kind === 'cluster')
+            .map((marker) => {
+              const pickup = routeMarker(marker.displayPoint, routePoints);
+              const labelX = clamp(pickup.x + 5, 10, 77);
+              const labelY = clamp(pickup.y - 5, 9, 88);
             return (
-              <g key={request.id}>
-                <circle cx={pickup.x} cy={pickup.y} r="4.2" fill="var(--kiremit)" opacity="0.26" />
-                <circle cx={pickup.x} cy={pickup.y} r="2.1" fill="var(--kiremit)" />
+              <g key={marker.id}>
+                <circle cx={pickup.x} cy={pickup.y} r="7.2" fill="var(--kiremit)" opacity="0.22" />
+                <circle cx={pickup.x} cy={pickup.y} r="4.6" fill="var(--kiremit)" stroke="white" strokeWidth="0.7" />
+                <text x={pickup.x} y={pickup.y + 1.5} textAnchor="middle" fontSize="4.2" fontWeight="700" fill="white">
+                  {marker.label}
+                </text>
+                <rect x={labelX} y={labelY - 4.8} width="21" height="8" rx="3.2" fill="var(--kart)" stroke="var(--kenar)" opacity="0.96" />
+                <text x={labelX + 10.5} y={labelY + 0.7} textAnchor="middle" fontSize="3.4" fontWeight="700" fill="var(--baslik)">
+                  {marker.kind === 'cluster' ? `${marker.count} durak` : `Durak ${marker.label}`}
+                </text>
               </g>
             );
-          })}
-
-        {match && match.routePath && match.routePath.length >= 2 && match.pickupLatitude && match.pickupLongitude ? (
-          <>
-            {(() => {
-              const pickup = routeMarker(
-                { latitude: match.pickupLatitude, longitude: match.pickupLongitude },
-                match.routePath ?? [],
-              );
-              const dropoff = match.dropoffLatitude && match.dropoffLongitude
-                ? routeMarker({ latitude: match.dropoffLatitude, longitude: match.dropoffLongitude }, match.routePath ?? [])
-                : null;
-              return (
-                <>
-                  <circle cx={pickup.x} cy={pickup.y} r="4.4" fill="var(--kiremit)" opacity="0.26" />
-                  <circle cx={pickup.x} cy={pickup.y} r="2.1" fill="var(--kiremit)" />
-                  {dropoff ? <circle cx={dropoff.x} cy={dropoff.y} r="2.1" fill="var(--adacayi)" /> : null}
-                </>
-              );
-            })()}
-          </>
-        ) : null}
+          })
+          : null}
       </svg>
     </div>
   );
@@ -581,17 +839,20 @@ function MiniRouteMap(props: {
   const routePolylineRef = useRef<any>(null);
   const directionsRendererRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
+  const infoWindowRef = useRef<any>(null);
+  const activeInfoMarkerIdRef = useRef<string | null>(null);
   const [mapStatus, setMapStatus] = useState<'loading' | 'google-waypoint' | 'google-polyline' | 'fallback'>('loading');
   const [mapHint, setMapHint] = useState<string | null>(null);
   const plan = useMemo(() => routeMapPlan(props), [props.route, props.requests, props.candidate, props.match]);
   const embedUrl = plan ? googleMapsEmbedDirectionsUrl(plan) : null;
 
   useEffect(() => {
-    if (embedUrl || !plan || !containerRef.current) {
+    if (!plan || !containerRef.current) {
       return undefined;
     }
 
     let cancelled = false;
+    let mapClickListener: { remove: () => void } | null = null;
     setMapStatus('loading');
     setMapHint(null);
 
@@ -616,36 +877,73 @@ function MiniRouteMap(props: {
         directionsRendererRef.current?.setMap(null);
         markersRef.current.forEach((marker) => marker.setMap(null));
         markersRef.current = [];
+        infoWindowRef.current?.close();
+        activeInfoMarkerIdRef.current = null;
 
-        const markerPoints = [
-          {
-            label: 'A',
-            title: 'Kalkis',
-            point: plan.origin,
-          },
-          ...plan.waypoints.map((waypoint, index) => ({
-            label: String(index + 1),
-            title: 'Waypoint',
-            point: waypoint,
-          })),
-          {
-            label: 'B',
-            title: 'Varis',
-            point: plan.destination,
-          },
-        ];
+        const markerPoints = routeMapMarkerPoints(plan);
 
         const renderMarkers = (bounds: any) => {
           markersRef.current.forEach((marker) => marker.setMap(null));
           markersRef.current = markerPoints.map((markerPoint) => {
-            const position = googlePoint(markerPoint.point);
+            const position = googlePoint(markerPoint.displayPoint);
             bounds.extend(position);
-            return new googleMaps.Marker({
+            const isStopMarker = markerPoint.kind === 'stop' || markerPoint.kind === 'cluster';
+            const marker = new googleMaps.Marker({
               map,
               position,
-              label: markerPoint.label,
+              label: {
+                text: markerPoint.label,
+                color: '#ffffff',
+                fontSize: isStopMarker ? '13px' : '11px',
+                fontWeight: '700',
+              },
               title: markerPoint.title,
+              icon: {
+                path: googleMaps.SymbolPath.CIRCLE,
+                fillColor: markerPoint.kind === 'origin'
+                  ? '#445E91'
+                  : markerPoint.kind === 'destination'
+                    ? '#7A8B76'
+                    : '#D96C4A',
+                fillOpacity: 1,
+                strokeColor: '#ffffff',
+                strokeOpacity: 1,
+                strokeWeight: isStopMarker ? 3 : 2,
+                scale: isStopMarker ? 15 : 10,
+              },
+              zIndex: isStopMarker ? 20 + Number(markerPoint.label) || 20 : 10,
             });
+
+            if (isStopMarker) {
+              marker.addListener('click', () => {
+                if (!infoWindowRef.current) {
+                  infoWindowRef.current = new googleMaps.InfoWindow();
+                }
+
+                if (activeInfoMarkerIdRef.current === markerPoint.id) {
+                  infoWindowRef.current.close();
+                  activeInfoMarkerIdRef.current = null;
+                  return;
+                }
+
+                infoWindowRef.current.setContent(`
+                  <div style="min-width:132px;padding:2px 0;font-family:DM Sans,Arial,sans-serif">
+                    <div style="font-weight:700;color:#251E1B;font-size:13px">${escapeHtml(markerPoint.title)}</div>
+                    <div style="margin-top:3px;color:#6B625B;font-size:11px">${escapeHtml(markerPoint.subtitle ?? 'Rota uzeri')}</div>
+                  </div>
+                `);
+                infoWindowRef.current.open({ map, anchor: marker });
+                activeInfoMarkerIdRef.current = markerPoint.id;
+              });
+            }
+
+            return marker;
+          });
+
+          mapClickListener?.remove();
+          mapClickListener = map.addListener('click', () => {
+            infoWindowRef.current?.close();
+            activeInfoMarkerIdRef.current = null;
           });
         };
 
@@ -656,7 +954,11 @@ function MiniRouteMap(props: {
           const decodedPath = plan.encodedPolyline && googleMaps.geometry?.encoding
             ? googleMaps.geometry.encoding.decodePath(plan.encodedPolyline)
             : [];
-          const routePath = decodedPath.length > 1 ? decodedPath : plan.path.map(googlePoint);
+          const routePath = plan.waypoints.length > 0
+            ? plan.path.map(googlePoint)
+            : decodedPath.length > 1
+              ? decodedPath
+              : plan.path.map(googlePoint);
           const routePolyline = new googleMaps.Polyline({
             path: routePath,
             map,
@@ -733,14 +1035,15 @@ function MiniRouteMap(props: {
 
     return () => {
       cancelled = true;
+      mapClickListener?.remove();
     };
-  }, [embedUrl, plan]);
+  }, [plan]);
 
-  if (!plan || mapStatus === 'fallback') {
+  if (!plan) {
     return <FallbackRouteMap {...props} />;
   }
 
-  if (embedUrl) {
+  if (mapStatus === 'fallback' && embedUrl) {
     return (
       <div className="relative overflow-hidden rounded-[24px] border border-[var(--kenar)] bg-[var(--kart)]">
         <iframe
@@ -751,6 +1054,7 @@ function MiniRouteMap(props: {
           allowFullScreen
           referrerPolicy="no-referrer-when-downgrade"
         />
+        <RouteMapOverlayMarkers plan={plan} />
         <div className="pointer-events-none absolute left-3 top-3 rounded-full border border-[var(--kenar)] bg-[var(--kart)]/90 px-3 py-1 text-[10px] font-semibold text-[var(--altmetin)] backdrop-blur">
           Google Maps direkt rota
         </div>
@@ -761,6 +1065,10 @@ function MiniRouteMap(props: {
         ) : null}
       </div>
     );
+  }
+
+  if (mapStatus === 'fallback') {
+    return <FallbackRouteMap {...props} />;
   }
 
   return (
@@ -1328,17 +1636,15 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
                   </div>
 
                   <div className="mt-4 divide-y divide-[var(--kenar)]">
-                    {approvedRequests
-                      .slice()
-                      .sort((left, right) => (left.pickupRouteOffsetMeters ?? 0) - (right.pickupRouteOffsetMeters ?? 0))
-                      .map((request) => (
+                    {sortedApprovedRequests(approvedRequests)
+                      .map((request, index) => (
                         <div key={request.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[rgba(217,108,74,0.14)]">
-                            <span className="h-3 w-3 rounded-full bg-[var(--kiremit)]" />
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-white bg-[var(--kiremit)] text-xs font-bold text-white shadow-sm">
+                            {index + 1}
                           </div>
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold text-[var(--baslik)]">
-                              {request.originStopName}
+                              Durak {index + 1} · {request.originStopName}
                             </p>
                             <p className="mt-0.5 text-xs text-[var(--altmetin)]">
                               {request.passengerName}
@@ -1346,7 +1652,7 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
                           </div>
                           <div className="flex shrink-0 items-center gap-2">
                             <span className="rounded-full bg-[var(--kart)] px-3 py-1 text-[11px] font-semibold text-[var(--altmetin)]">
-                              {metersLabel(request.pickupWalkMeters)}
+                              {stopDistanceLabel(request.pickupWalkMeters)}
                             </span>
                             <button
                               type="button"
