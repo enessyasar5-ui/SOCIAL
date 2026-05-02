@@ -1,20 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createRideRequest,
   createRoute,
+  createStopSuggestion,
   endRouteTrip,
+  fetchDriverProfile,
   fetchMyRoutes,
   fetchRideRequests,
   fetchRouteCandidates,
   matchRoutes,
   startRouteTrip,
+  updateDriverCommuteLocations,
   updateRideRequestStatus,
 } from '../lib/api';
 import { useAppStore } from '../store/app-store';
 import type {
   AppMode,
+  DriverCommuteLocationPayload,
+  DriverProfileResponse,
   RideRequestResponse,
   RouteCandidatePayload,
   RouteCandidateResponse,
@@ -22,14 +27,22 @@ import type {
   RouteMatchResponse,
   RouteOfferCreatePayload,
   RouteOfferResponse,
+  VirtualStopResponse,
 } from '../types/api';
 
 type PassengerPin = 'pickup' | 'destination';
 type DriverPanelState = 'request' | 'stops' | 'trip';
+type DriverCommuteTarget = 'home' | 'work';
+type DriverCommuteDirection = 'toWork' | 'toHome';
 
 type LatLng = {
   latitude: number;
   longitude: number;
+};
+
+type DriverCommuteLocation = LatLng & {
+  address: string;
+  placeId?: string;
 };
 
 type RouteMapStopMarker = {
@@ -74,14 +87,14 @@ const savedPassengerStops = [
   {
     id: 'home',
     label: 'Ev',
-    detail: 'Cigli, Anadolu Cad. yakini',
-    point: { latitude: 38.4932, longitude: 27.0578 },
+    detail: 'Bayrakli Ust Gecit',
+    point: { latitude: 38.464172, longitude: 27.162386 },
   },
   {
     id: 'work',
     label: 'Is',
     detail: 'Bornova, Turkcell Merkez',
-    point: { latitude: 38.4714, longitude: 27.2167 },
+    point: { latitude: 38.449085, longitude: 27.204824 },
   },
   {
     id: 'favorite',
@@ -95,6 +108,32 @@ const defaultDriverRouteDraft = {
   origin: { latitude: 38.6076, longitude: 27.0703 },
   destination: { latitude: 38.4714, longitude: 27.2167 },
 };
+
+const defaultCommutePickerCenter = { latitude: 38.4612, longitude: 27.1618 };
+
+function driverCommuteLocation(profile: DriverProfileResponse | undefined | null, target: DriverCommuteTarget): DriverCommuteLocation | null {
+  if (!profile) {
+    return null;
+  }
+
+  const address = target === 'home' ? profile.homeAddress : profile.workAddress;
+  const placeId = target === 'home' ? profile.homePlaceId : profile.workPlaceId;
+  const snappedLatitude = target === 'home' ? profile.homeSnappedLatitude : profile.workSnappedLatitude;
+  const snappedLongitude = target === 'home' ? profile.homeSnappedLongitude : profile.workSnappedLongitude;
+  const latitude = snappedLatitude ?? (target === 'home' ? profile.homeLatitude : profile.workLatitude);
+  const longitude = snappedLongitude ?? (target === 'home' ? profile.homeLongitude : profile.workLongitude);
+
+  if (latitude === undefined || longitude === undefined) {
+    return null;
+  }
+
+  return {
+    latitude,
+    longitude,
+    address: address ?? (target === 'home' ? 'Ev' : 'Is'),
+    placeId,
+  };
+}
 
 function resolveContext(mode: AppMode) {
   return mode === 'corporate' ? 'COMPANY' : 'INDIVIDUAL';
@@ -489,7 +528,7 @@ function loadGoogleMapsScript() {
     };
 
     const script = document.createElement('script');
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&language=tr&region=TR&libraries=geometry,routes&loading=async&callback=__transportGoogleMapsInit`;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&language=tr&region=TR&libraries=geometry,routes,places&loading=async&callback=__transportGoogleMapsInit`;
     script.async = true;
     script.defer = true;
     script.dataset.transportGoogleMaps = 'true';
@@ -1093,16 +1132,147 @@ function MiniRouteMap(props: {
 function PassengerDragMap({
   pickup,
   destination,
+  activePin,
+  match,
   onChange,
 }: {
   pickup: LatLng;
   destination: LatLng;
+  activePin: PassengerPin;
+  match?: RouteMatchResponse | null;
   onChange: (pin: PassengerPin, point: LatLng) => void;
 }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<any>(null);
+  const pickupMarkerRef = useRef<any>(null);
+  const destinationMarkerRef = useRef<any>(null);
+  const routePolylineRef = useRef<any>(null);
+  const [mapStatus, setMapStatus] = useState<'loading' | 'google' | 'fallback'>('loading');
   const [dragging, setDragging] = useState<PassengerPin | null>(null);
   const pickupPoint = passengerPointToSvg(pickup);
   const destinationPoint = passengerPointToSvg(destination);
+
+  useEffect(() => {
+    let cancelled = false;
+    let mapClickListener: { remove: () => void } | null = null;
+    let pickupDragListener: { remove: () => void } | null = null;
+    let destinationDragListener: { remove: () => void } | null = null;
+
+    function googleLatLngToPoint(location: any): LatLng {
+      return {
+        latitude: typeof location.lat === 'function' ? location.lat() : location.lat,
+        longitude: typeof location.lng === 'function' ? location.lng() : location.lng,
+      };
+    }
+
+    loadGoogleMapsScript()
+      .then(() => {
+        if (cancelled || !mapContainerRef.current || !window.google?.maps?.Map) {
+          return;
+        }
+
+        const googleMaps = window.google.maps;
+        const map = mapRef.current ?? new googleMaps.Map(mapContainerRef.current, {
+          center: googlePoint(pickup),
+          zoom: 12,
+          disableDefaultUI: true,
+          gestureHandling: 'greedy',
+          clickableIcons: false,
+          backgroundColor: '#F7F1E8',
+        });
+        mapRef.current = map;
+
+        pickupMarkerRef.current?.setMap(null);
+        destinationMarkerRef.current?.setMap(null);
+        routePolylineRef.current?.setMap(null);
+
+        pickupMarkerRef.current = new googleMaps.Marker({
+          map,
+          draggable: true,
+          position: googlePoint(pickup),
+          label: { text: 'B', color: '#ffffff', fontWeight: '700' },
+          title: 'Binis',
+          icon: {
+            path: googleMaps.SymbolPath.CIRCLE,
+            fillColor: activePin === 'pickup' ? '#D96C4A' : '#AFA79C',
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 3,
+            scale: activePin === 'pickup' ? 15 : 12,
+          },
+        });
+
+        destinationMarkerRef.current = new googleMaps.Marker({
+          map,
+          draggable: true,
+          position: googlePoint(destination),
+          label: { text: 'H', color: '#ffffff', fontWeight: '700' },
+          title: 'Hedef',
+          icon: {
+            path: googleMaps.SymbolPath.CIRCLE,
+            fillColor: activePin === 'destination' ? '#7A8B76' : '#AFA79C',
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 3,
+            scale: activePin === 'destination' ? 15 : 12,
+          },
+        });
+
+        pickupDragListener = pickupMarkerRef.current.addListener('dragend', (event: any) => {
+          if (event.latLng) {
+            onChange('pickup', googleLatLngToPoint(event.latLng));
+          }
+        });
+        destinationDragListener = destinationMarkerRef.current.addListener('dragend', (event: any) => {
+          if (event.latLng) {
+            onChange('destination', googleLatLngToPoint(event.latLng));
+          }
+        });
+        mapClickListener = map.addListener('click', (event: any) => {
+          if (event.latLng) {
+            onChange(activePin, googleLatLngToPoint(event.latLng));
+          }
+        });
+
+        const bounds = new googleMaps.LatLngBounds();
+        bounds.extend(googlePoint(pickup));
+        bounds.extend(googlePoint(destination));
+
+        const routePath = match?.routePath ?? [];
+        if (routePath.length > 1) {
+          routePath.forEach((point) => bounds.extend(googlePoint(point)));
+          routePolylineRef.current = new googleMaps.Polyline({
+            path: routePath.map(googlePoint),
+            map,
+            strokeColor: '#D96C4A',
+            strokeOpacity: 0.95,
+            strokeWeight: 5,
+          });
+        }
+
+        if (!bounds.isEmpty()) {
+          map.fitBounds(bounds, 42);
+        }
+        setMapStatus('google');
+      })
+      .catch(() => setMapStatus('fallback'));
+
+    return () => {
+      cancelled = true;
+      mapClickListener?.remove();
+      pickupDragListener?.remove();
+      destinationDragListener?.remove();
+    };
+  }, [
+    activePin,
+    destination.latitude,
+    destination.longitude,
+    match?.routeOfferId,
+    pickup.latitude,
+    pickup.longitude,
+    onChange,
+  ]);
 
   function updateFromPointer(event: PointerEvent<SVGElement>, pin: PassengerPin) {
     const rect = svgRef.current?.getBoundingClientRect();
@@ -1126,6 +1296,32 @@ function PassengerDragMap({
       return;
     }
     updateFromPointer(event, dragging);
+  }
+
+  if (mapStatus !== 'fallback') {
+    return (
+      <div className="overflow-hidden rounded-[26px] border border-[var(--kenar)] bg-[var(--kart)]">
+        <div className="relative">
+          <div ref={mapContainerRef} className="h-[310px] w-full bg-[var(--kart)]" />
+          <div className="pointer-events-none absolute left-3 top-3 rounded-full border border-[var(--kenar)] bg-[var(--kart)]/90 px-3 py-1 text-[10px] font-semibold text-[var(--altmetin)] backdrop-blur">
+            {mapStatus === 'google' ? 'Google canlı harita' : 'Google harita yukleniyor'}
+          </div>
+          <div className="pointer-events-none absolute bottom-3 left-3 right-3 rounded-[14px] border border-[var(--kenar)] bg-[var(--kart)]/95 px-3 py-2 text-[10px] font-semibold text-[var(--altmetin)] shadow-sm backdrop-blur">
+            {activePin === 'pickup' ? 'Haritaya dokun: binis noktasini sec' : 'Haritaya dokun: hedef noktasini sec'}
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2 p-3 text-[11px] text-[var(--altmetin)]">
+          <div className="rounded-[14px] border border-[var(--kenar)] bg-white/35 p-3">
+            <p className="font-semibold text-[var(--baslik)]">Binis pini</p>
+            <p className="mt-1">{coordinateText(pickup)}</p>
+          </div>
+          <div className="rounded-[14px] border border-[var(--kenar)] bg-white/35 p-3">
+            <p className="font-semibold text-[var(--baslik)]">Hedef pini</p>
+            <p className="mt-1">{coordinateText(destination)}</p>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -1178,6 +1374,216 @@ function PassengerDragMap({
   );
 }
 
+function DriverCommuteLocationPicker({
+  target,
+  initialLocation,
+  onCancel,
+  onSave,
+  saving,
+}: {
+  target: DriverCommuteTarget;
+  initialLocation: DriverCommuteLocation | null;
+  onCancel: () => void;
+  onSave: (location: DriverCommuteLocation) => void;
+  saving: boolean;
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const mapRef = useRef<any>(null);
+  const markerRef = useRef<any>(null);
+  const [selectedLocation, setSelectedLocation] = useState<DriverCommuteLocation>(
+    initialLocation ?? {
+      ...defaultCommutePickerCenter,
+      address: target === 'home' ? 'Ev konumu' : 'Is konumu',
+    },
+  );
+  const [status, setStatus] = useState('Haritada pin surukle veya adres ara.');
+
+  useEffect(() => {
+    setSelectedLocation(initialLocation ?? {
+      ...defaultCommutePickerCenter,
+      address: target === 'home' ? 'Ev konumu' : 'Is konumu',
+    });
+  }, [initialLocation, target]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let mapClickListener: { remove: () => void } | null = null;
+    let markerDragListener: { remove: () => void } | null = null;
+    let autocompleteListener: { remove: () => void } | null = null;
+
+    function googleLatLngToPoint(location: any): LatLng {
+      return {
+        latitude: typeof location.lat === 'function' ? location.lat() : location.lat,
+        longitude: typeof location.lng === 'function' ? location.lng() : location.lng,
+      };
+    }
+
+    loadGoogleMapsScript()
+      .then(async () => {
+        if (cancelled || !containerRef.current || !window.google?.maps?.Map) {
+          return;
+        }
+
+        const googleMaps = window.google.maps;
+        if (typeof googleMaps.importLibrary === 'function' && !googleMaps.places?.Autocomplete) {
+          await googleMaps.importLibrary('places');
+        }
+
+        const map = mapRef.current ?? new googleMaps.Map(containerRef.current, {
+          center: googlePoint(selectedLocation),
+          zoom: 14,
+          disableDefaultUI: true,
+          gestureHandling: 'greedy',
+          clickableIcons: false,
+          backgroundColor: '#F7F1E8',
+        });
+        mapRef.current = map;
+
+        const geocoder = googleMaps.Geocoder ? new googleMaps.Geocoder() : null;
+        const applyLocation = (point: LatLng, address?: string, placeId?: string, pan = true) => {
+          const nextLocation = {
+            latitude: point.latitude,
+            longitude: point.longitude,
+            address: address ?? `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`,
+            placeId,
+          };
+          setSelectedLocation(nextLocation);
+          if (pan) {
+            map.panTo(googlePoint(point));
+          }
+          markerRef.current?.setPosition(googlePoint(point));
+
+          if (!address && geocoder) {
+            geocoder.geocode({ location: googlePoint(point) }, (results: any[], geocodeStatus: string) => {
+              if (geocodeStatus === 'OK' && results?.[0]) {
+                setSelectedLocation({
+                  ...nextLocation,
+                  address: results[0].formatted_address,
+                  placeId: results[0].place_id,
+                });
+              }
+            });
+          }
+        };
+
+        if (!markerRef.current) {
+          markerRef.current = new googleMaps.Marker({
+            map,
+            draggable: true,
+            position: googlePoint(selectedLocation),
+            title: target === 'home' ? 'Ev konumu' : 'Is konumu',
+            icon: {
+              path: googleMaps.SymbolPath.CIRCLE,
+              fillColor: target === 'home' ? '#445E91' : '#D96C4A',
+              fillOpacity: 1,
+              strokeColor: '#ffffff',
+              strokeWeight: 3,
+              scale: 13,
+            },
+          });
+        }
+
+        markerRef.current.setMap(map);
+        markerRef.current.setPosition(googlePoint(selectedLocation));
+        map.setCenter(googlePoint(selectedLocation));
+
+        mapClickListener = map.addListener('click', (event: any) => {
+          if (!event.latLng) {
+            return;
+          }
+          applyLocation(googleLatLngToPoint(event.latLng));
+          setStatus('Konum secildi. Kaydedince backend yola snap edecek.');
+        });
+
+        markerDragListener = markerRef.current.addListener('dragend', (event: any) => {
+          if (!event.latLng) {
+            return;
+          }
+          applyLocation(googleLatLngToPoint(event.latLng), undefined, undefined, false);
+          setStatus('Pin tasindi. Kaydedince backend yola snap edecek.');
+        });
+
+        if (inputRef.current && googleMaps.places?.Autocomplete) {
+          const autocomplete = new googleMaps.places.Autocomplete(inputRef.current, {
+            fields: ['formatted_address', 'geometry', 'name', 'place_id'],
+          });
+          autocompleteListener = autocomplete.addListener('place_changed', () => {
+            const place = autocomplete.getPlace();
+            const location = place.geometry?.location;
+            if (!location) {
+              setStatus('Adres bulundu ama konum bilgisi gelmedi.');
+              return;
+            }
+            applyLocation(
+              googleLatLngToPoint(location),
+              place.formatted_address ?? place.name,
+              place.place_id,
+            );
+            setStatus('Adres secildi. Kaydetmeye hazir.');
+          });
+        } else {
+          setStatus('Places aramasi yuklenemedi; haritadan pin sec.');
+        }
+      })
+      .catch(() => {
+        setStatus('Google Maps yuklenemedi; konum secimi icin API key ayarini kontrol et.');
+      });
+
+    return () => {
+      cancelled = true;
+      mapClickListener?.remove();
+      markerDragListener?.remove();
+      autocompleteListener?.remove();
+    };
+  }, [selectedLocation.latitude, selectedLocation.longitude, target]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end bg-black/35 p-4 backdrop-blur-sm sm:items-center sm:justify-center">
+      <div className="w-full max-w-md overflow-hidden rounded-[28px] border border-[var(--kenar)] bg-[var(--kart)] shadow-2xl">
+        <div className="border-b border-[var(--kenar)] p-4">
+          <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--altmetin)]">
+            {target === 'home' ? 'Ev adresi' : 'Is adresi'}
+          </p>
+          <h2 className="mt-1 text-lg font-semibold text-[var(--baslik)]">
+            Google haritadan konum sec
+          </h2>
+          <input
+            ref={inputRef}
+            placeholder="Adres veya yer ara"
+            className="mt-3 w-full rounded-[16px] border border-[var(--kenar)] bg-white/60 px-4 py-3 text-sm outline-none"
+          />
+        </div>
+        <div ref={containerRef} className="h-[330px] w-full bg-[var(--kart)]" />
+        <div className="space-y-3 p-4">
+          <div className="rounded-[16px] border border-[var(--kenar)] bg-white/35 p-3">
+            <p className="text-sm font-semibold text-[var(--baslik)]">{selectedLocation.address}</p>
+            <p className="mt-1 text-[11px] text-[var(--altmetin)]">{coordinateText(selectedLocation)}</p>
+            <p className="mt-1 text-[11px] text-[var(--altmetin)]">{status}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="rounded-[16px] border border-[var(--kenar)] bg-white/35 px-4 py-3 text-sm font-semibold text-[var(--altmetin)]"
+            >
+              Vazgec
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => onSave(selectedLocation)}
+              className="rounded-[16px] bg-[var(--kiremit)] px-4 py-3 text-sm font-semibold text-white disabled:opacity-45"
+            >
+              {saving ? 'Kaydediliyor' : 'Kaydet'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function DriverTransportView({ mode }: { mode: AppMode }) {
   const queryClient = useQueryClient();
   const profile = useAppStore((state) => state.profile);
@@ -1187,6 +1593,8 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
   const [routeDraft, setRouteDraft] = useState(defaultDriverRouteDraft);
   const [routeCandidates, setRouteCandidates] = useState<RouteCandidateResponse[]>([]);
   const [selectedCandidateKey, setSelectedCandidateKey] = useState<string | null>(null);
+  const [selectedCommuteDirection, setSelectedCommuteDirection] = useState<DriverCommuteDirection>('toWork');
+  const [pickerTarget, setPickerTarget] = useState<DriverCommuteTarget | null>(null);
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | 'unsupported'>(() => (
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
   ));
@@ -1204,8 +1612,16 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
     refetchOnWindowFocus: true,
     refetchInterval: 4_000,
   });
+  const driverProfileQuery = useQuery({
+    queryKey: ['drivers', 'me'],
+    queryFn: fetchDriverProfile,
+  });
 
   const routes = routesQuery.data ?? [];
+  const driverProfile = driverProfileQuery.data ?? null;
+  const homeLocation = driverCommuteLocation(driverProfile, 'home');
+  const workLocation = driverCommuteLocation(driverProfile, 'work');
+  const commuteReady = Boolean(homeLocation && workLocation);
   const activeRoute = routes.find((route) => route.activeForPassengers);
   const selectedRoute = routes.find((route) => route.id === selectedRouteId)
     ?? activeRoute
@@ -1312,8 +1728,20 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
       setRouteCandidates(candidates);
       setSelectedCandidateKey(candidates[0]?.candidateKey ?? null);
       setMessage(candidates.length > 0
-        ? 'Rota alternatifleri hazir.'
+        ? 'Sanal durak sayisina gore rota sec.'
         : 'Bu kalkis ve varis icin rota bulunamadi.');
+    },
+  });
+
+  const commuteLocationMutation = useMutation({
+    mutationFn: updateDriverCommuteLocations,
+    onSuccess: async () => {
+      setPickerTarget(null);
+      setMessage('Ev/is konumu kaydedildi.');
+      await queryClient.invalidateQueries({ queryKey: ['drivers', 'me'] });
+    },
+    onError: () => {
+      setMessage('Konum kaydedilemedi.');
     },
   });
 
@@ -1324,7 +1752,12 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
       setDriverState('trip');
       setRouteCandidates([]);
       setSelectedCandidateKey(null);
-      setMessage('Rota Google ile kaydedildi.');
+      try {
+        await startRouteTrip(route.id);
+        setMessage('Surus baslatildi.');
+      } catch {
+        setMessage('Rota kaydedildi. Aktif surus varsa once bitir.');
+      }
       await queryClient.invalidateQueries({ queryKey: ['transport'] });
     },
     onError: (error: unknown) => {
@@ -1332,14 +1765,6 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
       setMessage(maybeError.response?.status === 409
         ? 'Rotalar eskidi. Rotalari yenile.'
         : 'Rota kaydedilemedi.');
-    },
-  });
-
-  const startMutation = useMutation({
-    mutationFn: startRouteTrip,
-    onSuccess: async () => {
-      setMessage('Surus baslatildi.');
-      await queryClient.invalidateQueries({ queryKey: ['transport'] });
     },
   });
 
@@ -1389,49 +1814,98 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
       : 'Bildirim izni verilmedi. Talepler uygulamaya donunce yenilenir.');
   }
 
-  function buildCandidatePayload(): RouteCandidatePayload {
+  function commuteEndpoints(direction: DriverCommuteDirection) {
+    if (!homeLocation || !workLocation) {
+      return null;
+    }
+
+    const toWork = direction === 'toWork';
+    return {
+      origin: toWork ? homeLocation : workLocation,
+      destination: toWork ? workLocation : homeLocation,
+      originName: toWork ? 'Ev' : 'Is',
+      destinationName: toWork ? 'Is' : 'Ev',
+      note: toWork ? 'Ise gidis' : 'Eve donus',
+    };
+  }
+
+  function buildCandidatePayload(direction: DriverCommuteDirection): RouteCandidatePayload | null {
+    const endpoints = commuteEndpoints(direction);
+    if (!endpoints || isSameCoordinate(endpoints.origin, endpoints.destination)) {
+      return null;
+    }
+
     return {
       context: resolveContext(mode),
-      originLatitude: routeDraft.origin.latitude,
-      originLongitude: routeDraft.origin.longitude,
-      originName: 'Kalkis',
-      destinationLatitude: routeDraft.destination.latitude,
-      destinationLongitude: routeDraft.destination.longitude,
-      destinationName: 'Varis',
-      availableSeats: selectedRoute?.availableSeats ?? 4,
+      originLatitude: endpoints.origin.latitude,
+      originLongitude: endpoints.origin.longitude,
+      originName: endpoints.originName,
+      destinationLatitude: endpoints.destination.latitude,
+      destinationLongitude: endpoints.destination.longitude,
+      destinationName: endpoints.destinationName,
+      availableSeats: driverProfile?.seatCount ?? selectedRoute?.availableSeats ?? 4,
       companyOnly: mode === 'corporate',
     };
   }
 
-  function handleLoadCandidates() {
-    if (isSameCoordinate(routeDraft.origin, routeDraft.destination)) {
-      setMessage('Kalkis ve varis farkli olmali.');
+  function handleLoadCandidates(direction: DriverCommuteDirection) {
+    const endpoints = commuteEndpoints(direction);
+    const payload = buildCandidatePayload(direction);
+    if (!endpoints || !payload) {
+      setMessage('Once ev ve is konumunu kaydet.');
       return;
     }
 
-    routeCandidatesMutation.mutate(buildCandidatePayload());
+    setSelectedCommuteDirection(direction);
+    setRouteDraft({
+      origin: endpoints.origin,
+      destination: endpoints.destination,
+    });
+    setDriverState('trip');
+    routeCandidatesMutation.mutate(payload);
   }
 
-  function handleSaveRoute() {
-    if (isSameCoordinate(routeDraft.origin, routeDraft.destination)) {
-      setMessage('Kalkis ve varis farkli olmali.');
+  function handleSaveRoute(candidateOverride?: RouteCandidateResponse) {
+    const candidate = candidateOverride ?? selectedCandidate;
+    const endpoints = commuteEndpoints(selectedCommuteDirection);
+    const candidatePayload = buildCandidatePayload(selectedCommuteDirection);
+
+    if (!endpoints || !candidatePayload) {
+      setMessage('Once ev ve is konumunu kaydet.');
       return;
     }
 
-    if (!selectedCandidate) {
-      setMessage('Once rota alternatiflerini getir.');
+    if (!candidate) {
+      setMessage('Once rota sec.');
       return;
     }
 
     const payload: RouteOfferCreatePayload = {
-      ...buildCandidatePayload(),
+      ...candidatePayload,
       departureTime: localDateTimeValue(),
-      availableSeats: selectedRoute?.availableSeats ?? 4,
+      availableSeats: driverProfile?.seatCount ?? selectedRoute?.availableSeats ?? 4,
       companyOnly: mode === 'corporate',
-      notes: 'Google Maps uzerinden secildi',
-      selectedCandidateKey: selectedCandidate.candidateKey,
+      notes: endpoints.note,
+      selectedCandidateKey: candidate.candidateKey,
     };
     createRouteMutation.mutate(payload);
+  }
+
+  function handleSaveCommuteLocation(target: DriverCommuteTarget, location: DriverCommuteLocation) {
+    const payload: DriverCommuteLocationPayload = target === 'home'
+      ? {
+        homeAddress: location.address,
+        homePlaceId: location.placeId,
+        homeLatitude: location.latitude,
+        homeLongitude: location.longitude,
+      }
+      : {
+        workAddress: location.address,
+        workPlaceId: location.placeId,
+        workLatitude: location.latitude,
+        workLongitude: location.longitude,
+      };
+    commuteLocationMutation.mutate(payload);
   }
 
   return (
@@ -1441,11 +1915,8 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
           <MiniRouteMap
             route={selectedRoute ?? undefined}
             requests={approvedRequests}
-            candidate={!selectedRoute && driverState === 'trip' ? selectedCandidate ?? undefined : undefined}
+            candidate={driverState === 'trip' && routeCandidates.length > 0 ? selectedCandidate ?? undefined : undefined}
           />
-          <div className="absolute left-4 top-4 rounded-full border border-[var(--kenar)] bg-[var(--kart)]/90 px-3 py-1 text-[11px] font-semibold text-[var(--altmetin)] backdrop-blur">
-            {selectedRoute ? (selectedRoute.activeForPassengers ? 'Surus aktif' : 'Rota hazir') : 'Rota yok'}
-          </div>
         </div>
 
         {driverState === 'trip' ? (
@@ -1699,12 +2170,12 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
               <div className="rounded-[20px] border border-[var(--kenar)] bg-white/35 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--altmetin)]">Aktif rota</p>
+                    <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--altmetin)]">Surus</p>
                     <h2 className="mt-1 text-base font-semibold text-[var(--baslik)]">
-                      {selectedRoute ? routeName(selectedRoute) : 'Kayitli rota yok'}
+                      {selectedRoute?.activeForPassengers ? 'Surus devam ediyor' : 'Ev / is rotasi'}
                     </h2>
                     <p className="mt-1 text-xs text-[var(--altmetin)]">
-                      {focusedApprovedRequest?.passengerName ?? 'Yolcu bekleniyor'}
+                      {selectedRoute ? routeName(selectedRoute) : 'Ise git veya Eve git ile rota sec.'}
                     </p>
                   </div>
                   <div className="rounded-[14px] border border-[var(--adacayi)]/35 bg-[rgba(122,139,118,0.12)] px-3 py-2 text-right">
@@ -1738,32 +2209,69 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
                 <div className="mt-4 grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={handleLoadCandidates}
-                    disabled={routeCandidatesMutation.isPending}
-                    className="rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] px-4 py-3 text-sm font-semibold text-[var(--baslik)] disabled:opacity-45"
+                    onClick={() => handleLoadCandidates('toWork')}
+                    disabled={!commuteReady || routeCandidatesMutation.isPending}
+                    className="rounded-[16px] bg-[var(--kiremit)] px-4 py-3 text-sm font-semibold text-white disabled:opacity-45"
                   >
-                    {routeCandidatesMutation.isPending ? 'Hesaplaniyor' : 'Rota alternatifleri'}
+                    {routeCandidatesMutation.isPending && selectedCommuteDirection === 'toWork'
+                      ? 'Hesaplaniyor'
+                      : 'Ise git'}
                   </button>
                   <button
                     type="button"
-                    onClick={handleSaveRoute}
-                    disabled={!selectedCandidate || createRouteMutation.isPending}
-                    className="rounded-[16px] bg-[var(--kiremit)] px-4 py-3 text-sm font-semibold text-white disabled:opacity-45"
+                    onClick={() => handleLoadCandidates('toHome')}
+                    disabled={!commuteReady || routeCandidatesMutation.isPending}
+                    className="rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] px-4 py-3 text-sm font-semibold text-[var(--baslik)] disabled:opacity-45"
                   >
-                    Secili rotayi kaydet
+                    {routeCandidatesMutation.isPending && selectedCommuteDirection === 'toHome'
+                      ? 'Hesaplaniyor'
+                      : 'Eve git'}
                   </button>
+                </div>
+              </div>
+
+              <div className="rounded-[20px] border border-[var(--kenar)] bg-white/35 p-4">
+                <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--altmetin)]">Konumlar</p>
+                <div className="mt-3 grid gap-2">
+                  {([
+                    ['home', 'Ev', homeLocation],
+                    ['work', 'Is', workLocation],
+                  ] as const).map(([target, label, location]) => (
+                    <div
+                      key={target}
+                      className="flex items-center justify-between gap-3 rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] px-4 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[var(--baslik)]">{label}</p>
+                        <p className="mt-0.5 truncate text-xs text-[var(--altmetin)]">
+                          {location?.address ?? 'Konum secilmedi'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPickerTarget(target)}
+                        className="shrink-0 rounded-full border border-[var(--kenar)] bg-white/45 px-3 py-1 text-[11px] font-semibold text-[var(--baslik)]"
+                      >
+                        Sec
+                      </button>
+                    </div>
+                  ))}
                 </div>
               </div>
 
               {routeCandidates.length > 0 ? (
                 <div className="space-y-2">
-                  {routeCandidates.map((candidate) => {
+                  {routeCandidates.map((candidate, index) => {
                     const selected = selectedCandidate?.candidateKey === candidate.candidateKey;
                     return (
                       <button
                         key={candidate.candidateKey}
                         type="button"
-                        onClick={() => setSelectedCandidateKey(candidate.candidateKey)}
+                        disabled={createRouteMutation.isPending}
+                        onClick={() => {
+                          setSelectedCandidateKey(candidate.candidateKey);
+                          handleSaveRoute(candidate);
+                        }}
                         className={`w-full rounded-[18px] border px-4 py-3 text-left transition ${
                           selected
                             ? 'border-[var(--kiremit)] bg-[rgba(217,108,74,0.10)]'
@@ -1772,62 +2280,50 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <p className="text-sm font-semibold text-[var(--baslik)]">{candidate.label}</p>
+                            <p className="text-sm font-semibold text-[var(--baslik)]">Rota {index + 1}</p>
                             <p className="mt-1 text-xs text-[var(--altmetin)]">
-                              {candidate.coveredStopCount} durak yakaliyor
+                              {candidate.coveredStopCount} sanal duraktan geciyor
                             </p>
                           </div>
-                          <div className="text-right">
-                            <p className="text-xs font-semibold text-[var(--baslik)]">
-                              {minutesLabel(candidate.durationSeconds)}
-                            </p>
-                            <p className="mt-1 text-[10px] text-[var(--altmetin)]">
-                              {metersLabel(candidate.distanceMeters)}
-                            </p>
-                          </div>
+                          <span className="rounded-full bg-[var(--kart)] px-3 py-1 text-[11px] font-semibold text-[var(--baslik)]">
+                            Sec
+                          </span>
                         </div>
-                        {candidate.coveredStopNames.length > 0 ? (
-                          <p className="mt-2 line-clamp-2 text-[11px] text-[var(--altmetin)]">
-                            {candidate.coveredStopNames.slice(0, 4).join(', ')}
-                          </p>
-                        ) : null}
-                        {candidate.warning ? (
-                          <p className="mt-2 rounded-[12px] bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-700">
-                            {candidate.warning}
-                          </p>
-                        ) : null}
                       </button>
                     );
                   })}
                 </div>
               ) : null}
 
-              <button
-                type="button"
-                disabled={!selectedRoute || selectedRoute.activeForPassengers || startMutation.isPending}
-                onClick={() => selectedRoute && startMutation.mutate(selectedRoute.id)}
-                className="w-full rounded-[16px] bg-[var(--kiremit)] px-4 py-3 text-sm font-semibold text-white disabled:opacity-45"
-              >
-                Surusu baslat
-              </button>
+              {selectedRoute?.activeForPassengers ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={handleGoogleOpen}
+                    className="rounded-[16px] border border-[var(--adacayi)]/35 bg-[rgba(122,139,118,0.12)] px-4 py-3 text-sm font-semibold text-[var(--baslik)]"
+                  >
+                    Google Maps
+                  </button>
+                  <button
+                    type="button"
+                    disabled={endMutation.isPending}
+                    onClick={() => selectedRoute && endMutation.mutate(selectedRoute.id)}
+                    className="rounded-[16px] border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 disabled:opacity-45"
+                  >
+                    Surusu bitir
+                  </button>
+                </div>
+              ) : null}
 
-              <button
-                type="button"
-                disabled={!selectedRoute || !selectedRoute.activeForPassengers}
-                onClick={handleGoogleOpen}
-                className="w-full rounded-[16px] border border-[var(--adacayi)]/35 bg-[rgba(122,139,118,0.12)] px-4 py-3 text-sm font-semibold text-[var(--baslik)] disabled:opacity-45"
-              >
-                Google Maps navigasyonu
-              </button>
-
-              <button
-                type="button"
-                disabled={!selectedRoute || !selectedRoute.activeForPassengers || endMutation.isPending}
-                onClick={() => selectedRoute && endMutation.mutate(selectedRoute.id)}
-                className="w-full rounded-[16px] border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 disabled:opacity-45"
-              >
-                Surusu bitir
-              </button>
+              {pickerTarget ? (
+                <DriverCommuteLocationPicker
+                  target={pickerTarget}
+                  initialLocation={pickerTarget === 'home' ? homeLocation : workLocation}
+                  saving={commuteLocationMutation.isPending}
+                  onCancel={() => setPickerTarget(null)}
+                  onSave={(location) => handleSaveCommuteLocation(pickerTarget, location)}
+                />
+              ) : null}
             </>
           ) : null}
 
@@ -1849,6 +2345,9 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
   const [destination, setDestination] = useState<LatLng>(savedPassengerStops[1].point);
   const [activePin, setActivePin] = useState<PassengerPin>('pickup');
   const [selectedRouteOfferId, setSelectedRouteOfferId] = useState<number | null>(null);
+  const [savedVirtualStop, setSavedVirtualStop] = useState<VirtualStopResponse | null>(null);
+  const [matchedPickup, setMatchedPickup] = useState<LatLng | null>(null);
+  const [matchedDestination, setMatchedDestination] = useState<LatLng | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   const passengerRequestsQuery = useQuery({
@@ -1875,6 +2374,19 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
       await queryClient.invalidateQueries({ queryKey: ['transport', 'driver-routes'] });
     },
   });
+  const stopSuggestionMutation = useMutation({
+    mutationFn: createStopSuggestion,
+    onSuccess: (stop) => {
+      const stopPoint = { latitude: stop.latitude, longitude: stop.longitude };
+      setSavedVirtualStop(stop);
+      setPickup(stopPoint);
+      setMessage('Sanal durak kaydedildi. Aktif suruculer olculuyor.');
+      matchRoutesFromPickup(stopPoint);
+    },
+    onError: () => {
+      setMessage('Sanal durak kaydedilemedi.');
+    },
+  });
   const cancelRequestMutation = useMutation({
     mutationFn: (requestId: number) => updateRideRequestStatus(requestId, 'CANCELLED'),
     onSuccess: async () => {
@@ -1883,29 +2395,58 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
     },
   });
 
-  const matches = matchMutation.data ?? [];
+  const matchesAreFresh = Boolean(matchedPickup && matchedDestination
+    && isSameCoordinate(matchedPickup, pickup)
+    && isSameCoordinate(matchedDestination, destination));
+  const matches = matchesAreFresh ? matchMutation.data ?? [] : [];
   const passengerRequests = passengerRequestsQuery.data ?? [];
 
   const context = resolveContext(mode);
 
-  function handlePinChange(pin: PassengerPin, point: LatLng) {
+  const handlePinChange = useCallback((pin: PassengerPin, point: LatLng) => {
     setActivePin(pin);
     if (pin === 'pickup') {
       setPickup(point);
+      setSavedVirtualStop(null);
     } else {
       setDestination(point);
     }
+    setSelectedRouteOfferId(null);
     setMessage(null);
-  }
+  }, []);
 
-  function handleMatchRoutes() {
+  function matchRoutesFromPickup(pickupPoint: LatLng) {
+    setMatchedPickup(pickupPoint);
+    setMatchedDestination(destination);
     matchMutation.mutate({
       context,
-      pickupLatitude: pickup.latitude,
-      pickupLongitude: pickup.longitude,
+      pickupLatitude: pickupPoint.latitude,
+      pickupLongitude: pickupPoint.longitude,
       destinationLatitude: destination.latitude,
       destinationLongitude: destination.longitude,
       requestedSeats: 1,
+    });
+  }
+
+  function handleSaveVirtualStopAndMatch() {
+    if (isSameCoordinate(pickup, destination)) {
+      setMessage('Binis ve hedef farkli olmali.');
+      return;
+    }
+
+    if (savedVirtualStop && isSameCoordinate({
+      latitude: savedVirtualStop.latitude,
+      longitude: savedVirtualStop.longitude,
+    }, pickup)) {
+      matchRoutesFromPickup(pickup);
+      return;
+    }
+
+    stopSuggestionMutation.mutate({
+      name: 'Yolcu sanal duragi',
+      latitude: pickup.latitude,
+      longitude: pickup.longitude,
+      reason: 'PASSENGER_DRAG_DROP_STOP',
     });
   }
 
@@ -1913,11 +2454,12 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
     createRequestMutation.mutate({
       routeOfferId: match.routeOfferId,
       requestedSeats: 1,
+      originStopId: savedVirtualStop?.id,
       pickupLatitude: pickup.latitude,
       pickupLongitude: pickup.longitude,
       destinationLatitude: destination.latitude,
       destinationLongitude: destination.longitude,
-      pickupName: 'Yolcu sanal duragi',
+      pickupName: savedVirtualStop?.name ?? 'Yolcu sanal duragi',
       destinationName: 'Hedefe yakin inis',
     });
   }
@@ -1929,7 +2471,13 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
 
   return (
     <div className="space-y-4 pb-24">
-      <PassengerDragMap pickup={pickup} destination={destination} onChange={handlePinChange} />
+      <PassengerDragMap
+        pickup={pickup}
+        destination={destination}
+        activePin={activePin}
+        match={bestMatch}
+        onChange={handlePinChange}
+      />
 
       <section className="rounded-[24px] border border-[var(--kenar)] bg-[var(--kart)] p-4">
         <div className="flex rounded-[16px] border border-[var(--kenar)] bg-white/35 p-1">
@@ -1951,7 +2499,7 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
 
         <div className="mt-4 space-y-2">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-[var(--baslik)]">Kayitli duraklar</p>
+            <p className="text-sm font-semibold text-[var(--baslik)]">Kayitli konumlar</p>
             <p className="text-xs text-[var(--altmetin)]">
               {activePin === 'pickup' ? 'Binis icin sec' : 'Hedef icin sec'}
             </p>
@@ -1977,20 +2525,48 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                   <span className="mt-0.5 block text-xs text-[var(--altmetin)]">{stop.detail}</span>
                 </span>
                 <span className="rounded-full bg-[var(--kart)] px-3 py-1 text-[11px] font-semibold text-[var(--altmetin)]">
-                  Sec
+                  Kullan
                 </span>
               </button>
             ))}
           </div>
         </div>
 
+        <div className="mt-4 rounded-[18px] border border-[var(--kenar)] bg-white/35 p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--altmetin)]">Sanal durak</p>
+              <h2 className="mt-1 text-base font-semibold text-[var(--baslik)]">
+                {savedVirtualStop ? savedVirtualStop.name : 'Haritada binis pinini surukle'}
+              </h2>
+              <p className="mt-1 text-xs text-[var(--altmetin)]">
+                {savedVirtualStop
+                  ? `${coordinateText(savedVirtualStop)}`
+                  : `${coordinateText(pickup)}`}
+              </p>
+            </div>
+            <span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+              savedVirtualStop
+                ? 'bg-[rgba(122,139,118,0.15)] text-[var(--adacayi)]'
+                : 'bg-[rgba(217,108,74,0.12)] text-[var(--kiremit)]'
+            }`}
+            >
+              {savedVirtualStop ? 'Kayitli' : 'Kaydedilmedi'}
+            </span>
+          </div>
+        </div>
+
         <button
           type="button"
-          onClick={handleMatchRoutes}
-          disabled={matchMutation.isPending}
+          onClick={handleSaveVirtualStopAndMatch}
+          disabled={matchMutation.isPending || stopSuggestionMutation.isPending}
           className="mt-4 w-full rounded-[18px] bg-[var(--kiremit)] px-4 py-4 text-sm font-semibold text-white disabled:opacity-60"
         >
-          {matchMutation.isPending ? 'Aktif suruculer olculuyor...' : 'Aktif suruculeri bul'}
+          {matchMutation.isPending || stopSuggestionMutation.isPending
+            ? 'Sanal durak olculuyor...'
+            : savedVirtualStop
+              ? 'Bu duraktan gecen suruculeri bul'
+              : 'Sanal duragi kaydet ve suruculeri bul'}
         </button>
 
         {message ? (

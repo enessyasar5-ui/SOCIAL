@@ -21,4 +21,16 @@ public class DriverProfileResponseDTO {
     private String vehicleType;
     private String insurancePolicyNumber;
     private String approvalNotes;
+    private String homeAddress;
+    private String homePlaceId;
+    private Double homeLatitude;
+    private Double homeLongitude;
+    private Double homeSnappedLatitude;
+    private Double homeSnappedLongitude;
+    private String workAddress;
+    private String workPlaceId;
+    private Double workLatitude;
+    private Double workLongitude;
+    private Double workSnappedLatitude;
+    private Double workSnappedLongitude;
 }

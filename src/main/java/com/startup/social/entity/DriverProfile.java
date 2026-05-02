@@ -57,6 +57,42 @@ public class DriverProfile {
     private String approvalNotes;
 
     @Column
+    private String homeAddress;
+
+    @Column
+    private String homePlaceId;
+
+    @Column
+    private Double homeLatitude;
+
+    @Column
+    private Double homeLongitude;
+
+    @Column
+    private Double homeSnappedLatitude;
+
+    @Column
+    private Double homeSnappedLongitude;
+
+    @Column
+    private String workAddress;
+
+    @Column
+    private String workPlaceId;
+
+    @Column
+    private Double workLatitude;
+
+    @Column
+    private Double workLongitude;
+
+    @Column
+    private Double workSnappedLatitude;
+
+    @Column
+    private Double workSnappedLongitude;
+
+    @Column
     private LocalDateTime updatedAt;
 
     @OneToOne(mappedBy = "driverProfile", cascade = CascadeType.ALL, orphanRemoval = true)

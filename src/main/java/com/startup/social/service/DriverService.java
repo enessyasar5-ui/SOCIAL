@@ -1,6 +1,7 @@
 package com.startup.social.service;
 
 import com.startup.social.dto.DriverApplicationRequestDTO;
+import com.startup.social.dto.DriverCommuteLocationRequestDTO;
 import com.startup.social.dto.DriverPointRedemptionRequestDTO;
 import com.startup.social.dto.DriverProfileResponseDTO;
 import com.startup.social.entity.DriverApplicationStatus;
@@ -20,13 +21,16 @@ public class DriverService {
     private final DriverProfileRepository driverProfileRepository;
     private final VehicleProfileRepository vehicleProfileRepository;
     private final DriverPointService driverPointService;
+    private final RoadSnapService roadSnapService;
 
     public DriverService(DriverProfileRepository driverProfileRepository,
                          VehicleProfileRepository vehicleProfileRepository,
-                         DriverPointService driverPointService) {
+                         DriverPointService driverPointService,
+                         RoadSnapService roadSnapService) {
         this.driverProfileRepository = driverProfileRepository;
         this.vehicleProfileRepository = vehicleProfileRepository;
         this.driverPointService = driverPointService;
+        this.roadSnapService = roadSnapService;
     }
 
     @Transactional
@@ -92,6 +96,37 @@ public class DriverService {
         return toResponse(driverPointService.redeemPoints(user, request));
     }
 
+    @Transactional
+    public DriverProfileResponseDTO updateCommuteLocations(User user, DriverCommuteLocationRequestDTO request) {
+        DriverProfile profile = driverProfileRepository.findByUserId(user.getId())
+                .orElseThrow(() -> new IllegalStateException("Driver profile is required before setting commute locations"));
+
+        if (request.getHomeLatitude() != null && request.getHomeLongitude() != null) {
+            validateCoordinate(request.getHomeLatitude(), request.getHomeLongitude(), "home");
+            RoadSnapResult snappedHome = roadSnapService.snapToNearestRoad(request.getHomeLatitude(), request.getHomeLongitude());
+            profile.setHomeAddress(safeAddress(request.getHomeAddress(), "Ev"));
+            profile.setHomePlaceId(trimToNull(request.getHomePlaceId()));
+            profile.setHomeLatitude(request.getHomeLatitude());
+            profile.setHomeLongitude(request.getHomeLongitude());
+            profile.setHomeSnappedLatitude(snappedHome.latitude());
+            profile.setHomeSnappedLongitude(snappedHome.longitude());
+        }
+
+        if (request.getWorkLatitude() != null && request.getWorkLongitude() != null) {
+            validateCoordinate(request.getWorkLatitude(), request.getWorkLongitude(), "work");
+            RoadSnapResult snappedWork = roadSnapService.snapToNearestRoad(request.getWorkLatitude(), request.getWorkLongitude());
+            profile.setWorkAddress(safeAddress(request.getWorkAddress(), "Is"));
+            profile.setWorkPlaceId(trimToNull(request.getWorkPlaceId()));
+            profile.setWorkLatitude(request.getWorkLatitude());
+            profile.setWorkLongitude(request.getWorkLongitude());
+            profile.setWorkSnappedLatitude(snappedWork.latitude());
+            profile.setWorkSnappedLongitude(snappedWork.longitude());
+        }
+
+        profile.setUpdatedAt(LocalDateTime.now());
+        return toResponse(driverProfileRepository.save(profile));
+    }
+
     public DriverProfileResponseDTO toResponse(DriverProfile profile) {
         DriverProfileResponseDTO dto = new DriverProfileResponseDTO();
         dto.setId(profile.getId());
@@ -105,6 +140,18 @@ public class DriverService {
         dto.setTotalRewardPointsEarned(profile.getTotalRewardPointsEarned());
         dto.setTotalRewardPointsSpent(profile.getTotalRewardPointsSpent());
         dto.setApprovalNotes(profile.getApprovalNotes());
+        dto.setHomeAddress(profile.getHomeAddress());
+        dto.setHomePlaceId(profile.getHomePlaceId());
+        dto.setHomeLatitude(profile.getHomeLatitude());
+        dto.setHomeLongitude(profile.getHomeLongitude());
+        dto.setHomeSnappedLatitude(profile.getHomeSnappedLatitude());
+        dto.setHomeSnappedLongitude(profile.getHomeSnappedLongitude());
+        dto.setWorkAddress(profile.getWorkAddress());
+        dto.setWorkPlaceId(profile.getWorkPlaceId());
+        dto.setWorkLatitude(profile.getWorkLatitude());
+        dto.setWorkLongitude(profile.getWorkLongitude());
+        dto.setWorkSnappedLatitude(profile.getWorkSnappedLatitude());
+        dto.setWorkSnappedLongitude(profile.getWorkSnappedLongitude());
         if (profile.getVehicleProfile() != null) {
             dto.setPlateNumber(profile.getVehicleProfile().getPlateNumber());
             dto.setSeatCount(profile.getVehicleProfile().getSeatCount());
@@ -112,5 +159,23 @@ public class DriverService {
             dto.setInsurancePolicyNumber(profile.getVehicleProfile().getInsurancePolicyNumber());
         }
         return dto;
+    }
+
+    private void validateCoordinate(double latitude, double longitude, String label) {
+        if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+            throw new IllegalArgumentException("Invalid " + label + " coordinate");
+        }
+    }
+
+    private String safeAddress(String address, String fallback) {
+        String trimmedAddress = trimToNull(address);
+        return trimmedAddress == null ? fallback : trimmedAddress;
+    }
+
+    private String trimToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
     }
 }
