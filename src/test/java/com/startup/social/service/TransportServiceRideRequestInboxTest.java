@@ -18,6 +18,7 @@ import com.startup.social.repository.RideRequestRepository;
 import com.startup.social.repository.RouteOfferRepository;
 import com.startup.social.repository.StopSuggestionRepository;
 import com.startup.social.repository.SubscriptionRepository;
+import com.startup.social.repository.TripSessionRepository;
 import com.startup.social.repository.VirtualStopRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -65,10 +66,16 @@ class TransportServiceRideRequestInboxTest {
     private SubscriptionRepository subscriptionRepository;
 
     @Mock
+    private TripSessionRepository tripSessionRepository;
+
+    @Mock
     private DriverPointService driverPointService;
 
     @Mock
-    private RoutingService routingService;
+    private RouteGeometryService routeGeometryService;
+
+    @Mock
+    private RoadSnapService roadSnapService;
 
     @Mock
     private ObjectMapper objectMapper;

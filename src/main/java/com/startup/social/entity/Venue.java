@@ -31,9 +31,6 @@ public class Venue {
     @Column(nullable = false)
     private boolean acceptsDriverPoints = true;
 
-    @Column(nullable = false)
-    private int pointValueInTry = 1;
-
     @OneToMany(mappedBy = "venue", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Event> events = new ArrayList<>();
 }

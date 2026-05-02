@@ -33,7 +33,6 @@ export interface ProfileResponse {
   driverRewardProgramEnabled: boolean;
   driverRewardPointBalance: number;
   driverRewardPointsPerPassenger: number;
-  driverPointValueInTry: number;
   subscriptionStatus: string;
 }
 
@@ -73,7 +72,6 @@ export interface VenueResponse {
   address: string;
   contactEmail: string;
   acceptsDriverPoints: boolean;
-  pointValueInTry: number;
 }
 
 export interface ReservationResponse {
@@ -95,10 +93,17 @@ export interface VirtualStopResponse {
   longitude: number;
   radiusMeters: number;
   active: boolean;
+  temporaryStop?: boolean;
+  createdByUserId?: number;
   companyId?: number;
   companyName?: string;
   eventId?: number;
   eventTitle?: string;
+}
+
+export interface RouteGeometryPoint {
+  latitude: number;
+  longitude: number;
 }
 
 export interface RouteOfferResponse {
@@ -118,23 +123,96 @@ export interface RouteOfferResponse {
   departureTime: string;
   availableSeats: number;
   companyOnly: boolean;
+  routeEncodedPolyline?: string | null;
+  routePath?: RouteGeometryPoint[];
   routeDistanceMeters?: number | null;
   routeDurationSeconds?: number | null;
   routingProvider?: string | null;
-  routePath?: RoutePreviewPoint[];
+  routingComputedAt?: string | null;
+  coveredStopCount?: number;
+  coveredStopIds?: number[];
+  routeCandidateSource?: string | null;
+  routeCandidateWarning?: string | null;
+  activeTripId?: number | null;
+  activeTripStatus?: string | null;
+  activeTripStartedAt?: string | null;
+  activeForPassengers?: boolean;
+  driverRewardPointBalance?: number;
+  rewardPointsPerPassenger?: number;
+  estimatedRewardPoints?: number;
   notes?: string | null;
+}
+
+export interface TripSessionResponse {
+  id: number;
+  routeOfferId: number;
+  driverId: number;
+  driverName: string;
+  status: string;
+  startedAt: string;
+  endedAt?: string | null;
+  context: 'INDIVIDUAL' | 'COMPANY';
+  originStopId: number;
+  originStopName: string;
+  originLatitude: number;
+  originLongitude: number;
+  destinationStopId: number;
+  destinationStopName: string;
+  destinationLatitude: number;
+  destinationLongitude: number;
+  routeEncodedPolyline?: string | null;
+  routePath?: RouteGeometryPoint[];
+  routeDistanceMeters?: number | null;
+  routeDurationSeconds?: number | null;
+  routingProvider?: string | null;
+  driverRewardPointBalance?: number;
+  rewardPointsPerPassenger?: number;
 }
 
 export interface RouteDraftPayload {
   context: 'INDIVIDUAL' | 'COMPANY';
   departureTime: string;
-  originStopId: number;
-  destinationStopId: number;
+  originStopId?: number;
+  originLatitude?: number;
+  originLongitude?: number;
+  originName?: string;
+  destinationStopId?: number;
+  destinationLatitude?: number;
+  destinationLongitude?: number;
+  destinationName?: string;
   availableSeats: number;
   companyOnly: boolean;
   eventId?: number;
-  selectedAlternativeIndex?: number;
   notes?: string;
+  selectedCandidateKey?: string;
+}
+
+export interface RouteCandidatePayload {
+  context: 'INDIVIDUAL' | 'COMPANY';
+  originStopId?: number;
+  originLatitude?: number;
+  originLongitude?: number;
+  originName?: string;
+  destinationStopId?: number;
+  destinationLatitude?: number;
+  destinationLongitude?: number;
+  destinationName?: string;
+  availableSeats?: number;
+  companyOnly?: boolean;
+}
+
+export interface RouteCandidateResponse {
+  candidateKey: string;
+  label: string;
+  routeEncodedPolyline?: string | null;
+  routePath?: RouteGeometryPoint[];
+  distanceMeters?: number | null;
+  durationSeconds?: number | null;
+  source: string;
+  coveredStopCount: number;
+  coveredStopIds: number[];
+  coveredStopNames: string[];
+  warning?: string | null;
 }
 
 export interface RoutePreviewPayload {
@@ -144,31 +222,6 @@ export interface RoutePreviewPayload {
 }
 
 export interface RouteOfferCreatePayload extends RouteDraftPayload {}
-
-export interface RoutePreviewPoint {
-  latitude: number;
-  longitude: number;
-}
-
-export interface RoutePreviewAlternative {
-  id?: string;
-  label?: string;
-  routeDistanceMeters?: number | null;
-  routeDurationSeconds?: number | null;
-  routingProvider?: string | null;
-  routePath?: RoutePreviewPoint[];
-  polyline?: RoutePreviewPoint[];
-  estimatedDistanceKm?: number;
-  estimatedDurationMinutes?: number;
-  recommended?: boolean;
-}
-
-export interface RoutePreviewStop {
-  id?: number;
-  name: string;
-  latitude: number;
-  longitude: number;
-}
 
 export interface RoutePreviewResponse {
   context?: 'INDIVIDUAL' | 'COMPANY';
@@ -183,16 +236,67 @@ export interface RoutePreviewResponse {
   destinationStopName?: string;
   destinationLatitude?: number;
   destinationLongitude?: number;
-  routeDistanceMeters?: number;
-  routeDurationSeconds?: number;
-  routingProvider?: string;
-  routePath?: RoutePreviewPoint[];
-  estimatedDistanceKm?: number;
-  estimatedDurationMinutes?: number;
-  polyline?: RoutePreviewPoint[];
-  selectedAlternativeIndex?: number;
-  alternatives?: RoutePreviewAlternative[];
-  routeAlternatives?: RoutePreviewAlternative[];
+  routeEncodedPolyline?: string | null;
+  routePath?: RouteGeometryPoint[];
+  routeDistanceMeters?: number | null;
+  routeDurationSeconds?: number | null;
+  routingProvider?: string | null;
+}
+
+export interface RouteMatchPayload {
+  context: 'INDIVIDUAL' | 'COMPANY';
+  pickupLatitude: number;
+  pickupLongitude: number;
+  destinationLatitude: number;
+  destinationLongitude: number;
+  requestedSeats?: number;
+  maxPickupWalkMeters?: number;
+  maxDestinationWalkMeters?: number;
+}
+
+export interface RouteMatchResponse {
+  routeOfferId: number;
+  activeTripId: number;
+  driverId: number;
+  driverName: string;
+  context: 'INDIVIDUAL' | 'COMPANY';
+  activeTripStartedAt?: string;
+  routeOriginStopId: number;
+  routeOriginStopName: string;
+  routeOriginLatitude: number;
+  routeOriginLongitude: number;
+  routeDestinationStopId: number;
+  routeDestinationStopName: string;
+  routeDestinationLatitude: number;
+  routeDestinationLongitude: number;
+  availableSeats: number;
+  reservedSeats: number;
+  remainingSeats: number;
+  requestedSeats: number;
+  requestable: boolean;
+  rejectionReason?: string | null;
+  matchQuality: 'EXCELLENT' | 'GOOD' | 'FAIR' | 'FAR' | 'WRONG_DIRECTION' | 'UNAVAILABLE' | string;
+  requestedPickupLatitude: number;
+  requestedPickupLongitude: number;
+  requestedDestinationLatitude: number;
+  requestedDestinationLongitude: number;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  dropoffLatitude?: number;
+  dropoffLongitude?: number;
+  pickupWalkMeters?: number;
+  destinationWalkMeters?: number;
+  pickupRouteOffsetMeters?: number;
+  dropoffRouteOffsetMeters?: number;
+  pickupSnapProvider?: string;
+  destinationSnapProvider?: string;
+  pickupSnappedToRoad?: boolean;
+  destinationSnappedToRoad?: boolean;
+  routeEncodedPolyline?: string | null;
+  routePath?: RouteGeometryPoint[];
+  routeDistanceMeters?: number | null;
+  routeDurationSeconds?: number | null;
+  routingProvider?: string | null;
 }
 
 export interface RideRequestCreatePayload {
@@ -200,6 +304,12 @@ export interface RideRequestCreatePayload {
   requestedSeats: number;
   originStopId?: number;
   destinationStopId?: number;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  destinationLatitude?: number;
+  destinationLongitude?: number;
+  pickupName?: string;
+  destinationName?: string;
 }
 
 export type RideRequestScope = 'driver' | 'passenger';
@@ -232,6 +342,16 @@ export interface RideRequestResponse {
   destinationLatitude: number;
   destinationLongitude: number;
   requestedSeats: number;
+  requestedPickupLatitude?: number;
+  requestedPickupLongitude?: number;
+  requestedDestinationLatitude?: number;
+  requestedDestinationLongitude?: number;
+  pickupWalkMeters?: number;
+  destinationWalkMeters?: number;
+  pickupRouteOffsetMeters?: number;
+  dropoffRouteOffsetMeters?: number;
+  matchQuality?: string;
+  matchProvider?: string;
   createdAt: string;
   driverRewardPointsAwarded: number;
   driverRewardPointBalance: number;
@@ -241,6 +361,7 @@ export interface StopSuggestionPayload {
   name: string;
   latitude: number;
   longitude: number;
+  routeOfferId?: number;
   reason: string;
 }
 

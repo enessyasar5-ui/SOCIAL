@@ -126,13 +126,11 @@ public class UserService {
             dto.setDriverRewardProgramEnabled(profile.isRewardProgramEnabled());
             dto.setDriverRewardPointBalance(profile.getRewardPointBalance());
             dto.setDriverRewardPointsPerPassenger(profile.getRewardPointsPerPassenger());
-            dto.setDriverPointValueInTry(profile.getPointValueInTry());
         }, () -> {
             dto.setDriverStatus("NOT_APPLIED");
             dto.setDriverRewardProgramEnabled(false);
             dto.setDriverRewardPointBalance(0);
             dto.setDriverRewardPointsPerPassenger(0);
-            dto.setDriverPointValueInTry(DriverPointService.DEFAULT_POINT_VALUE_IN_TRY);
         });
 
         Optional<Subscription> activeSubscription = subscriptionRepository

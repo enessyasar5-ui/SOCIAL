@@ -1,1640 +1,1683 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { PointerEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { TransportMap } from '../components/transport-map';
 import {
   createRideRequest,
   createRoute,
+  endRouteTrip,
+  fetchMyRoutes,
   fetchRideRequests,
-  fetchRoutes,
-  fetchStops,
-  previewRoute,
+  fetchRouteCandidates,
+  matchRoutes,
+  startRouteTrip,
   updateRideRequestStatus,
 } from '../lib/api';
-import { buildGoogleMapsSearchUrl } from '../lib/google-maps';
-import { buildDriverNavigationUrl, getRoutePath } from '../lib/transport-route';
-import { extractTransportErrorMessage } from '../lib/transport-route-preview';
 import { useAppStore } from '../store/app-store';
 import type {
   AppMode,
-  RideRequestCreatePayload,
   RideRequestResponse,
-  RouteDraftPayload,
+  RouteCandidatePayload,
+  RouteCandidateResponse,
+  RouteGeometryPoint,
+  RouteMatchResponse,
+  RouteOfferCreatePayload,
   RouteOfferResponse,
-  RoutePreviewResponse,
-  VirtualStopResponse,
 } from '../types/api';
 
-const userLocation = {
-  name: 'Naldoken test konumu',
-  latitude: 38.4766,
-  longitude: 27.1768,
-};
+type PassengerPin = 'pickup' | 'destination';
+type DriverPanelState = 'request' | 'stops' | 'trip';
 
-const seatOptions = [1, 2, 3, 4, 5, 6];
-
-type Point = {
+type LatLng = {
   latitude: number;
   longitude: number;
 };
 
-type RoutePlannerState = {
-  originStopId: number | null;
-  destinationStopId: number | null;
-  departureTime: string;
-  availableSeats: number;
+declare global {
+  interface Window {
+    google?: any;
+    __transportGoogleMapsPromise?: Promise<void>;
+    __transportGoogleMapsInit?: () => void;
+  }
+}
+
+const passengerBounds = {
+  minLatitude: 38.37,
+  maxLatitude: 38.62,
+  minLongitude: 26.82,
+  maxLongitude: 27.28,
 };
 
-function formatTime(value: string) {
-  return new Date(value).toLocaleTimeString('tr-TR', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
+const savedPassengerStops = [
+  {
+    id: 'home',
+    label: 'Ev',
+    detail: 'Cigli, Anadolu Cad. yakini',
+    point: { latitude: 38.4932, longitude: 27.0578 },
+  },
+  {
+    id: 'work',
+    label: 'Is',
+    detail: 'Bornova, Turkcell Merkez',
+    point: { latitude: 38.4714, longitude: 27.2167 },
+  },
+  {
+    id: 'favorite',
+    label: 'Favori durak',
+    detail: 'Alaybey aktarma noktasi',
+    point: { latitude: 38.4596, longitude: 27.1082 },
+  },
+];
 
-function formatDateTime(value: string) {
-  return new Date(value).toLocaleString('tr-TR', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
+const defaultDriverRouteDraft = {
+  origin: { latitude: 38.6076, longitude: 27.0703 },
+  destination: { latitude: 38.4714, longitude: 27.2167 },
+};
 
-function createDefaultDepartureValue() {
-  const date = new Date();
-  date.setMinutes(date.getMinutes() + 20, 0, 0);
-
-  const pad = (value: number) => String(value).padStart(2, '0');
-
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-function normalizeLocalDateTimeValue(value: string) {
-  return value.length === 16 ? `${value}:00` : value;
-}
-
-function routeContext(mode: AppMode) {
+function resolveContext(mode: AppMode) {
   return mode === 'corporate' ? 'COMPANY' : 'INDIVIDUAL';
 }
 
-function isSelectableStop(stop: VirtualStopResponse): stop is VirtualStopResponse & { id: number } {
-  return typeof stop.id === 'number';
+function localDateTimeValue(minutesFromNow = 5) {
+  const date = new Date(Date.now() + minutesFromNow * 60_000);
+  date.setSeconds(0, 0);
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 19);
 }
 
-function routePoint(stop: Pick<VirtualStopResponse, 'latitude' | 'longitude'> | Point) {
+function metersLabel(value?: number | null) {
+  if (value === null || value === undefined) {
+    return 'Olculmedi';
+  }
+
+  if (value >= 1000) {
+    return `${(value / 1000).toFixed(1)} km`;
+  }
+
+  return `${Math.round(value)} m`;
+}
+
+function minutesLabel(seconds?: number | null) {
+  if (!seconds) {
+    return 'Sure yok';
+  }
+
+  return `${Math.max(1, Math.round(seconds / 60))} dk`;
+}
+
+function pointsLabel(points?: number | null) {
+  return `${points ?? 0} puan`;
+}
+
+function qualityLabel(quality?: string | null) {
+  switch (quality) {
+    case 'EXCELLENT':
+      return 'Cok uygun';
+    case 'GOOD':
+      return 'Uygun';
+    case 'FAIR':
+      return 'Yurunebilir';
+    case 'FAR':
+      return 'Uzak';
+    case 'WRONG_DIRECTION':
+      return 'Ters yon';
+    default:
+      return quality ?? 'Bekliyor';
+  }
+}
+
+function rejectionLabel(reason?: string | null) {
+  switch (reason) {
+    case 'NO_SEATS':
+      return 'Uygun yer yok';
+    case 'ROUTE_ORDER_MISMATCH':
+      return 'Bu rota hedef yonune gitmiyor';
+    case 'PICKUP_TOO_FAR':
+      return 'Binis noktasi rotaya uzak';
+    case 'DESTINATION_TOO_FAR':
+      return 'Hedef rota bitisine uzak';
+    case 'ROUTE_GEOMETRY_MISSING':
+      return 'Rota geometrisi hazir degil';
+    default:
+      return reason ?? null;
+  }
+}
+
+function routeName(route: RouteOfferResponse) {
+  return `${route.originStopName} -> ${route.destinationStopName}`;
+}
+
+function coordinateText(point: LatLng) {
+  return `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`;
+}
+
+function isSameCoordinate(left: LatLng, right: LatLng) {
+  return Math.abs(left.latitude - right.latitude) < 0.0003
+    && Math.abs(left.longitude - right.longitude) < 0.0003;
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function passengerPointToSvg(point: LatLng) {
+  const x = ((point.longitude - passengerBounds.minLongitude)
+    / (passengerBounds.maxLongitude - passengerBounds.minLongitude)) * 100;
+  const y = ((passengerBounds.maxLatitude - point.latitude)
+    / (passengerBounds.maxLatitude - passengerBounds.minLatitude)) * 100;
+
   return {
-    latitude: stop.latitude,
-    longitude: stop.longitude,
+    x: clamp(x, 4, 96),
+    y: clamp(y, 4, 96),
   };
 }
 
-function buildRouteStop(stop: {
-  id?: number | null;
-  name: string;
-  latitude: number;
-  longitude: number;
-  companyName?: string | null;
-}): VirtualStopResponse {
+function svgToPassengerPoint(x: number, y: number) {
   return {
-    id: stop.id ?? undefined,
-    name: stop.name,
-    stopType: stop.companyName ? 'COMPANY' : 'PUBLIC',
-    latitude: stop.latitude,
-    longitude: stop.longitude,
-    radiusMeters: 150,
-    active: true,
-    companyName: stop.companyName ?? undefined,
+    latitude: passengerBounds.maxLatitude
+      - (y / 100) * (passengerBounds.maxLatitude - passengerBounds.minLatitude),
+    longitude: passengerBounds.minLongitude
+      + (x / 100) * (passengerBounds.maxLongitude - passengerBounds.minLongitude),
   };
 }
 
-function mergeStops(baseStops: VirtualStopResponse[], localStops: VirtualStopResponse[]) {
-  const map = new Map<string, VirtualStopResponse>();
+function routeBounds(points: RouteGeometryPoint[]) {
+  const latitudes = points.map((point) => point.latitude);
+  const longitudes = points.map((point) => point.longitude);
+  const minLatitude = Math.min(...latitudes);
+  const maxLatitude = Math.max(...latitudes);
+  const minLongitude = Math.min(...longitudes);
+  const maxLongitude = Math.max(...longitudes);
+  const latitudePadding = Math.max((maxLatitude - minLatitude) * 0.18, 0.002);
+  const longitudePadding = Math.max((maxLongitude - minLongitude) * 0.18, 0.002);
 
-  [...baseStops, ...localStops].forEach((stop) => {
-    const key = stop.id != null ? `id-${stop.id}` : `${stop.name}-${stop.latitude}-${stop.longitude}`;
-    map.set(key, stop);
-  });
-
-  return Array.from(map.values());
+  return {
+    minLatitude: minLatitude - latitudePadding,
+    maxLatitude: maxLatitude + latitudePadding,
+    minLongitude: minLongitude - longitudePadding,
+    maxLongitude: maxLongitude + longitudePadding,
+  };
 }
 
-function deriveStopsFromRoutes(routes: RouteOfferResponse[]) {
-  const routeStops = routes.flatMap((route) => [
-    {
-      id: route.originStopId,
-      name: route.originStopName,
-      stopType: route.companyOnly ? 'COMPANY' : 'PUBLIC',
-      latitude: route.originLatitude,
-      longitude: route.originLongitude,
-      radiusMeters: 150,
-      active: true,
-      companyName: route.companyName ?? undefined,
-    } satisfies VirtualStopResponse,
-    {
-      id: route.destinationStopId,
-      name: route.destinationStopName,
-      stopType: route.companyOnly ? 'COMPANY' : 'PUBLIC',
-      latitude: route.destinationLatitude,
-      longitude: route.destinationLongitude,
-      radiusMeters: 150,
-      active: true,
-      companyName: route.companyName ?? undefined,
-    } satisfies VirtualStopResponse,
-  ]);
-
-  return mergeStops([], routeStops);
+function projectRoutePoint(point: RouteGeometryPoint, bounds: ReturnType<typeof routeBounds>) {
+  return {
+    x: ((point.longitude - bounds.minLongitude) / (bounds.maxLongitude - bounds.minLongitude)) * 100,
+    y: ((bounds.maxLatitude - point.latitude) / (bounds.maxLatitude - bounds.minLatitude)) * 100,
+  };
 }
 
-function formatDistanceLabel(route: {
-  routeDistanceMeters?: number | null;
-  estimatedDistanceKm?: number;
-}) {
-  if (typeof route.routeDistanceMeters === 'number') {
-    const distanceKm = route.routeDistanceMeters / 1000;
-    return `${distanceKm >= 10 ? distanceKm.toFixed(0) : distanceKm.toFixed(1)} km`;
+function routePolyline(points: RouteGeometryPoint[]) {
+  if (points.length < 2) {
+    return '';
   }
 
-  if (typeof route.estimatedDistanceKm === 'number') {
-    return `${route.estimatedDistanceKm.toFixed(1)} km`;
-  }
-
-  return null;
+  const bounds = routeBounds(points);
+  return points
+    .map((point) => {
+      const projected = projectRoutePoint(point, bounds);
+      return `${projected.x.toFixed(2)},${projected.y.toFixed(2)}`;
+    })
+    .join(' ');
 }
 
-function formatDurationLabel(route: {
-  routeDurationSeconds?: number | null;
-  estimatedDurationMinutes?: number;
-}) {
-  if (typeof route.routeDurationSeconds === 'number') {
-    return `${Math.max(1, Math.round(route.routeDurationSeconds / 60))} dk`;
-  }
-
-  if (typeof route.estimatedDurationMinutes === 'number') {
-    return `${route.estimatedDurationMinutes} dk`;
-  }
-
-  return null;
+function routeMarker(point: LatLng, points: RouteGeometryPoint[]) {
+  const bounds = routeBounds(points);
+  return projectRoutePoint(point, bounds);
 }
 
-function kmDistance(a: Point, b: Point) {
-  const latKm = (a.latitude - b.latitude) * 111;
-  const lngKm = (a.longitude - b.longitude) * (111 * Math.cos(((a.latitude + b.latitude) / 2) * Math.PI / 180));
-  return Math.hypot(latKm, lngKm);
+function googlePoint(point: LatLng) {
+  return {
+    lat: point.latitude,
+    lng: point.longitude,
+  };
 }
 
-function pointToSegmentDistanceKm(point: Point, start: Point, end: Point) {
-  const latScale = 111;
-  const lngScale = 111 * Math.cos(((point.latitude + start.latitude + end.latitude) / 3) * Math.PI / 180);
-  const px = point.longitude * lngScale;
-  const py = point.latitude * latScale;
-  const sx = start.longitude * lngScale;
-  const sy = start.latitude * latScale;
-  const ex = end.longitude * lngScale;
-  const ey = end.latitude * latScale;
-  const segmentLengthSquared = (ex - sx) ** 2 + (ey - sy) ** 2;
-
-  if (segmentLengthSquared === 0) {
-    return Math.hypot(px - sx, py - sy);
-  }
-
-  const ratio = Math.max(0, Math.min(1, ((px - sx) * (ex - sx) + (py - sy) * (ey - sy)) / segmentLengthSquared));
-  const closestX = sx + (ex - sx) * ratio;
-  const closestY = sy + (ey - sy) * ratio;
-
-  return Math.hypot(px - closestX, py - closestY);
-}
-
-function distanceToPathKm(point: Point, path: Array<[number, number]>) {
-  if (path.length === 0) {
-    return Number.POSITIVE_INFINITY;
-  }
-
-  if (path.length === 1) {
-    return kmDistance(point, { latitude: path[0][0], longitude: path[0][1] });
-  }
-
-  let minDistance = Number.POSITIVE_INFINITY;
-
-  for (let index = 0; index < path.length - 1; index += 1) {
-    const start = { latitude: path[index][0], longitude: path[index][1] };
-    const end = { latitude: path[index + 1][0], longitude: path[index + 1][1] };
-    minDistance = Math.min(minDistance, pointToSegmentDistanceKm(point, start, end));
-  }
-
-  return minDistance;
-}
-
-function walkingMinutes(distanceKm: number) {
-  return Math.max(2, Math.round((distanceKm * 1000) / 80));
-}
-
-function routeMatchesCurrentDriver(route: RouteOfferResponse, profile: { id?: number; fullName?: string } | null) {
-  if (!profile) {
-    return false;
-  }
-
-  if (route.driverId != null && profile.id != null) {
-    return route.driverId === profile.id;
-  }
-
-  return route.driverName === profile.fullName;
-}
-
-function routePassesNearPoint(route: RouteOfferResponse, point: Point, maxDistanceKm = 0.35) {
-  return distanceToPathKm(point, getRoutePath(route)) <= maxDistanceKm;
-}
-
-function routeTimestamp(route: RouteOfferResponse) {
-  return new Date(route.departureTime).getTime();
-}
-
-function dedupeLatestRoutes(routes: RouteOfferResponse[]) {
-  const latestRoutes = new Map<string, RouteOfferResponse>();
-
-  routes.forEach((route) => {
-    const key = [
-      route.driverId ?? route.driverName,
-      route.context,
-      route.originStopId,
-      route.destinationStopId,
-    ].join(':');
-    const previous = latestRoutes.get(key);
-
-    if (!previous || routeTimestamp(route) >= routeTimestamp(previous)) {
-      latestRoutes.set(key, route);
-    }
-  });
-
-  return Array.from(latestRoutes.values()).sort((left, right) => routeTimestamp(left) - routeTimestamp(right));
-}
-
-function selectDriverPublishedRoutes(
-  routes: RouteOfferResponse[],
-  homePoint: Point,
-  commutePoint: Point | null,
-) {
-  if (routes.length <= 2) {
-    return routes;
-  }
-
-  const sortedRoutes = [...routes].sort((left, right) => {
-    const leftViaCommute = commutePoint ? routePassesNearPoint(left, commutePoint) : false;
-    const rightViaCommute = commutePoint ? routePassesNearPoint(right, commutePoint) : false;
-
-    if (leftViaCommute !== rightViaCommute) {
-      return leftViaCommute ? -1 : 1;
-    }
-
-    return routeTimestamp(right) - routeTimestamp(left);
-  });
-
-  const picked = new Map<'outbound' | 'return', RouteOfferResponse>();
-
-  sortedRoutes.forEach((route) => {
-    if (picked.size === 2) {
-      return;
-    }
-
-    const originDistance = kmDistance(homePoint, {
-      latitude: route.originLatitude,
-      longitude: route.originLongitude,
-    });
-    const destinationDistance = kmDistance(homePoint, {
-      latitude: route.destinationLatitude,
-      longitude: route.destinationLongitude,
-    });
-    const direction = destinationDistance >= originDistance ? 'outbound' : 'return';
-
-    if (!picked.has(direction)) {
-      picked.set(direction, route);
-    }
-  });
-
-  if (picked.size < 2) {
-    sortedRoutes.forEach((route) => {
-      if (picked.size === 2 || Array.from(picked.values()).some((entry) => entry.id === route.id)) {
-        return;
+function dedupeRouteWaypoints(points: Array<LatLng & { offset: number }>, destination: LatLng) {
+  const seenWaypoints = new Set<string>();
+  return points
+    .sort((left, right) => left.offset - right.offset)
+    .filter((point) => !isSameCoordinate(point, destination))
+    .filter((point) => {
+      const key = `${point.latitude.toFixed(5)},${point.longitude.toFixed(5)}`;
+      if (seenWaypoints.has(key)) {
+        return false;
       }
-
-      const key = picked.has('outbound') ? 'return' : 'outbound';
-      picked.set(key, route);
+      seenWaypoints.add(key);
+      return true;
     });
+}
+
+function pickupRouteWaypoints(requests: RideRequestResponse[], destination: LatLng) {
+  return dedupeRouteWaypoints(requests.map((request) => ({
+    latitude: request.originLatitude,
+    longitude: request.originLongitude,
+    offset: request.pickupRouteOffsetMeters ?? 0,
+  })), destination);
+}
+
+function googleMapsRouteUrl(route: RouteOfferResponse, requests: RideRequestResponse[]) {
+  const destination = {
+    latitude: route.destinationLatitude,
+    longitude: route.destinationLongitude,
+  };
+  const waypoints = pickupRouteWaypoints(requests, destination)
+    .map((point) => `${point.latitude},${point.longitude}`);
+
+  const params = new URLSearchParams({
+    api: '1',
+    origin: `${route.originLatitude},${route.originLongitude}`,
+    destination: `${route.destinationLatitude},${route.destinationLongitude}`,
+    travelmode: 'driving',
+  });
+
+  if (waypoints.length > 0) {
+    params.set('waypoints', waypoints.join('|'));
   }
 
-  return Array.from(picked.values()).sort((left, right) => routeTimestamp(left) - routeTimestamp(right));
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
-function previewBadgeTone(mode: AppMode) {
-  return mode === 'corporate'
-    ? 'border border-[var(--corp-accent)]/35 bg-[rgba(42,74,106,0.12)] text-[var(--baslik)]'
-    : 'border border-[var(--kiremit)]/30 bg-[rgba(217,108,74,0.1)] text-[var(--baslik)]';
+function openExternalUrl(url: string) {
+  window.open(url, '_blank', 'noopener,noreferrer');
 }
 
-function requestStatusLabel(status: string) {
-  switch (status) {
-    case 'PENDING':
-      return 'Bekliyor';
-    case 'APPROVED':
-      return 'Onaylandi';
-    case 'REJECTED':
-      return 'Reddedildi';
-    case 'COMPLETED':
-      return 'Tamamlandi';
-    case 'CANCELLED':
-      return 'Iptal edildi';
-    default:
-      return status;
+function initials(name?: string | null) {
+  if (!name) {
+    return 'YL';
+  }
+
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.slice(0, 1).toUpperCase())
+    .join('');
+}
+
+function loadGoogleMapsScript() {
+  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+  if (!apiKey) {
+    return Promise.reject(new Error('VITE_GOOGLE_MAPS_API_KEY is not configured'));
+  }
+
+  if (window.google?.maps?.Map) {
+    return ensureGoogleMapsGeometryLibrary();
+  }
+
+  const currentScript = document.querySelector<HTMLScriptElement>('script[data-transport-google-maps="true"]');
+  if (window.__transportGoogleMapsPromise && currentScript?.src.includes('callback=__transportGoogleMapsInit')) {
+    return window.__transportGoogleMapsPromise.then(() => ensureGoogleMapsGeometryLibrary());
+  }
+
+  currentScript?.remove();
+
+  window.__transportGoogleMapsPromise = new Promise<void>((resolve, reject) => {
+    const timeout = window.setTimeout(() => reject(new Error('Google Maps script load timed out')), 8000);
+    window.__transportGoogleMapsInit = () => {
+      window.clearTimeout(timeout);
+      resolve();
+    };
+
+    const script = document.createElement('script');
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&language=tr&region=TR&libraries=geometry&loading=async&callback=__transportGoogleMapsInit`;
+    script.async = true;
+    script.defer = true;
+    script.dataset.transportGoogleMaps = 'true';
+    script.addEventListener('error', () => {
+      window.clearTimeout(timeout);
+      reject(new Error('Google Maps script failed to load'));
+    }, { once: true });
+    document.head.appendChild(script);
+  });
+
+  return window.__transportGoogleMapsPromise.then(() => ensureGoogleMapsGeometryLibrary());
+}
+
+async function ensureGoogleMapsGeometryLibrary() {
+  const googleMaps = window.google?.maps;
+  if (!googleMaps) {
+    return;
+  }
+
+  if (googleMaps.geometry?.encoding) {
+    return;
+  }
+
+  if (typeof googleMaps.importLibrary === 'function') {
+    await googleMaps.importLibrary('geometry');
   }
 }
 
-function requestStatusTone(status: string) {
-  switch (status) {
-    case 'APPROVED':
-      return 'border-[var(--adacayi)] bg-[rgba(122,139,118,0.12)] text-[var(--adacayi)]';
-    case 'REJECTED':
-    case 'CANCELLED':
-      return 'border-[var(--kiremit)] bg-[rgba(217,108,74,0.08)] text-[var(--kiremit)]';
-    case 'COMPLETED':
-      return 'border-[var(--corp-accent)] bg-[rgba(42,74,106,0.12)] text-[var(--corp-accent)]';
-    default:
-      return 'border-[var(--kenar)] bg-transparent text-[var(--baslik)]';
-  }
-}
-
-function DriverRouteCard({
+function routeMapPlan({
   route,
-  pendingCount,
-  approvedCount,
-  active,
-  googleUrl,
-  onSelect,
+  requests = [],
+  candidate,
+  match,
 }: {
-  route: RouteOfferResponse;
-  pendingCount: number;
-  approvedCount: number;
-  active: boolean;
-  googleUrl: string;
-  onSelect: () => void;
+  route?: RouteOfferResponse;
+  requests?: RideRequestResponse[];
+  candidate?: RouteCandidateResponse;
+  match?: RouteMatchResponse;
 }) {
-  return (
-    <article
-      className={`space-y-3 rounded-[16px] border p-4 ${
-        active ? 'border-[var(--kiremit)]' : 'border-[var(--kenar)]'
-      } bg-[var(--kart)]`}
-      onClick={onSelect}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h3 className="text-base font-semibold text-[var(--baslik)]">
-            {`${route.originStopName} -> ${route.destinationStopName}`}
-          </h3>
-          <p className="text-sm text-[var(--altmetin)]">
-            {formatTime(route.departureTime)} / {[formatDurationLabel(route), formatDistanceLabel(route)].filter(Boolean).join(' / ') || 'Rota hazir'}
-          </p>
-        </div>
-        <span className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${active ? 'border-[var(--kiremit)] text-[var(--kiremit)]' : 'border-[var(--kenar)] text-[var(--baslik)]'}`}>
-          {active ? 'Secili rota' : 'Rota'}
-        </span>
-      </div>
+  if (candidate?.routePath && candidate.routePath.length >= 2) {
+    return {
+      origin: candidate.routePath[0],
+      destination: candidate.routePath[candidate.routePath.length - 1],
+      waypoints: [],
+      path: candidate.routePath,
+      encodedPolyline: candidate.routeEncodedPolyline ?? null,
+    };
+  }
 
-      <div className="flex flex-wrap gap-2 text-xs">
-        <span className="rounded-full border border-[var(--kenar)] px-3 py-1 text-[var(--baslik)]">{route.availableSeats} koltuk</span>
-        <span className="rounded-full border border-[var(--kenar)] px-3 py-1 text-[var(--baslik)]">{pendingCount} bekleyen talep</span>
-        <span className="rounded-full border border-[var(--kenar)] px-3 py-1 text-[var(--baslik)]">{approvedCount} onayli durak</span>
-      </div>
+  if (route) {
+    const origin = {
+      latitude: route.originLatitude,
+      longitude: route.originLongitude,
+    };
+    const destination = {
+      latitude: route.destinationLatitude,
+      longitude: route.destinationLongitude,
+    };
+    const waypoints = pickupRouteWaypoints(requests, destination);
+    return {
+      origin,
+      destination,
+      waypoints,
+      path: waypoints.length > 0
+        ? [origin, ...waypoints, destination]
+        : route.routePath && route.routePath.length >= 2
+        ? route.routePath
+        : [
+          origin,
+          destination,
+        ],
+      encodedPolyline: waypoints.length > 0 ? null : route.routeEncodedPolyline ?? null,
+    };
+  }
 
-      <div className="grid grid-cols-2 gap-2">
-        <a
-          href={googleUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="flex h-[40px] items-center justify-center rounded-[12px] bg-[var(--kiremit)] px-3 text-sm font-semibold text-white"
-          onClick={(event) => event.stopPropagation()}
-        >
-          Google Maps'te ac
-        </a>
-        <button
-          type="button"
-          className="h-[40px] rounded-[12px] border border-[var(--kenar)] px-3 text-sm font-semibold text-[var(--baslik)]"
-          onClick={(event) => {
-            event.stopPropagation();
-            onSelect();
-          }}
-        >
-          Detayi goster
-        </button>
-      </div>
-    </article>
-  );
+  if (match) {
+    const destination = {
+      latitude: match.routeDestinationLatitude,
+      longitude: match.routeDestinationLongitude,
+    };
+    const waypoints = [
+      match.pickupLatitude && match.pickupLongitude
+        ? {
+          latitude: match.pickupLatitude,
+          longitude: match.pickupLongitude,
+          offset: match.pickupRouteOffsetMeters ?? 0,
+        }
+        : null,
+      match.dropoffLatitude && match.dropoffLongitude
+        ? {
+          latitude: match.dropoffLatitude,
+          longitude: match.dropoffLongitude,
+          offset: match.dropoffRouteOffsetMeters ?? match.pickupRouteOffsetMeters ?? 0,
+        }
+        : null,
+    ].filter((point): point is LatLng & { offset: number } => point !== null);
+
+    return {
+      origin: {
+        latitude: match.routeOriginLatitude,
+        longitude: match.routeOriginLongitude,
+      },
+      destination,
+      waypoints: dedupeRouteWaypoints(waypoints, destination),
+      path: match.routePath && match.routePath.length >= 2
+        ? match.routePath
+        : [
+          {
+            latitude: match.routeOriginLatitude,
+            longitude: match.routeOriginLongitude,
+          },
+          ...dedupeRouteWaypoints(waypoints, destination),
+          destination,
+        ],
+      encodedPolyline: match.routeEncodedPolyline ?? null,
+    };
+  }
+
+  return null;
 }
 
-function PassengerRouteCard({
+function FallbackRouteMap({
   route,
-  selectedPickupStop,
-  request,
-  onSelect,
-  onRequest,
+  requests = [],
+  candidate,
+  match,
 }: {
-  route: RouteOfferResponse;
-  selectedPickupStop: VirtualStopResponse;
-  request: RideRequestResponse | null;
-  onSelect: () => void;
-  onRequest: () => void;
+  route?: RouteOfferResponse;
+  requests?: RideRequestResponse[];
+  candidate?: RouteCandidateResponse;
+  match?: RouteMatchResponse;
 }) {
-  const status = request?.status ?? null;
-  const hasActiveRequest = status === 'PENDING' || status === 'APPROVED';
-  const actionLabel = !status || hasActiveRequest
-    ? status ? requestStatusLabel(status) : 'Talep gonder'
-    : 'Yeniden talep gonder';
+  const routePoints = route?.routePath?.length
+    ? route.routePath
+    : candidate?.routePath?.length
+      ? candidate.routePath
+      : match?.routePath?.length
+      ? match.routePath
+      : [];
 
   return (
-    <article
-      className="space-y-3 rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-4"
-      onClick={onSelect}
-    >
-      <div className="space-y-1">
-        <h3 className="text-base font-semibold text-[var(--baslik)]">{route.driverName}</h3>
-        <p className="text-sm text-[var(--altmetin)]">
-          {`${route.originStopName} -> ${route.destinationStopName}`}
-        </p>
-        <p className="text-xs text-[var(--altmetin)]">
-          {formatTime(route.departureTime)} / {[formatDurationLabel(route), formatDistanceLabel(route)].filter(Boolean).join(' / ') || 'Rota hazir'}
-        </p>
-      </div>
+    <div className="overflow-hidden rounded-[24px] border border-[var(--kenar)] bg-[var(--kart)]">
+      <svg className="h-[270px] w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <rect width="100" height="100" fill="var(--kart)" />
+        <path d="M0 23 H100 M0 48 H100 M0 73 H100 M22 0 V100 M49 0 V100 M76 0 V100" stroke="var(--kenar)" strokeWidth="0.6" />
+        <path d="M5 90 C20 65 27 72 45 48 S69 23 95 12" stroke="var(--kenar)" strokeWidth="6" fill="none" strokeLinecap="round" opacity="0.42" />
 
-      <div className="flex flex-wrap gap-2 text-xs">
-        <span className="rounded-full border border-[var(--adacayi)] px-3 py-1 font-semibold text-[var(--adacayi)]">
-          {selectedPickupStop.name} uzerinden geciyor
-        </span>
-        <span className="rounded-full border border-[var(--kenar)] px-3 py-1 text-[var(--baslik)]">{route.availableSeats} koltuk</span>
-        {status ? (
-          <span className={`rounded-full border px-3 py-1 font-semibold ${requestStatusTone(status)}`}>
-            {requestStatusLabel(status)}
-          </span>
+        {routePoints.length >= 2 ? (
+          <polyline
+            points={routePolyline(routePoints)}
+            fill="none"
+            stroke="var(--kiremit)"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : (
+          <path d="M12 78 C30 40 51 64 88 20" stroke="var(--kiremit)" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+        )}
+
+        {route && routePoints.length >= 2 ? (
+          <>
+            {(() => {
+              const start = routeMarker({ latitude: route.originLatitude, longitude: route.originLongitude }, routePoints);
+              const end = routeMarker({ latitude: route.destinationLatitude, longitude: route.destinationLongitude }, routePoints);
+              return (
+                <>
+                  <circle cx={start.x} cy={start.y} r="2.6" fill="var(--corp-accent)" />
+                  <circle cx={end.x} cy={end.y} r="2.8" fill="var(--adacayi)" />
+                </>
+              );
+            })()}
+          </>
         ) : null}
-      </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          className={`h-[40px] rounded-[12px] px-3 text-sm font-semibold text-white ${
-            hasActiveRequest ? 'bg-[var(--adacayi)]' : 'bg-[var(--kiremit)]'
-          }`}
-          onClick={(event) => {
-            event.stopPropagation();
-            onRequest();
-          }}
-          disabled={hasActiveRequest}
-        >
-          {actionLabel}
-        </button>
+        {requests
+          .filter((request) => request.status === 'APPROVED' && routePoints.length >= 2)
+          .map((request) => {
+            const pickup = routeMarker({ latitude: request.originLatitude, longitude: request.originLongitude }, routePoints);
+            return (
+              <g key={request.id}>
+                <circle cx={pickup.x} cy={pickup.y} r="4.2" fill="var(--kiremit)" opacity="0.26" />
+                <circle cx={pickup.x} cy={pickup.y} r="2.1" fill="var(--kiremit)" />
+              </g>
+            );
+          })}
 
-        <a
-          href={buildGoogleMapsSearchUrl(routePoint(selectedPickupStop), selectedPickupStop.name)}
-          target="_blank"
-          rel="noreferrer"
-          className="flex h-[40px] items-center justify-center rounded-[12px] border border-[var(--kenar)] px-3 text-sm font-semibold text-[var(--baslik)]"
-          onClick={(event) => event.stopPropagation()}
-        >
-          Duragi ac
-        </a>
-      </div>
-    </article>
+        {match && match.routePath && match.routePath.length >= 2 && match.pickupLatitude && match.pickupLongitude ? (
+          <>
+            {(() => {
+              const pickup = routeMarker(
+                { latitude: match.pickupLatitude, longitude: match.pickupLongitude },
+                match.routePath ?? [],
+              );
+              const dropoff = match.dropoffLatitude && match.dropoffLongitude
+                ? routeMarker({ latitude: match.dropoffLatitude, longitude: match.dropoffLongitude }, match.routePath ?? [])
+                : null;
+              return (
+                <>
+                  <circle cx={pickup.x} cy={pickup.y} r="4.4" fill="var(--kiremit)" opacity="0.26" />
+                  <circle cx={pickup.x} cy={pickup.y} r="2.1" fill="var(--kiremit)" />
+                  {dropoff ? <circle cx={dropoff.x} cy={dropoff.y} r="2.1" fill="var(--adacayi)" /> : null}
+                </>
+              );
+            })()}
+          </>
+        ) : null}
+      </svg>
+    </div>
   );
 }
 
-export function TransportPage() {
-  const queryClient = useQueryClient();
-  const mode = useAppStore((state) => state.mode);
-  const profile = useAppStore((state) => state.profile);
-  const isApprovedDriver = profile?.driverStatus === 'APPROVED';
-  const pendingRequestIdsRef = useRef<string>('');
-
-  const [activeRouteId, setActiveRouteId] = useState<number | null>(null);
-  const [selectedPickupStopId, setSelectedPickupStopId] = useState<number | null>(null);
-  const [passengerMessage, setPassengerMessage] = useState<string | null>(null);
-  const [passengerError, setPassengerError] = useState<string | null>(null);
-  const [driverMessage, setDriverMessage] = useState<string | null>(null);
-  const [driverError, setDriverError] = useState<string | null>(null);
-  const [driverInboxNotice, setDriverInboxNotice] = useState<string | null>(null);
-  const [driverDraft, setDriverDraft] = useState<RoutePlannerState>({
-    originStopId: null,
-    destinationStopId: null,
-    departureTime: createDefaultDepartureValue(),
-    availableSeats: 2,
-  });
-  const [driverPreviewData, setDriverPreviewData] = useState<RoutePreviewResponse | null>(null);
-  const [selectedPreviewAlternativeId, setSelectedPreviewAlternativeId] = useState<string | null>(null);
-
-  const routeFetchOptions = isApprovedDriver
-    ? undefined
-    : {
-        nearLatitude: userLocation.latitude,
-        nearLongitude: userLocation.longitude,
-        radiusKm: 5,
-      };
-
-  const routesQuery = useQuery({
-    queryKey: [
-      'transport-routes',
-      mode,
-      profile?.id ?? 'guest',
-      isApprovedDriver ? 'driver' : 'passenger',
-      routeFetchOptions?.nearLatitude ?? 'all',
-      routeFetchOptions?.nearLongitude ?? 'all',
-      routeFetchOptions?.radiusKm ?? 'all',
-    ],
-    queryFn: () => fetchRoutes(mode, routeFetchOptions),
-    retry: 1,
-  });
-
-  const stopsQuery = useQuery({
-    queryKey: ['transport-stops', mode, profile?.id ?? 'guest'],
-    queryFn: () => fetchStops(mode),
-    retry: 1,
-  });
-
-  const rideRequestsQuery = useQuery({
-    queryKey: ['transport-ride-requests', isApprovedDriver ? 'driver' : 'passenger', profile?.id ?? 'guest'],
-    queryFn: () => fetchRideRequests(isApprovedDriver ? 'driver' : 'passenger'),
-    enabled: Boolean(profile?.id),
-    retry: 1,
-    refetchInterval: isApprovedDriver ? 5000 : 10000,
-  });
-
-  const routePool = routesQuery.data ?? [];
-  const routeDerivedStops = useMemo(() => deriveStopsFromRoutes(routePool), [routePool]);
-  const persistedStops = useMemo(
-    () => mergeStops(routeDerivedStops, stopsQuery.data ?? []),
-    [routeDerivedStops, stopsQuery.data],
-  );
-  const plannerStops = useMemo(
-    () => persistedStops.filter(isSelectableStop),
-    [persistedStops],
-  );
-  const stopById = useMemo(
-    () => new Map(plannerStops.map((stop) => [stop.id, stop])),
-    [plannerStops],
-  );
-  const scopedRoutes = useMemo(
-    () => (isApprovedDriver ? routePool.filter((route) => routeMatchesCurrentDriver(route, profile)) : routePool),
-    [isApprovedDriver, profile, routePool],
-  );
-
-  const rideRequests = rideRequestsQuery.data ?? [];
-  const rideRequestsByRouteId = useMemo(() => {
-    const map = new Map<number, RideRequestResponse[]>();
-    rideRequests.forEach((request) => {
-      const current = map.get(request.routeOfferId) ?? [];
-      current.push(request);
-      map.set(request.routeOfferId, current);
-    });
-    return map;
-  }, [rideRequests]);
-
-  const passengerRequestsByRouteId = useMemo(() => {
-    const map = new Map<number, RideRequestResponse>();
-    rideRequests.forEach((request) => {
-      const previous = map.get(request.routeOfferId);
-      if (!previous || new Date(request.createdAt).getTime() > new Date(previous.createdAt).getTime()) {
-        map.set(request.routeOfferId, request);
-      }
-    });
-    return map;
-  }, [rideRequests]);
-
-  const passengerBoardingStops = useMemo(
-    () => (
-      isApprovedDriver
-        ? []
-        : plannerStops
-          .map((stop) => ({
-            ...stop,
-            distanceKm: kmDistance(userLocation, routePoint(stop)),
-          }))
-          .filter((stop) => stop.distanceKm <= 3.8)
-          .filter((stop) =>
-            scopedRoutes.some((route) =>
-              distanceToPathKm(routePoint(stop), getRoutePath(route)) <= 0.45,
-            ))
-          .sort((left, right) => left.distanceKm - right.distanceKm)
-          .slice(0, 6)
-    ),
-    [isApprovedDriver, plannerStops, scopedRoutes],
-  );
+function MiniRouteMap(props: {
+  route?: RouteOfferResponse;
+  requests?: RideRequestResponse[];
+  candidate?: RouteCandidateResponse;
+  match?: RouteMatchResponse;
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<any>(null);
+  const routePolylineRef = useRef<any>(null);
+  const markersRef = useRef<any[]>([]);
+  const [mapStatus, setMapStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
+  const plan = useMemo(() => routeMapPlan(props), [props.route, props.requests, props.candidate, props.match]);
 
   useEffect(() => {
-    if (isApprovedDriver) {
-      setSelectedPickupStopId(null);
-      return;
-    }
-
-    if (passengerBoardingStops.length === 0) {
-      setSelectedPickupStopId(null);
-      return;
-    }
-
-    setSelectedPickupStopId((current) => (
-      current != null && passengerBoardingStops.some((stop) => stop.id === current)
-        ? current
-        : passengerBoardingStops[0].id
-    ));
-  }, [isApprovedDriver, passengerBoardingStops]);
-
-  const selectedPickupStop = useMemo(
-    () => passengerBoardingStops.find((stop) => stop.id === selectedPickupStopId) ?? null,
-    [passengerBoardingStops, selectedPickupStopId],
-  );
-
-  const visibleRoutes = useMemo(() => {
-    if (isApprovedDriver) {
-      return scopedRoutes;
-    }
-
-    if (!selectedPickupStop) {
-      return [];
-    }
-
-    return scopedRoutes.filter((route) =>
-      distanceToPathKm(routePoint(selectedPickupStop), getRoutePath(route)) <= 0.45,
-    );
-  }, [isApprovedDriver, scopedRoutes, selectedPickupStop]);
-
-  useEffect(() => {
-    if (visibleRoutes.length === 0) {
-      setActiveRouteId(null);
-      return;
-    }
-
-    setActiveRouteId((current) => (
-      current && visibleRoutes.some((route) => route.id === current)
-        ? current
-        : visibleRoutes[0].id
-    ));
-  }, [visibleRoutes]);
-
-  const activeRoute = useMemo(
-    () => visibleRoutes.find((route) => route.id === activeRouteId) ?? visibleRoutes[0] ?? null,
-    [activeRouteId, visibleRoutes],
-  );
-
-  useEffect(() => {
-    if (!isApprovedDriver || plannerStops.length < 2) {
-      return;
-    }
-
-    const nearestStops = [...plannerStops].sort(
-      (left, right) => kmDistance(userLocation, routePoint(left)) - kmDistance(userLocation, routePoint(right)),
-    );
-
-    setDriverDraft((current) => {
-      const nextOriginId =
-        current.originStopId != null && stopById.has(current.originStopId)
-          ? current.originStopId
-          : nearestStops[0].id;
-      const nextDestinationId =
-        current.destinationStopId != null
-        && current.destinationStopId !== nextOriginId
-        && stopById.has(current.destinationStopId)
-          ? current.destinationStopId
-          : nearestStops.find((stop) => stop.id !== nextOriginId)?.id ?? null;
-
-      if (current.originStopId === nextOriginId && current.destinationStopId === nextDestinationId) {
-        return current;
-      }
-
-      return {
-        ...current,
-        originStopId: nextOriginId,
-        destinationStopId: nextDestinationId,
-      };
-    });
-  }, [isApprovedDriver, plannerStops, stopById]);
-
-  const selectedOriginStop = driverDraft.originStopId != null ? stopById.get(driverDraft.originStopId) ?? null : null;
-  const selectedDestinationStop = driverDraft.destinationStopId != null ? stopById.get(driverDraft.destinationStopId) ?? null : null;
-
-  const driverValidationError = useMemo(() => {
-    if (!selectedOriginStop || !selectedDestinationStop) {
-      return 'Baslangic ve varis duraklarini sec.';
-    }
-
-    if (selectedOriginStop.id === selectedDestinationStop.id) {
-      return 'Baslangic ve varis ayni durak olamaz.';
-    }
-
-    return null;
-  }, [selectedDestinationStop, selectedOriginStop]);
-
-  const driverDraftPayload = useMemo<RouteDraftPayload | null>(() => {
-    if (!selectedOriginStop || !selectedDestinationStop || selectedOriginStop.id === selectedDestinationStop.id) {
-      return null;
-    }
-
-    return {
-      context: routeContext(mode),
-      departureTime: normalizeLocalDateTimeValue(driverDraft.departureTime),
-      originStopId: selectedOriginStop.id,
-      destinationStopId: selectedDestinationStop.id,
-      availableSeats: driverDraft.availableSeats,
-      companyOnly: mode === 'corporate',
-      notes:
-        mode === 'corporate'
-          ? `${selectedOriginStop.name} - ${selectedDestinationStop.name} servis rotasi`
-          : `${selectedOriginStop.name} - ${selectedDestinationStop.name} paylasimli rota`,
-    };
-  }, [driverDraft.availableSeats, driverDraft.departureTime, mode, selectedDestinationStop, selectedOriginStop]);
-
-  function clearDriverPlannerState(keepMessage?: boolean) {
-    setDriverError(null);
-    setSelectedPreviewAlternativeId(null);
-    if (!keepMessage) {
-      setDriverMessage(null);
-    }
-    setDriverPreviewData(null);
-  }
-
-  function updateDriverDraft(nextState: Partial<RoutePlannerState>) {
-    clearDriverPlannerState();
-    setDriverDraft((current) => ({
-      ...current,
-      ...nextState,
-    }));
-  }
-
-  const previewRouteMutation = useMutation({
-    mutationFn: (payload: RouteDraftPayload) =>
-      previewRoute({
-        context: payload.context,
-        originStopId: payload.originStopId,
-        destinationStopId: payload.destinationStopId,
-      }),
-    onSuccess: (data) => {
-      setDriverPreviewData(data);
-      setSelectedPreviewAlternativeId(data.alternatives?.[0]?.id ?? null);
-      setDriverMessage(
-        data.alternatives && data.alternatives.length > 1
-          ? 'Rota hazir. Alternatiflerden birini secip dogrudan Google Maps ile baslatabilirsin.'
-          : 'Rota hazir.',
-      );
-      setDriverError(null);
-    },
-    onError: (error) => {
-      setDriverPreviewData(null);
-      setSelectedPreviewAlternativeId(null);
-      setDriverMessage(null);
-      setDriverError(extractTransportErrorMessage(error, 'Rota onizlemesi alinamadi.'));
-    },
-  });
-
-  const previewAlternatives = useMemo(
-    () => driverPreviewData?.alternatives ?? [],
-    [driverPreviewData],
-  );
-
-  const selectedPreviewAlternative = useMemo(() => {
-    if (previewAlternatives.length === 0) {
-      return null;
-    }
-
-    if (selectedPreviewAlternativeId) {
-      return previewAlternatives.find((alternative) => alternative.id === selectedPreviewAlternativeId) ?? previewAlternatives[0];
-    }
-
-    return previewAlternatives[0];
-  }, [previewAlternatives, selectedPreviewAlternativeId]);
-
-  const activePreview = useMemo<RoutePreviewResponse | null>(() => {
-    if (!driverPreviewData) {
-      return null;
-    }
-
-    if (!selectedPreviewAlternative) {
-      return driverPreviewData;
-    }
-
-    const routePath = selectedPreviewAlternative.routePath ?? selectedPreviewAlternative.polyline;
-
-    return {
-      ...driverPreviewData,
-      routeDistanceMeters: selectedPreviewAlternative.routeDistanceMeters ?? driverPreviewData.routeDistanceMeters,
-      routeDurationSeconds: selectedPreviewAlternative.routeDurationSeconds ?? driverPreviewData.routeDurationSeconds,
-      routingProvider: selectedPreviewAlternative.routingProvider ?? driverPreviewData.routingProvider,
-      routePath: routePath ?? driverPreviewData.routePath,
-      polyline: routePath ?? driverPreviewData.polyline,
-      estimatedDistanceKm: selectedPreviewAlternative.estimatedDistanceKm ?? driverPreviewData.estimatedDistanceKm,
-      estimatedDurationMinutes: selectedPreviewAlternative.estimatedDurationMinutes ?? driverPreviewData.estimatedDurationMinutes,
-    };
-  }, [driverPreviewData, selectedPreviewAlternative]);
-
-  const selectedPreviewAlternativeIndex = useMemo(() => {
-    if (!selectedPreviewAlternative) {
+    if (!plan || !containerRef.current) {
       return undefined;
     }
 
-    const alternativeId = selectedPreviewAlternative.id ?? null;
-    const index = previewAlternatives.findIndex((alternative, alternativeIndex) => (
-      (alternative.id ?? `preview-option-${alternativeIndex + 1}`) === alternativeId
-    ));
-    return index >= 0 ? index : undefined;
-  }, [previewAlternatives, selectedPreviewAlternative]);
+    let cancelled = false;
+    setMapStatus('loading');
+
+    loadGoogleMapsScript()
+      .then(() => {
+        if (cancelled || !containerRef.current || !window.google?.maps?.Map) {
+          return;
+        }
+
+        const googleMaps = window.google.maps;
+        const map = mapRef.current ?? new googleMaps.Map(containerRef.current, {
+          center: googlePoint(plan.origin),
+          zoom: 11,
+          disableDefaultUI: true,
+          gestureHandling: 'greedy',
+          clickableIcons: false,
+          backgroundColor: '#F7F1E8',
+        });
+        mapRef.current = map;
+
+        routePolylineRef.current?.setMap(null);
+        markersRef.current.forEach((marker) => marker.setMap(null));
+        markersRef.current = [];
+
+        const decodedPath = plan.encodedPolyline && googleMaps.geometry?.encoding
+          ? googleMaps.geometry.encoding.decodePath(plan.encodedPolyline)
+          : [];
+        const routePath = decodedPath.length > 1 ? decodedPath : plan.path.map(googlePoint);
+        const routePolyline = new googleMaps.Polyline({
+          path: routePath,
+          map,
+          strokeColor: '#D96C4A',
+          strokeOpacity: 0.95,
+          strokeWeight: 5,
+        });
+        routePolylineRef.current = routePolyline;
+
+        const bounds = new googleMaps.LatLngBounds();
+        routePath.forEach((point: { lat: number; lng: number } | any) => bounds.extend(point));
+
+        const markerPoints = [
+          {
+            label: 'A',
+            title: 'Kalkis',
+            point: plan.origin,
+          },
+          ...plan.waypoints.map((waypoint, index) => ({
+            label: String(index + 1),
+            title: 'Waypoint',
+            point: waypoint,
+          })),
+          {
+            label: 'B',
+            title: 'Varis',
+            point: plan.destination,
+          },
+        ];
+
+        markersRef.current = markerPoints.map((markerPoint) => {
+          const position = googlePoint(markerPoint.point);
+          bounds.extend(position);
+          return new googleMaps.Marker({
+            map,
+            position,
+            label: markerPoint.label,
+            title: markerPoint.title,
+          });
+        });
+
+        if (!bounds.isEmpty()) {
+          map.fitBounds(bounds, 42);
+        }
+        setMapStatus('ready');
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setMapStatus('fallback');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [plan]);
+
+  if (!plan || mapStatus === 'fallback') {
+    return <FallbackRouteMap {...props} />;
+  }
+
+  return (
+    <div className="relative overflow-hidden rounded-[24px] border border-[var(--kenar)] bg-[var(--kart)]">
+      <div ref={containerRef} className="h-[270px] w-full" />
+      <div className="pointer-events-none absolute left-3 top-3 rounded-full border border-[var(--kenar)] bg-[var(--kart)]/90 px-3 py-1 text-[10px] font-semibold text-[var(--altmetin)] backdrop-blur">
+        {mapStatus === 'ready' ? 'Google Maps canlı rota' : 'Google Maps yukleniyor'}
+      </div>
+    </div>
+  );
+}
+
+function PassengerDragMap({
+  pickup,
+  destination,
+  onChange,
+}: {
+  pickup: LatLng;
+  destination: LatLng;
+  onChange: (pin: PassengerPin, point: LatLng) => void;
+}) {
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [dragging, setDragging] = useState<PassengerPin | null>(null);
+  const pickupPoint = passengerPointToSvg(pickup);
+  const destinationPoint = passengerPointToSvg(destination);
+
+  function updateFromPointer(event: PointerEvent<SVGElement>, pin: PassengerPin) {
+    const rect = svgRef.current?.getBoundingClientRect();
+    if (!rect) {
+      return;
+    }
+
+    const x = clamp(((event.clientX - rect.left) / rect.width) * 100, 4, 96);
+    const y = clamp(((event.clientY - rect.top) / rect.height) * 100, 4, 96);
+    onChange(pin, svgToPassengerPoint(x, y));
+  }
+
+  function handlePointerDown(event: PointerEvent<SVGElement>, pin: PassengerPin) {
+    setDragging(pin);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    updateFromPointer(event, pin);
+  }
+
+  function handlePointerMove(event: PointerEvent<SVGSVGElement>) {
+    if (!dragging) {
+      return;
+    }
+    updateFromPointer(event, dragging);
+  }
+
+  return (
+    <div className="rounded-[26px] border border-[var(--kenar)] bg-[var(--kart)] p-3">
+      <svg
+        ref={svgRef}
+        className="h-[310px] w-full touch-none rounded-[22px] bg-[var(--kart)]"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        onPointerMove={handlePointerMove}
+        onPointerUp={() => setDragging(null)}
+        onPointerCancel={() => setDragging(null)}
+      >
+        <defs>
+          <linearGradient id="transport-passenger-map" x1="0" x2="1" y1="0" y2="1">
+            <stop offset="0%" stopColor="#F9F6F0" />
+            <stop offset="52%" stopColor="#EFECE6" />
+            <stop offset="100%" stopColor="#E7E0D4" />
+          </linearGradient>
+        </defs>
+        <rect width="100" height="100" fill="url(#transport-passenger-map)" />
+        <path d="M0 18 H100 M0 42 H100 M0 67 H100 M0 88 H100 M15 0 V100 M38 0 V100 M62 0 V100 M84 0 V100" stroke="var(--kenar)" strokeWidth="0.35" opacity="0.8" />
+        <path d="M7 76 C24 61 35 63 49 47 C65 28 78 30 94 16" stroke="var(--kenar)" strokeWidth="2.2" fill="none" strokeLinecap="round" opacity="0.55" />
+        <path d="M12 28 C28 32 42 24 57 38 S83 54 92 38" stroke="var(--kenar)" strokeWidth="1.6" fill="none" strokeLinecap="round" opacity="0.45" />
+        <line x1={pickupPoint.x} y1={pickupPoint.y} x2={destinationPoint.x} y2={destinationPoint.y} stroke="var(--kiremit)" strokeDasharray="2 2" strokeWidth="0.9" opacity="0.8" />
+
+        <g onPointerDown={(event) => handlePointerDown(event, 'pickup')} className="cursor-grab">
+          <circle cx={pickupPoint.x} cy={pickupPoint.y} r="7.5" fill="var(--kiremit)" opacity="0.2" />
+          <circle cx={pickupPoint.x} cy={pickupPoint.y} r="4.2" fill="var(--kiremit)" />
+          <circle cx={pickupPoint.x} cy={pickupPoint.y} r="1.6" fill="var(--kart)" />
+        </g>
+
+        <g onPointerDown={(event) => handlePointerDown(event, 'destination')} className="cursor-grab">
+          <circle cx={destinationPoint.x} cy={destinationPoint.y} r="7.5" fill="var(--adacayi)" opacity="0.2" />
+          <circle cx={destinationPoint.x} cy={destinationPoint.y} r="4.2" fill="var(--adacayi)" />
+          <circle cx={destinationPoint.x} cy={destinationPoint.y} r="1.6" fill="var(--kart)" />
+        </g>
+      </svg>
+      <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] text-[var(--altmetin)]">
+        <div className="rounded-[14px] border border-[var(--kenar)] bg-white/35 p-3">
+          <p className="font-semibold text-[var(--baslik)]">Binis pini</p>
+          <p className="mt-1">{coordinateText(pickup)}</p>
+        </div>
+        <div className="rounded-[14px] border border-[var(--kenar)] bg-white/35 p-3">
+          <p className="font-semibold text-[var(--baslik)]">Hedef pini</p>
+          <p className="mt-1">{coordinateText(destination)}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DriverTransportView({ mode }: { mode: AppMode }) {
+  const queryClient = useQueryClient();
+  const profile = useAppStore((state) => state.profile);
+  const [selectedRouteId, setSelectedRouteId] = useState<number | null>(null);
+  const [driverState, setDriverState] = useState<DriverPanelState>('request');
+  const [message, setMessage] = useState<string | null>(null);
+  const [routeDraft, setRouteDraft] = useState(defaultDriverRouteDraft);
+  const [routeCandidates, setRouteCandidates] = useState<RouteCandidateResponse[]>([]);
+  const [selectedCandidateKey, setSelectedCandidateKey] = useState<string | null>(null);
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | 'unsupported'>(() => (
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
+  ));
+  const knownPendingRequestIdsRef = useRef<Set<number> | null>(null);
+
+  const routesQuery = useQuery({
+    queryKey: ['transport', 'driver-routes'],
+    queryFn: fetchMyRoutes,
+    refetchOnWindowFocus: true,
+    refetchInterval: 10_000,
+  });
+  const requestsQuery = useQuery({
+    queryKey: ['transport', 'ride-requests', 'driver'],
+    queryFn: () => fetchRideRequests('driver'),
+    refetchOnWindowFocus: true,
+    refetchInterval: 4_000,
+  });
+
+  const routes = routesQuery.data ?? [];
+  const activeRoute = routes.find((route) => route.activeForPassengers);
+  const selectedRoute = routes.find((route) => route.id === selectedRouteId)
+    ?? activeRoute
+    ?? routes[0]
+    ?? null;
+  const allRequests = requestsQuery.data ?? [];
+  const selectedRouteRequests = useMemo(
+    () => (selectedRoute
+      ? allRequests.filter((request) => request.routeOfferId === selectedRoute.id)
+      : []),
+    [allRequests, selectedRoute?.id],
+  );
+  const pendingRequests = useMemo(
+    () => selectedRouteRequests.filter((request) => request.status === 'PENDING'),
+    [selectedRouteRequests],
+  );
+  const approvedRequests = useMemo(
+    () => selectedRouteRequests.filter((request) => request.status === 'APPROVED'),
+    [selectedRouteRequests],
+  );
+  const focusedPendingRequest = pendingRequests[0] ?? null;
+  const focusedApprovedRequest = approvedRequests[0] ?? null;
+  const rewardPoints = selectedRoute?.rewardPointsPerPassenger
+    ?? profile?.driverRewardPointsPerPassenger
+    ?? 0;
+  const selectedCandidate = routeCandidates.find((candidate) => candidate.candidateKey === selectedCandidateKey)
+    ?? routeCandidates[0]
+    ?? null;
+
+  useEffect(() => {
+    if (!selectedRoute) {
+      return;
+    }
+    setRouteDraft({
+      origin: {
+        latitude: selectedRoute.originLatitude,
+        longitude: selectedRoute.originLongitude,
+      },
+      destination: {
+        latitude: selectedRoute.destinationLatitude,
+        longitude: selectedRoute.destinationLongitude,
+      },
+    });
+  }, [selectedRoute?.id]);
+
+  useEffect(() => {
+    setRouteCandidates([]);
+    setSelectedCandidateKey(null);
+  }, [
+    routeDraft.origin.latitude,
+    routeDraft.origin.longitude,
+    routeDraft.destination.latitude,
+    routeDraft.destination.longitude,
+  ]);
+
+  useEffect(() => {
+    function refreshDriverTransport() {
+      if (document.visibilityState === 'visible') {
+        void queryClient.invalidateQueries({ queryKey: ['transport', 'ride-requests', 'driver'] });
+        void queryClient.invalidateQueries({ queryKey: ['transport', 'driver-routes'] });
+      }
+    }
+
+    document.addEventListener('visibilitychange', refreshDriverTransport);
+    window.addEventListener('focus', refreshDriverTransport);
+    return () => {
+      document.removeEventListener('visibilitychange', refreshDriverTransport);
+      window.removeEventListener('focus', refreshDriverTransport);
+    };
+  }, [queryClient]);
+
+  useEffect(() => {
+    const currentPendingIds = new Set(pendingRequests.map((request) => request.id));
+    if (knownPendingRequestIdsRef.current === null) {
+      knownPendingRequestIdsRef.current = currentPendingIds;
+      return;
+    }
+
+    const newRequest = pendingRequests.find((request) => !knownPendingRequestIdsRef.current?.has(request.id));
+    knownPendingRequestIdsRef.current = currentPendingIds;
+
+    if (!newRequest) {
+      return;
+    }
+
+    const notificationTitle = 'Yeni yolcu talebi';
+    const notificationBody = `${newRequest.passengerName} - ${metersLabel(newRequest.pickupWalkMeters)} binise`;
+    if (typeof window !== 'undefined'
+      && 'Notification' in window
+      && Notification.permission === 'granted') {
+      new Notification(notificationTitle, {
+        body: notificationBody,
+        tag: `ride-request-${newRequest.id}`,
+      });
+    }
+
+    setDriverState('request');
+    setMessage(`${notificationTitle}: ${notificationBody}.`);
+  }, [pendingRequests]);
+
+  const routeCandidatesMutation = useMutation({
+    mutationFn: fetchRouteCandidates,
+    onSuccess: (candidates) => {
+      setRouteCandidates(candidates);
+      setSelectedCandidateKey(candidates[0]?.candidateKey ?? null);
+      setMessage(candidates.length > 0
+        ? 'Rota alternatifleri hazir.'
+        : 'Bu kalkis ve varis icin rota bulunamadi.');
+    },
+  });
 
   const createRouteMutation = useMutation({
     mutationFn: createRoute,
-    onSuccess: (data) => {
-      void queryClient.invalidateQueries({ queryKey: ['transport-routes'] });
-      setActiveRouteId(data.id);
-      setDriverPreviewData(null);
-      setSelectedPreviewAlternativeId(null);
-      setDriverError(null);
-      setDriverMessage(`${data.originStopName} -> ${data.destinationStopName} rotasi kaydedildi. Google Maps acildi.`);
-
-      if (typeof window !== 'undefined') {
-        window.open(buildDriverNavigationUrl(data, []), '_blank', 'noopener,noreferrer');
-      }
+    onSuccess: async (route) => {
+      setSelectedRouteId(route.id);
+      setDriverState('trip');
+      setRouteCandidates([]);
+      setSelectedCandidateKey(null);
+      setMessage('Rota Google ile kaydedildi.');
+      await queryClient.invalidateQueries({ queryKey: ['transport'] });
     },
-    onError: (error) => {
-      setDriverMessage(null);
-      setDriverError(extractTransportErrorMessage(error, 'Rota kaydi olusturulamadi.'));
+    onError: (error: unknown) => {
+      const maybeError = error as { response?: { status?: number } };
+      setMessage(maybeError.response?.status === 409
+        ? 'Rotalar eskidi. Rotalari yenile.'
+        : 'Rota kaydedilemedi.');
     },
   });
 
-  const rideRequestMutation = useMutation({
-    mutationFn: createRideRequest,
-    onSuccess: (data, payload: RideRequestCreatePayload) => {
-      void queryClient.invalidateQueries({ queryKey: ['transport-ride-requests'] });
-      setPassengerMessage(`${data.originStopName} duragindan ${data.driverName} surucusune talep gonderildi.`);
-      setPassengerError(null);
-      setActiveRouteId(payload.routeOfferId);
-    },
-    onError: (error) => {
-      setPassengerMessage(null);
-      setPassengerError(extractTransportErrorMessage(error, 'Talep gonderilemedi.'));
+  const startMutation = useMutation({
+    mutationFn: startRouteTrip,
+    onSuccess: async () => {
+      setMessage('Surus baslatildi.');
+      await queryClient.invalidateQueries({ queryKey: ['transport'] });
     },
   });
 
-  const requestStatusMutation = useMutation({
-    mutationFn: ({ rideRequestId, status }: { rideRequestId: number; status: string }) =>
-      updateRideRequestStatus(rideRequestId, status),
-    onSuccess: (data) => {
-      void queryClient.invalidateQueries({ queryKey: ['transport-ride-requests'] });
-
-      if (data.status === 'APPROVED') {
-        const route = scopedRoutes.find((entry) => entry.id === data.routeOfferId);
-        const existingRequests = rideRequestsByRouteId.get(data.routeOfferId) ?? [];
-        const mergedRequests = [
-          ...existingRequests.filter((entry) => entry.id !== data.id),
-          data,
-        ];
-
-        if (route && typeof window !== 'undefined') {
-          window.open(buildDriverNavigationUrl(route, mergedRequests), '_blank', 'noopener,noreferrer');
-        }
-
-        setDriverInboxNotice(`${data.passengerName} icin durak onaylandi. Google Maps guncellendi.`);
-        setDriverMessage(null);
-        return;
-      }
-
-      if (data.status === 'REJECTED') {
-        setDriverInboxNotice(`${data.passengerName} talebi reddedildi.`);
-        return;
-      }
-
-      if (data.status === 'COMPLETED') {
-        setDriverInboxNotice(`${data.passengerName} yolculugu tamamlandi.`);
-      }
+  const endMutation = useMutation({
+    mutationFn: endRouteTrip,
+    onSuccess: async () => {
+      setMessage('Surus kapatildi.');
+      await queryClient.invalidateQueries({ queryKey: ['transport'] });
     },
-    onError: (error) => {
-      setDriverInboxNotice(null);
-      setDriverError(extractTransportErrorMessage(error, 'Talep guncellenemedi.'));
+  });
+  const statusMutation = useMutation({
+    mutationFn: ({ requestId, status }: { requestId: number; status: string }) =>
+      updateRideRequestStatus(requestId, status),
+    onSuccess: async (_data, variables) => {
+      setMessage(variables.status === 'APPROVED' ? 'Talep onaylandi.' : 'Talep guncellendi.');
+      if (variables.status === 'APPROVED') {
+        setDriverState('stops');
+      }
+      await queryClient.invalidateQueries({ queryKey: ['transport'] });
     },
   });
 
-  useEffect(() => {
-    if (!isApprovedDriver || !driverDraftPayload || createRouteMutation.isPending) {
+  function handleGoogleOpen() {
+    if (!selectedRoute) {
       return;
     }
 
-    const timer = window.setTimeout(() => {
-      previewRouteMutation.mutate(driverDraftPayload);
-    }, 250);
+    void queryClient.invalidateQueries({ queryKey: ['transport', 'ride-requests', 'driver'] });
+    openExternalUrl(googleMapsRouteUrl(selectedRoute, approvedRequests));
+  }
 
-    return () => window.clearTimeout(timer);
-  }, [createRouteMutation.isPending, driverDraftPayload, isApprovedDriver, previewRouteMutation]);
-
-  useEffect(() => {
-    if (!isApprovedDriver || rideRequestsQuery.isLoading) {
+  async function handleEnableNotifications() {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      setNotificationPermission('unsupported');
+      setMessage('Bu tarayici bildirimleri desteklemiyor.');
       return;
     }
 
-    const pendingRequests = rideRequests
-      .filter((request) => request.status === 'PENDING')
-      .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
+    const permission = await Notification.requestPermission();
+    setNotificationPermission(permission);
+    setMessage(permission === 'granted'
+      ? 'Yolcu talebi bildirimleri acildi.'
+      : 'Bildirim izni verilmedi. Talepler uygulamaya donunce yenilenir.');
+  }
 
-    const nextIds = pendingRequests.map((request) => String(request.id)).join(',');
-    const previousIds = pendingRequestIdsRef.current;
+  function buildCandidatePayload(): RouteCandidatePayload {
+    return {
+      context: resolveContext(mode),
+      originLatitude: routeDraft.origin.latitude,
+      originLongitude: routeDraft.origin.longitude,
+      originName: 'Kalkis',
+      destinationLatitude: routeDraft.destination.latitude,
+      destinationLongitude: routeDraft.destination.longitude,
+      destinationName: 'Varis',
+      availableSeats: selectedRoute?.availableSeats ?? 4,
+      companyOnly: mode === 'corporate',
+    };
+  }
 
-    if (previousIds) {
-      const previousIdSet = new Set(previousIds.split(',').filter(Boolean));
-      const newestRequest = pendingRequests.find((request) => !previousIdSet.has(String(request.id)));
-
-      if (newestRequest) {
-        setDriverInboxNotice(`${newestRequest.passengerName} ${newestRequest.originStopName} duragindan yeni talep gonderdi.`);
-      }
+  function handleLoadCandidates() {
+    if (isSameCoordinate(routeDraft.origin, routeDraft.destination)) {
+      setMessage('Kalkis ve varis farkli olmali.');
+      return;
     }
 
-    pendingRequestIdsRef.current = nextIds;
-  }, [isApprovedDriver, rideRequests, rideRequestsQuery.isLoading]);
+    routeCandidatesMutation.mutate(buildCandidatePayload());
+  }
 
-  const previewRoutePath = useMemo(
-    () => (activePreview?.routePath ?? activePreview?.polyline ?? []).map((point) => [point.latitude, point.longitude] as [number, number]),
-    [activePreview],
-  );
-
-  const previewRouteAlternatives = useMemo(
-    () =>
-      previewAlternatives
-        .map((alternative, index) => ({
-          id: alternative.id ?? `preview-option-${index + 1}`,
-          label: alternative.label ?? `Alternatif ${index + 1}`,
-          path: (alternative.routePath ?? alternative.polyline ?? []).map(
-            (point) => [point.latitude, point.longitude] as [number, number],
-          ),
-          selected:
-            (selectedPreviewAlternative?.id ?? previewAlternatives[0]?.id ?? null)
-            === (alternative.id ?? `preview-option-${index + 1}`),
-        }))
-        .filter((alternative) => alternative.path.length > 1),
-    [previewAlternatives, selectedPreviewAlternative],
-  );
-
-  const previewRouteStops = useMemo(() => {
-    if (!activePreview) {
-      return [];
+  function handleSaveRoute() {
+    if (isSameCoordinate(routeDraft.origin, routeDraft.destination)) {
+      setMessage('Kalkis ve varis farkli olmali.');
+      return;
     }
 
-    const overlayStops: Array<{ id: string; name: string; latitude: number; longitude: number }> = [];
-
-    if (activePreview.originLatitude != null && activePreview.originLongitude != null) {
-      overlayStops.push({
-        id: `preview-origin-${activePreview.originStopId ?? 'draft'}`,
-        name: activePreview.originStopName ?? selectedOriginStop?.name ?? 'Baslangic',
-        latitude: activePreview.originLatitude,
-        longitude: activePreview.originLongitude,
-      });
+    if (!selectedCandidate) {
+      setMessage('Once rota alternatiflerini getir.');
+      return;
     }
 
-    if (activePreview.destinationLatitude != null && activePreview.destinationLongitude != null) {
-      overlayStops.push({
-        id: `preview-destination-${activePreview.destinationStopId ?? 'draft'}`,
-        name: activePreview.destinationStopName ?? selectedDestinationStop?.name ?? 'Varis',
-        latitude: activePreview.destinationLatitude,
-        longitude: activePreview.destinationLongitude,
-      });
-    }
-
-    return overlayStops;
-  }, [activePreview, selectedDestinationStop?.name, selectedOriginStop?.name]);
-
-  const previewRouteLabel = activePreview
-    ? `${activePreview.originStopName ?? selectedOriginStop?.name ?? 'Baslangic'} -> ${activePreview.destinationStopName ?? selectedDestinationStop?.name ?? 'Varis'}${selectedPreviewAlternative?.label ? ` / ${selectedPreviewAlternative.label}` : ''}`
-    : null;
-
-  const activeRouteRequests = useMemo(
-    () => (activeRoute ? rideRequestsByRouteId.get(activeRoute.id) ?? [] : []),
-    [activeRoute, rideRequestsByRouteId],
-  );
-
-  const pendingActiveRouteRequests = useMemo(
-    () => activeRouteRequests.filter((request) => request.status === 'PENDING'),
-    [activeRouteRequests],
-  );
-
-  const approvedActiveRouteRequests = useMemo(
-    () => activeRouteRequests.filter((request) => request.status === 'APPROVED'),
-    [activeRouteRequests],
-  );
-
-  const mapRoutes = useMemo(
-    () => (activeRoute ? [activeRoute] : []),
-    [activeRoute],
-  );
-
-  const mapStops = useMemo(() => {
-    const stops: VirtualStopResponse[] = [];
-
-    if (selectedPickupStop && !isApprovedDriver) {
-      stops.push(selectedPickupStop);
-    }
-
-    if (activeRoute) {
-      stops.push(buildRouteStop({
-        id: activeRoute.originStopId,
-        name: activeRoute.originStopName,
-        latitude: activeRoute.originLatitude,
-        longitude: activeRoute.originLongitude,
-        companyName: activeRoute.companyName,
-      }));
-      stops.push(buildRouteStop({
-        id: activeRoute.destinationStopId,
-        name: activeRoute.destinationStopName,
-        latitude: activeRoute.destinationLatitude,
-        longitude: activeRoute.destinationLongitude,
-        companyName: activeRoute.companyName,
-      }));
-    }
-
-    if (isApprovedDriver) {
-      activeRouteRequests
-        .filter((request) => request.status === 'PENDING' || request.status === 'APPROVED')
-        .forEach((request) => {
-        stops.push(buildRouteStop({
-          id: request.originStopId,
-          name: request.originStopName,
-          latitude: request.originLatitude,
-          longitude: request.originLongitude,
-        }));
-        stops.push(buildRouteStop({
-          id: request.destinationStopId,
-          name: request.destinationStopName,
-          latitude: request.destinationLatitude,
-          longitude: request.destinationLongitude,
-        }));
-        });
-    }
-
-    return mergeStops([], stops);
-  }, [activeRoute, activeRouteRequests, isApprovedDriver, selectedPickupStop]);
-
-  const mapLabel = previewRouteAlternatives.length > 1
-    ? `${previewRouteAlternatives.length} rota alternatifi`
-    : previewRoutePath.length > 1
-      ? 'Onizlenen rota'
-      : activeRoute
-        ? isApprovedDriver
-          ? `${pendingActiveRouteRequests.length} bekleyen / ${approvedActiveRouteRequests.length} onayli durak`
-          : `${selectedPickupStop?.name ?? 'Secili durak'} uzerinden gecen rota`
-        : isApprovedDriver
-          ? 'Yeni rota planla'
-          : 'Once durak sec';
-
-  const routeDataNote = routesQuery.isPending
-    ? 'Canli rotalar yukleniyor.'
-    : routesQuery.isError
-      ? extractTransportErrorMessage(routesQuery.error, 'Canli rota verisi alinamadi.')
-      : isApprovedDriver
-        ? visibleRoutes.length > 0
-          ? 'Sadece senin rotalarin listeleniyor.'
-          : 'Henuz yayinladigin rota yok.'
-        : selectedPickupStop
-          ? visibleRoutes.length > 0
-            ? 'Secili duraktan gecen suruculer listeleniyor.'
-            : 'Secili duraktan gecen surucu bulunmadi.'
-          : 'Once bir durak sec.';
-
-  const stopDataNote = stopsQuery.isPending
-    ? 'Duraklar yukleniyor.'
-    : stopsQuery.isError
-      ? extractTransportErrorMessage(stopsQuery.error, 'Durak verisi alinamadi.')
-      : 'Duraklar hazir.';
+    const payload: RouteOfferCreatePayload = {
+      ...buildCandidatePayload(),
+      departureTime: localDateTimeValue(),
+      availableSeats: selectedRoute?.availableSeats ?? 4,
+      companyOnly: mode === 'corporate',
+      notes: 'Google Maps uzerinden secildi',
+      selectedCandidateKey: selectedCandidate.candidateKey,
+    };
+    createRouteMutation.mutate(payload);
+  }
 
   return (
-    <div className="space-y-5">
-      <section className="space-y-3">
-        <div className="space-y-1">
-          <h1 className="text-[24px] font-semibold text-[var(--baslik)]">Ulasim</h1>
-          <p className="text-sm text-[var(--altmetin)]">
-            {isApprovedDriver
-              ? 'Rota olustur, Google Maps ile baslat, gelen talepleri onayla.'
-              : 'Once yolunun uzerindeki duragi sec, sonra surucuye talep gonder.'}
-          </p>
+    <div className="pb-24">
+      <section className="overflow-hidden rounded-[34px] border border-[var(--kenar)] bg-[var(--kart)] shadow-xl shadow-black/10">
+        <div className="relative border-b border-[var(--kenar)] bg-[var(--kart)]">
+          <MiniRouteMap
+            route={driverState === 'trip' && selectedCandidate ? undefined : selectedRoute ?? undefined}
+            requests={approvedRequests}
+            candidate={driverState === 'trip' ? selectedCandidate ?? undefined : undefined}
+          />
+          <div className="absolute left-4 top-4 rounded-full border border-[var(--kenar)] bg-[var(--kart)]/90 px-3 py-1 text-[11px] font-semibold text-[var(--altmetin)] backdrop-blur">
+            {selectedRoute ? (selectedRoute.activeForPassengers ? 'Surus aktif' : 'Rota hazir') : 'Rota yok'}
+          </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
-          {(isApprovedDriver
-            ? [
-                { index: '01', title: 'Rota olustur' },
-                { index: '02', title: 'Talebi onayla' },
-                { index: '03', title: 'Google ile git' },
-              ]
-            : [
-                { index: '01', title: 'Durak sec' },
-                { index: '02', title: 'Surucu sec' },
-                { index: '03', title: 'Talep gonder' },
-              ]).map((item) => (
-            <div
-              key={item.title}
-              className="rounded-[14px] border border-[var(--kenar)] bg-[var(--kart)] px-3 py-3"
-            >
-              <p className="text-[10px] text-[var(--altmetin)]">{item.index}</p>
-              <p className="mt-1 text-sm font-semibold text-[var(--baslik)]">{item.title}</p>
+        {driverState === 'trip' ? (
+          <div className="flex items-center gap-3 border-b border-[var(--kenar)] bg-[var(--kart)] px-4 py-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-[var(--kiremit)] text-white">
+              OK
             </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-[var(--baslik)]">
+                Surus devam ediyor
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--altmetin)]">
+                {`${metersLabel(focusedApprovedRequest?.destinationWalkMeters)} hedefe kalan yaya mesafesi`}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-lg font-semibold text-[var(--baslik)]">
+                {minutesLabel(selectedRoute?.routeDurationSeconds)}
+              </p>
+              <p className="text-[10px] text-[var(--altmetin)]">tahmini</p>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="flex border-b border-[var(--kenar)] bg-[var(--kart)] px-4 pt-3">
+          {[
+            { id: 'request', label: 'Talep' },
+            { id: 'stops', label: 'Duraklar' },
+            { id: 'trip', label: 'Surus' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setDriverState(tab.id as DriverPanelState)}
+              className={`flex-1 border-b-2 px-2 pb-3 text-center text-xs font-semibold transition ${
+                driverState === tab.id
+                  ? 'border-[var(--kiremit)] text-[var(--baslik)]'
+                  : 'border-transparent text-[var(--altmetin)]'
+              }`}
+            >
+              {tab.label}
+            </button>
           ))}
         </div>
 
-        <div className="rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] px-4 py-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-1">
-              <h2 className="text-[16px] font-semibold text-[var(--baslik)]">
-                {isApprovedDriver ? 'Surucu akisi' : 'Yolcu akisi'}
-              </h2>
-              <p className="text-sm text-[var(--altmetin)]">
-                {isApprovedDriver
-                  ? 'Diger suruculer gizli. Ekran sadece senin rota ve talep akisini gosterir.'
-                  : 'Harita sadece secili durak ve secili rota uzerinde sade kalir.'}
+        <div className="space-y-3 p-4">
+          {routesQuery.isLoading ? (
+            <div className="rounded-[18px] border border-[var(--kenar)] bg-white/35 p-4 text-sm text-[var(--altmetin)]">
+              Surucu rotalari yukleniyor...
+            </div>
+          ) : null}
+
+          {!routesQuery.isLoading && routes.length === 0 ? (
+            <div className="rounded-[18px] border border-[var(--kenar)] bg-white/35 p-4">
+              <h2 className="text-base font-semibold text-[var(--baslik)]">Kayitli rota yok</h2>
+              <p className="mt-1 text-sm text-[var(--altmetin)]">
+                Haritadan secilen rota burada gorunecek.
               </p>
             </div>
-            <span className="rounded-full border border-[var(--kenar)] px-3 py-1 text-[11px] text-[var(--baslik)]">
-              {routeDataNote}
-            </span>
-          </div>
-        </div>
-      </section>
+          ) : null}
 
-      {isApprovedDriver ? (
-        <section className="space-y-4 rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-4">
-          <div className="space-y-1">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-[18px] font-semibold text-[var(--baslik)]">1. Yeni rota olustur</h2>
-              <span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${previewBadgeTone(mode)}`}>
-                Onayli surucu
-              </span>
+          {message ? (
+            <div className="rounded-[16px] border border-[var(--adacayi)]/35 bg-[rgba(122,139,118,0.12)] px-4 py-3 text-sm text-[var(--baslik)]">
+              {message}
             </div>
-            <p className="text-sm text-[var(--altmetin)]">
-              Rota kaydi backend'e yazilir. Olusunca Google Maps otomatik acilir.
-            </p>
-          </div>
+          ) : null}
 
-          {plannerStops.length >= 2 ? (
+          {selectedRoute?.activeForPassengers && notificationPermission === 'default' ? (
+            <button
+              type="button"
+              onClick={handleEnableNotifications}
+              className="w-full rounded-[16px] border border-[var(--kenar)] bg-white/45 px-4 py-3 text-sm font-semibold text-[var(--baslik)]"
+            >
+              Google Maps acikken yolcu bildirimi al
+            </button>
+          ) : null}
+
+          {driverState === 'request' ? (
             <>
-              <div className="grid gap-3 md:grid-cols-2">
-                <label className="space-y-2">
-                  <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--altmetin)]">Baslangic</span>
-                  <select
-                    value={driverDraft.originStopId ?? ''}
-                    onChange={(event) => updateDriverDraft({ originStopId: Number(event.target.value) })}
-                    className="h-[44px] w-full rounded-[12px] border border-[var(--kenar)] bg-transparent px-3 text-sm text-[var(--baslik)]"
-                  >
-                    {plannerStops.map((stop) => (
-                      <option key={stop.id} value={stop.id}>
-                        {stop.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="space-y-2">
-                  <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--altmetin)]">Varis</span>
-                  <select
-                    value={driverDraft.destinationStopId ?? ''}
-                    onChange={(event) => updateDriverDraft({ destinationStopId: Number(event.target.value) })}
-                    className="h-[44px] w-full rounded-[12px] border border-[var(--kenar)] bg-transparent px-3 text-sm text-[var(--baslik)]"
-                  >
-                    {plannerStops.map((stop) => (
-                      <option key={stop.id} value={stop.id}>
-                        {stop.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="space-y-2">
-                  <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--altmetin)]">Saat</span>
-                  <input
-                    type="datetime-local"
-                    value={driverDraft.departureTime}
-                    onChange={(event) => updateDriverDraft({ departureTime: event.target.value })}
-                    className="h-[44px] w-full rounded-[12px] border border-[var(--kenar)] bg-transparent px-3 text-sm text-[var(--baslik)]"
-                  />
-                </label>
-
-                <label className="space-y-2">
-                  <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--altmetin)]">Koltuk</span>
-                  <select
-                    value={driverDraft.availableSeats}
-                    onChange={(event) => updateDriverDraft({ availableSeats: Number(event.target.value) })}
-                    className="h-[44px] w-full rounded-[12px] border border-[var(--kenar)] bg-transparent px-3 text-sm text-[var(--baslik)]"
-                  >
-                    {seatOptions.map((seatCount) => (
-                      <option key={seatCount} value={seatCount}>
-                        {seatCount} koltuk
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              {driverValidationError ? (
-                <div className="rounded-[14px] border border-[var(--kiremit)]/30 bg-[rgba(217,108,74,0.08)] px-4 py-3 text-sm text-[var(--baslik)]">
-                  {driverValidationError}
-                </div>
-              ) : null}
-
-              {activePreview ? (
-                <div className="space-y-3 rounded-[16px] border border-[var(--kenar)] bg-black/5 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-semibold text-[var(--baslik)]">Rota onizlemesi</h3>
-                      <p className="text-xs text-[var(--altmetin)]">
-                        {[formatDurationLabel(activePreview), formatDistanceLabel(activePreview)].filter(Boolean).join(' / ') || 'Sadece geometri hazir'}
+              {focusedPendingRequest ? (
+                <article className="rounded-[20px] border border-[var(--kenar)] bg-white/35 p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--corp-accent),var(--adacayi))] text-sm font-semibold text-white">
+                      {initials(focusedPendingRequest.passengerName)}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h2 className="text-base font-semibold text-[var(--baslik)]">
+                        {focusedPendingRequest.passengerName}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-[var(--altmetin)]">
+                        {qualityLabel(focusedPendingRequest.matchQuality)} eslesme
                       </p>
                     </div>
-                    {activePreview.routingProvider ? (
-                      <span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${previewBadgeTone(mode)}`}>
-                        {activePreview.routingProvider}
-                      </span>
-                    ) : null}
+                    <div className="text-right">
+                      <p className="text-xl font-semibold text-[var(--adacayi)]">+{rewardPoints}</p>
+                      <p className="text-[10px] text-[var(--altmetin)]">puan</p>
+                    </div>
                   </div>
 
-                  {previewAlternatives.length > 1 ? (
-                    <div className="grid gap-2">
-                      {previewAlternatives.map((alternative, index) => {
-                        const alternativeId = alternative.id ?? `preview-option-${index + 1}`;
-                        const selected = (selectedPreviewAlternative?.id ?? previewAlternatives[0]?.id) === alternativeId;
-
-                        return (
-                          <button
-                            key={alternativeId}
-                            type="button"
-                            className={`rounded-[14px] border px-4 py-3 text-left ${
-                              selected
-                                ? mode === 'corporate'
-                                  ? 'border-[var(--corp-accent)] bg-[rgba(42,74,106,0.12)]'
-                                  : 'border-[var(--kiremit)] bg-[rgba(217,108,74,0.08)]'
-                                : 'border-[var(--kenar)] bg-black/5'
-                            }`}
-                            onClick={() => setSelectedPreviewAlternativeId(alternativeId)}
-                          >
-                            <div className="flex items-center justify-between gap-3">
-                              <div className="space-y-1">
-                                <p className="text-sm font-semibold text-[var(--baslik)]">
-                                  {alternative.label ?? `Alternatif ${index + 1}`}
-                                </p>
-                                <p className="text-xs text-[var(--altmetin)]">
-                                  {[formatDurationLabel(alternative), formatDistanceLabel(alternative)].filter(Boolean).join(' / ') || 'Detay yok'}
-                                </p>
-                              </div>
-                              <span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${selected ? 'bg-[var(--kiremit)] text-white' : 'border border-[var(--kenar)] text-[var(--baslik)]'}`}>
-                                {selected ? 'Secili' : 'Sec'}
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })}
+                  <div className="mt-4 space-y-3">
+                    <div className="flex gap-3">
+                      <div className="flex flex-col items-center pt-1">
+                        <span className="h-3 w-3 rounded-full bg-[var(--kiremit)]" />
+                        <span className="my-1 w-px flex-1 bg-[var(--kenar)]" />
+                        <span className="h-3 w-3 rounded-full bg-[var(--adacayi)]" />
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-3">
+                        <div>
+                          <p className="text-[11px] text-[var(--altmetin)]">Sanal durak</p>
+                          <p className="text-sm font-semibold text-[var(--baslik)]">
+                            {focusedPendingRequest.originStopName}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[var(--altmetin)]">
+                            Binise {metersLabel(focusedPendingRequest.pickupWalkMeters)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[11px] text-[var(--altmetin)]">Inis noktasi</p>
+                          <p className="text-sm font-semibold text-[var(--baslik)]">
+                            {focusedPendingRequest.destinationStopName}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[var(--altmetin)]">
+                            Hedefe {metersLabel(focusedPendingRequest.destinationWalkMeters)}
+                          </p>
+                        </div>
+                      </div>
                     </div>
-                  ) : null}
+                  </div>
+                </article>
+              ) : (
+                <div className="rounded-[18px] border border-[var(--kenar)] bg-white/35 p-4 text-sm text-[var(--altmetin)]">
+                  Secili rota icin bekleyen talep yok.
                 </div>
-              ) : null}
+              )}
 
-              {driverMessage ? (
-                <div className="rounded-[14px] border border-[var(--adacayi)]/35 bg-[rgba(122,139,118,0.12)] px-4 py-3 text-sm text-[var(--baslik)]">
-                  {driverMessage}
+              <div className="grid grid-cols-3 gap-2">
+                <div className="rounded-[16px] bg-white/35 p-3 text-center">
+                  <p className="text-base font-semibold text-[var(--baslik)]">{pendingRequests.length}</p>
+                  <p className="text-[10px] text-[var(--altmetin)]">Bekleyen</p>
                 </div>
-              ) : null}
-
-              {driverError ? (
-                <div className="rounded-[14px] border border-[var(--kiremit)]/30 bg-[rgba(217,108,74,0.08)] px-4 py-3 text-sm text-[var(--baslik)]">
-                  {driverError}
+                <div className="rounded-[16px] bg-white/35 p-3 text-center">
+                  <p className="text-base font-semibold text-[var(--baslik)]">{approvedRequests.length}</p>
+                  <p className="text-[10px] text-[var(--altmetin)]">Onayli</p>
                 </div>
-              ) : null}
+                <div className="rounded-[16px] bg-white/35 p-3 text-center">
+                  <p className="text-base font-semibold text-[var(--baslik)]">{metersLabel(selectedRoute?.routeDistanceMeters)}</p>
+                  <p className="text-[10px] text-[var(--altmetin)]">Rota</p>
+                </div>
+              </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  className="h-[42px] rounded-[12px] border border-[var(--kenar)] px-3 text-sm font-semibold text-[var(--baslik)]"
-                  onClick={() => {
-                    if (!driverDraftPayload) {
-                      setDriverError(driverValidationError ?? 'Rota onizlemesi icin secim yap.');
-                      return;
-                    }
-
-                    previewRouteMutation.mutate(driverDraftPayload);
-                  }}
-                  disabled={!driverDraftPayload || previewRouteMutation.isPending || createRouteMutation.isPending}
+                  disabled={!focusedPendingRequest || statusMutation.isPending}
+                  onClick={() => focusedPendingRequest
+                    && statusMutation.mutate({ requestId: focusedPendingRequest.id, status: 'APPROVED' })}
+                  className="rounded-[16px] bg-[var(--kiremit)] px-4 py-3 text-sm font-semibold text-white disabled:opacity-45"
                 >
-                  {previewRouteMutation.isPending ? 'Onizleniyor...' : 'Rota onizle'}
+                  Kabul et
                 </button>
-
                 <button
                   type="button"
-                  className="h-[42px] rounded-[12px] bg-[var(--kiremit)] px-3 text-sm font-semibold text-white"
-                  onClick={() => {
-                    if (!driverDraftPayload) {
-                      setDriverError(driverValidationError ?? 'Rota olusturmak icin secim yap.');
-                      return;
-                    }
-
-                    createRouteMutation.mutate({
-                      ...driverDraftPayload,
-                      selectedAlternativeIndex: selectedPreviewAlternativeIndex,
-                    });
-                  }}
-                  disabled={!driverDraftPayload || previewRouteMutation.isPending || createRouteMutation.isPending}
+                  disabled={!focusedPendingRequest || statusMutation.isPending}
+                  onClick={() => focusedPendingRequest
+                    && statusMutation.mutate({ requestId: focusedPendingRequest.id, status: 'REJECTED' })}
+                  className="rounded-[16px] border border-[var(--kenar)] bg-white/35 px-4 py-3 text-sm font-semibold text-[var(--altmetin)] disabled:opacity-45"
                 >
-                  {createRouteMutation.isPending ? 'Kaydediliyor...' : 'Rotayi olustur'}
+                  Reddet
                 </button>
               </div>
             </>
-          ) : (
-            <div className="rounded-[14px] border border-[var(--kenar)] px-4 py-3 text-sm text-[var(--altmetin)]">
-              {stopsQuery.isPending
-                ? 'Duraklar yukleniyor.'
-                : 'Rota olusturmak icin en az iki aktif durak gerekiyor.'}
-            </div>
-          )}
-        </section>
-      ) : (
-        <section className="space-y-3 rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-4">
-          <div className="space-y-1">
-            <h2 className="text-[18px] font-semibold text-[var(--baslik)]">1. Yol ustundeki duragi sec</h2>
-            <p className="text-sm text-[var(--altmetin)]">
-              Test konumu Naldoken'de. Ilk adimda sana yakin ve secili rotalarin uzerindeki duraklardan birini seciyorsun.
+          ) : null}
+
+          {driverState === 'stops' ? (
+            <>
+              {approvedRequests.length > 0 ? (
+                <div className="rounded-[20px] border border-[var(--kenar)] bg-white/35 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--altmetin)]">Onayli duraklar</p>
+                      <h2 className="mt-1 text-base font-semibold text-[var(--baslik)]">
+                        {approvedRequests.length} waypoint
+                      </h2>
+                    </div>
+                    <span className="rounded-full border border-[var(--kiremit)]/30 bg-[rgba(217,108,74,0.12)] px-3 py-1 text-[11px] font-semibold text-[var(--kiremit)]">
+                      Rota uzeri
+                    </span>
+                  </div>
+
+                  <div className="mt-4 divide-y divide-[var(--kenar)]">
+                    {approvedRequests
+                      .slice()
+                      .sort((left, right) => (left.pickupRouteOffsetMeters ?? 0) - (right.pickupRouteOffsetMeters ?? 0))
+                      .map((request) => (
+                        <div key={request.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[rgba(217,108,74,0.14)]">
+                            <span className="h-3 w-3 rounded-full bg-[var(--kiremit)]" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-[var(--baslik)]">
+                              {request.originStopName}
+                            </p>
+                            <p className="mt-0.5 text-xs text-[var(--altmetin)]">
+                              {request.passengerName}
+                            </p>
+                          </div>
+                          <span className="rounded-full bg-[var(--kart)] px-3 py-1 text-[11px] font-semibold text-[var(--altmetin)]">
+                            {metersLabel(request.pickupWalkMeters)}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-[18px] border border-[var(--kenar)] bg-white/35 p-4 text-sm text-[var(--altmetin)]">
+                  Onayli durak yok.
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleGoogleOpen}
+                  disabled={approvedRequests.length === 0}
+                  className="rounded-[16px] border border-[var(--adacayi)]/35 bg-[rgba(122,139,118,0.12)] px-4 py-3 text-sm font-semibold text-[var(--baslik)] disabled:opacity-45"
+                >
+                  Google Maps
+                </button>
+                <button
+                  type="button"
+                  disabled={approvedRequests.length === 0}
+                  onClick={() => setDriverState('trip')}
+                  className="rounded-[16px] bg-[var(--kiremit)] px-4 py-3 text-sm font-semibold text-white disabled:opacity-45"
+                >
+                  Suruse gec
+                </button>
+              </div>
+            </>
+          ) : null}
+
+          {driverState === 'trip' ? (
+            <>
+              <div className="rounded-[20px] border border-[var(--kenar)] bg-white/35 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--altmetin)]">Aktif rota</p>
+                    <h2 className="mt-1 text-base font-semibold text-[var(--baslik)]">
+                      {selectedRoute ? routeName(selectedRoute) : 'Kayitli rota yok'}
+                    </h2>
+                    <p className="mt-1 text-xs text-[var(--altmetin)]">
+                      {focusedApprovedRequest?.passengerName ?? 'Yolcu bekleniyor'}
+                    </p>
+                  </div>
+                  <div className="rounded-[14px] border border-[var(--adacayi)]/35 bg-[rgba(122,139,118,0.12)] px-3 py-2 text-right">
+                    <p className="text-[10px] uppercase tracking-[0.14em] text-[var(--adacayi)]">Puan</p>
+                    <p className="text-base font-semibold text-[var(--baslik)]">
+                      {pointsLabel(profile?.driverRewardPointBalance)}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-[var(--kenar)]">
+                  <div className="h-full w-[42%] rounded-full bg-[var(--kiremit)]" />
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-[14px] bg-[var(--kart)] p-3">
+                    <p className="text-sm font-semibold text-[var(--baslik)]">
+                      {metersLabel(focusedApprovedRequest?.destinationWalkMeters)}
+                    </p>
+                    <p className="text-[10px] text-[var(--altmetin)]">Hedefe</p>
+                  </div>
+                  <div className="rounded-[14px] bg-[var(--kart)] p-3">
+                    <p className="text-sm font-semibold text-[var(--baslik)]">
+                      {minutesLabel(selectedRoute?.routeDurationSeconds)}
+                    </p>
+                    <p className="text-[10px] text-[var(--altmetin)]">Sure</p>
+                  </div>
+                  <div className="rounded-[14px] bg-[var(--kart)] p-3">
+                    <p className="text-sm font-semibold text-[var(--adacayi)]">+{rewardPoints}</p>
+                    <p className="text-[10px] text-[var(--altmetin)]">Puan</p>
+                  </div>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={handleLoadCandidates}
+                    disabled={routeCandidatesMutation.isPending}
+                    className="rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] px-4 py-3 text-sm font-semibold text-[var(--baslik)] disabled:opacity-45"
+                  >
+                    {routeCandidatesMutation.isPending ? 'Hesaplaniyor' : 'Rota alternatifleri'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveRoute}
+                    disabled={!selectedCandidate || createRouteMutation.isPending}
+                    className="rounded-[16px] bg-[var(--kiremit)] px-4 py-3 text-sm font-semibold text-white disabled:opacity-45"
+                  >
+                    Secili rotayi kaydet
+                  </button>
+                </div>
+              </div>
+
+              {routeCandidates.length > 0 ? (
+                <div className="space-y-2">
+                  {routeCandidates.map((candidate) => {
+                    const selected = selectedCandidate?.candidateKey === candidate.candidateKey;
+                    return (
+                      <button
+                        key={candidate.candidateKey}
+                        type="button"
+                        onClick={() => setSelectedCandidateKey(candidate.candidateKey)}
+                        className={`w-full rounded-[18px] border px-4 py-3 text-left transition ${
+                          selected
+                            ? 'border-[var(--kiremit)] bg-[rgba(217,108,74,0.10)]'
+                            : 'border-[var(--kenar)] bg-white/35'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-sm font-semibold text-[var(--baslik)]">{candidate.label}</p>
+                            <p className="mt-1 text-xs text-[var(--altmetin)]">
+                              {candidate.coveredStopCount} durak yakaliyor
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-xs font-semibold text-[var(--baslik)]">
+                              {minutesLabel(candidate.durationSeconds)}
+                            </p>
+                            <p className="mt-1 text-[10px] text-[var(--altmetin)]">
+                              {metersLabel(candidate.distanceMeters)}
+                            </p>
+                          </div>
+                        </div>
+                        {candidate.coveredStopNames.length > 0 ? (
+                          <p className="mt-2 line-clamp-2 text-[11px] text-[var(--altmetin)]">
+                            {candidate.coveredStopNames.slice(0, 4).join(', ')}
+                          </p>
+                        ) : null}
+                        {candidate.warning ? (
+                          <p className="mt-2 rounded-[12px] bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-700">
+                            {candidate.warning}
+                          </p>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              <button
+                type="button"
+                disabled={!selectedRoute || selectedRoute.activeForPassengers || startMutation.isPending}
+                onClick={() => selectedRoute && startMutation.mutate(selectedRoute.id)}
+                className="w-full rounded-[16px] bg-[var(--kiremit)] px-4 py-3 text-sm font-semibold text-white disabled:opacity-45"
+              >
+                Surusu baslat
+              </button>
+
+              <button
+                type="button"
+                disabled={!selectedRoute || !selectedRoute.activeForPassengers}
+                onClick={handleGoogleOpen}
+                className="w-full rounded-[16px] border border-[var(--adacayi)]/35 bg-[rgba(122,139,118,0.12)] px-4 py-3 text-sm font-semibold text-[var(--baslik)] disabled:opacity-45"
+              >
+                Google Maps navigasyonu
+              </button>
+
+              <button
+                type="button"
+                disabled={!selectedRoute || !selectedRoute.activeForPassengers || endMutation.isPending}
+                onClick={() => selectedRoute && endMutation.mutate(selectedRoute.id)}
+                className="w-full rounded-[16px] border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 disabled:opacity-45"
+              >
+                Surusu bitir
+              </button>
+            </>
+          ) : null}
+
+        </div>
+      </section>
+
+      {mode === 'corporate' ? (
+        <p className="mt-4 text-center text-xs text-[var(--altmetin)]">
+          Sirket modunda yalnizca sirket rotalari ve sirket uyelerinin talepleri gosterilir.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function PassengerTransportView({ mode }: { mode: AppMode }) {
+  const queryClient = useQueryClient();
+  const [pickup, setPickup] = useState<LatLng>(savedPassengerStops[0].point);
+  const [destination, setDestination] = useState<LatLng>(savedPassengerStops[1].point);
+  const [activePin, setActivePin] = useState<PassengerPin>('pickup');
+  const [selectedRouteOfferId, setSelectedRouteOfferId] = useState<number | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const passengerRequestsQuery = useQuery({
+    queryKey: ['transport', 'ride-requests', 'passenger'],
+    queryFn: () => fetchRideRequests('passenger'),
+  });
+
+  const matchMutation = useMutation({
+    mutationFn: matchRoutes,
+    onSuccess: (matches) => {
+      const firstRequestable = matches.find((match) => match.requestable);
+      setSelectedRouteOfferId(firstRequestable?.routeOfferId ?? matches[0]?.routeOfferId ?? null);
+      setMessage(matches.length > 0
+        ? 'Aktif suruculer olculdu. Her kartta binise ve hedefe kalan mesafe gorunur.'
+        : 'Bu hedef icin aktif surucu bulunamadi.');
+    },
+  });
+
+  const createRequestMutation = useMutation({
+    mutationFn: createRideRequest,
+    onSuccess: async () => {
+      setMessage('Talep gonderildi. Surucu onaylarsa durak Google Maps waypoint zincirine eklenecek.');
+      await queryClient.invalidateQueries({ queryKey: ['transport', 'ride-requests'] });
+      await queryClient.invalidateQueries({ queryKey: ['transport', 'driver-routes'] });
+    },
+  });
+
+  const matches = matchMutation.data ?? [];
+  const passengerRequests = passengerRequestsQuery.data ?? [];
+
+  const context = resolveContext(mode);
+
+  function handlePinChange(pin: PassengerPin, point: LatLng) {
+    setActivePin(pin);
+    if (pin === 'pickup') {
+      setPickup(point);
+    } else {
+      setDestination(point);
+    }
+    setMessage(null);
+  }
+
+  function handleMatchRoutes() {
+    matchMutation.mutate({
+      context,
+      pickupLatitude: pickup.latitude,
+      pickupLongitude: pickup.longitude,
+      destinationLatitude: destination.latitude,
+      destinationLongitude: destination.longitude,
+      requestedSeats: 1,
+    });
+  }
+
+  function handleCreateRequest(match: RouteMatchResponse) {
+    createRequestMutation.mutate({
+      routeOfferId: match.routeOfferId,
+      requestedSeats: 1,
+      pickupLatitude: pickup.latitude,
+      pickupLongitude: pickup.longitude,
+      destinationLatitude: destination.latitude,
+      destinationLongitude: destination.longitude,
+      pickupName: 'Yolcu sanal duragi',
+      destinationName: 'Hedefe yakin inis',
+    });
+  }
+
+  const bestMatch = useMemo(
+    () => matches.find((match) => match.requestable) ?? matches[0] ?? null,
+    [matches],
+  );
+
+  return (
+    <div className="space-y-4 pb-24">
+      <PassengerDragMap pickup={pickup} destination={destination} onChange={handlePinChange} />
+
+      <section className="rounded-[24px] border border-[var(--kenar)] bg-[var(--kart)] p-4">
+        <div className="flex rounded-[16px] border border-[var(--kenar)] bg-white/35 p-1">
+          {(['pickup', 'destination'] as PassengerPin[]).map((pin) => (
+            <button
+              key={pin}
+              type="button"
+              onClick={() => setActivePin(pin)}
+              className={`flex-1 rounded-[13px] px-3 py-2 text-sm font-semibold ${
+                activePin === pin
+                  ? 'bg-[var(--baslik)] text-[var(--kart)]'
+                  : 'text-[var(--altmetin)]'
+              }`}
+            >
+              {pin === 'pickup' ? 'Binis' : 'Hedef'}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-4 space-y-2">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-semibold text-[var(--baslik)]">Kayitli duraklar</p>
+            <p className="text-xs text-[var(--altmetin)]">
+              {activePin === 'pickup' ? 'Binis icin sec' : 'Hedef icin sec'}
             </p>
           </div>
 
-          {passengerBoardingStops.length > 0 ? (
-            <div className="grid gap-3 md:grid-cols-2">
-              {passengerBoardingStops.map((stop, index) => {
-                const selected = stop.id === selectedPickupStopId;
-
-                return (
-                  <article
-                    key={stop.id}
-                    className={`space-y-3 rounded-[16px] border p-4 ${
-                      selected
-                        ? 'border-[var(--kiremit)] bg-[rgba(217,108,74,0.08)]'
-                        : 'border-[var(--kenar)] bg-[var(--kart)]'
-                    }`}
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <strong className="text-sm font-semibold text-[var(--baslik)]">{stop.name}</strong>
-                        {index === 0 ? (
-                          <span className="rounded-full border border-[var(--adacayi)] px-2 py-0.5 text-[10px] font-semibold text-[var(--adacayi)]">
-                            En yakin
-                          </span>
-                        ) : null}
-                      </div>
-                      <p className="text-xs text-[var(--altmetin)]">
-                        {walkingMinutes(stop.distanceKm)} dk yuru / {stop.stopType === 'COMPANY' ? 'Servis duragi' : 'Yolcu duragi'}
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        className={`h-[38px] rounded-[12px] px-3 text-sm font-semibold ${
-                          selected
-                            ? 'bg-[var(--kiremit)] text-white'
-                            : 'border border-[var(--kenar)] bg-transparent text-[var(--baslik)]'
-                        }`}
-                        onClick={() => {
-                          setSelectedPickupStopId(stop.id);
-                          setPassengerMessage(null);
-                          setPassengerError(null);
-                        }}
-                      >
-                        {selected ? 'Secili durak' : 'Bu duragi sec'}
-                      </button>
-
-                      <a
-                        href={buildGoogleMapsSearchUrl(routePoint(stop), stop.name)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex h-[38px] items-center justify-center rounded-[12px] border border-[var(--kenar)] px-3 text-sm font-semibold text-[var(--baslik)]"
-                      >
-                        Google Maps
-                      </a>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="rounded-[14px] border border-[var(--kenar)] px-4 py-3 text-sm text-[var(--altmetin)]">
-              {stopDataNote}
-            </div>
-          )}
-        </section>
-      )}
-
-      {isApprovedDriver && driverInboxNotice ? (
-        <div className="rounded-[14px] border border-[var(--adacayi)]/40 bg-[var(--kart)] px-4 py-3 text-sm text-[var(--baslik)]">
-          {driverInboxNotice}
-        </div>
-      ) : null}
-
-      <TransportMap
-        routes={mapRoutes}
-        stops={mapStops}
-        activeRouteId={activeRoute?.id ?? null}
-        previewStops={[]}
-        previewRoutePath={previewRoutePath}
-        previewRouteAlternatives={previewRouteAlternatives}
-        previewRouteStops={previewRouteStops}
-        previewRouteLabel={previewRouteLabel}
-        mode={mode}
-        mapLabel={mapLabel}
-        userLocation={userLocation}
-      />
-
-      {!isApprovedDriver && passengerMessage ? (
-        <div className="rounded-[14px] border border-[var(--adacayi)]/40 bg-[var(--kart)] px-4 py-3 text-sm text-[var(--baslik)]">
-          {passengerMessage}
-        </div>
-      ) : null}
-
-      {!isApprovedDriver && passengerError ? (
-        <div className="rounded-[14px] border border-[var(--kiremit)]/30 bg-[rgba(217,108,74,0.08)] px-4 py-3 text-sm text-[var(--baslik)]">
-          {passengerError}
-        </div>
-      ) : null}
-
-      {isApprovedDriver ? (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <h2 className="text-[18px] font-semibold text-[var(--baslik)]">2. Gelen talepler</h2>
-              <p className="text-xs text-[var(--altmetin)]">
-                Talebi onaylayinca Google Maps guncel durak sirasi ile yeniden acilir.
-              </p>
-            </div>
-            <span className="text-xs text-[var(--altmetin)]">{pendingActiveRouteRequests.length} bekleyen</span>
+          <div className="grid gap-2">
+            {savedPassengerStops.map((stop) => (
+              <button
+                key={stop.id}
+                type="button"
+                onClick={() => {
+                  if (activePin === 'pickup') {
+                    setPickup(stop.point);
+                  } else {
+                    setDestination(stop.point);
+                  }
+                  setMessage(null);
+                }}
+                className="flex items-center justify-between rounded-[16px] border border-[var(--kenar)] bg-white/35 px-4 py-3 text-left"
+              >
+                <span>
+                  <span className="block text-sm font-semibold text-[var(--baslik)]">{stop.label}</span>
+                  <span className="mt-0.5 block text-xs text-[var(--altmetin)]">{stop.detail}</span>
+                </span>
+                <span className="rounded-full bg-[var(--kart)] px-3 py-1 text-[11px] font-semibold text-[var(--altmetin)]">
+                  Sec
+                </span>
+              </button>
+            ))}
           </div>
+        </div>
 
-          {activeRoute ? (
-            pendingActiveRouteRequests.length > 0 ? (
-              <div className="grid gap-3">
-                {pendingActiveRouteRequests.map((request) => (
-                  <article key={request.id} className="space-y-3 rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <h3 className="text-base font-semibold text-[var(--baslik)]">{request.passengerName}</h3>
-                        <p className="text-sm text-[var(--altmetin)]">
-                          {`${request.originStopName} -> ${request.destinationStopName}`}
-                        </p>
-                        <p className="text-xs text-[var(--altmetin)]">
-                          {formatDateTime(request.createdAt)} / {request.requestedSeats} koltuk
-                        </p>
-                      </div>
-                      <span className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${requestStatusTone(request.status)}`}>
-                        {requestStatusLabel(request.status)}
-                      </span>
-                    </div>
+        <button
+          type="button"
+          onClick={handleMatchRoutes}
+          disabled={matchMutation.isPending}
+          className="mt-4 w-full rounded-[18px] bg-[var(--kiremit)] px-4 py-4 text-sm font-semibold text-white disabled:opacity-60"
+        >
+          {matchMutation.isPending ? 'Aktif suruculer olculuyor...' : 'Aktif suruculeri bul'}
+        </button>
 
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        className="h-[40px] rounded-[12px] bg-[var(--kiremit)] px-3 text-sm font-semibold text-white"
-                        onClick={() => {
-                          setActiveRouteId(request.routeOfferId);
-                          requestStatusMutation.mutate({ rideRequestId: request.id, status: 'APPROVED' });
-                        }}
-                        disabled={requestStatusMutation.isPending}
-                      >
-                        Onayla ve Google Maps'i guncelle
-                      </button>
-                      <button
-                        type="button"
-                        className="h-[40px] rounded-[12px] border border-[var(--kenar)] px-3 text-sm font-semibold text-[var(--baslik)]"
-                        onClick={() => requestStatusMutation.mutate({ rideRequestId: request.id, status: 'REJECTED' })}
-                        disabled={requestStatusMutation.isPending}
-                      >
-                        Reddet
-                      </button>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div className="rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-4 text-sm text-[var(--altmetin)]">
-                Secili rota icin bekleyen talep yok.
-              </div>
-            )
-          ) : (
-            <div className="rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-4 text-sm text-[var(--altmetin)]">
-              Once bir rota sec veya yeni rota olustur.
+        {message ? (
+          <div className="mt-3 rounded-[16px] border border-[var(--kenar)] bg-white/45 px-4 py-3 text-sm text-[var(--altmetin)]">
+            {message}
+          </div>
+        ) : null}
+      </section>
+
+      {bestMatch ? (
+        <section className="rounded-[28px] border border-[var(--kenar)] bg-[var(--kart)] p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--altmetin)]">En yakin aktif rota</p>
+              <h2 className="mt-1 text-lg font-semibold text-[var(--baslik)]">{bestMatch.driverName}</h2>
             </div>
-          )}
+            <span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+              bestMatch.requestable
+                ? 'bg-[rgba(122,139,118,0.15)] text-[var(--adacayi)]'
+                : 'bg-[rgba(217,108,74,0.12)] text-[var(--kiremit)]'
+            }`}
+            >
+              {bestMatch.requestable ? qualityLabel(bestMatch.matchQuality) : rejectionLabel(bestMatch.rejectionReason)}
+            </span>
+          </div>
+          <div className="mt-4">
+            <MiniRouteMap match={bestMatch} />
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="rounded-[16px] border border-[var(--kenar)] bg-white/35 p-3">
+              <p className="text-[11px] text-[var(--altmetin)]">Binise uzaklik</p>
+              <p className="mt-1 text-lg font-semibold text-[var(--baslik)]">{metersLabel(bestMatch.pickupWalkMeters)}</p>
+            </div>
+            <div className="rounded-[16px] border border-[var(--kenar)] bg-white/35 p-3">
+              <p className="text-[11px] text-[var(--altmetin)]">Hedefe kalan</p>
+              <p className="mt-1 text-lg font-semibold text-[var(--baslik)]">{metersLabel(bestMatch.destinationWalkMeters)}</p>
+            </div>
+          </div>
         </section>
       ) : null}
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <div className="space-y-1">
-            <h2 className="text-[18px] font-semibold text-[var(--baslik)]">
-              {isApprovedDriver ? '3. Yayinladigin rotalar' : '2. Secili duraktan gecen suruculer'}
-            </h2>
-            <p className="text-xs text-[var(--altmetin)]">
-              {isApprovedDriver
-                ? "Sadece senin rotalarin var. Her rota kendi onayli duraklariyla Google Maps'e acilir."
-                : 'Talep butonu secili durakla backend uzerinden islenir.'}
-            </p>
-          </div>
-          <span className="text-xs text-[var(--altmetin)]">{visibleRoutes.length} rota</span>
+          <h2 className="text-lg font-semibold text-[var(--baslik)]">Aktif suruculer</h2>
+          <span className="text-xs text-[var(--altmetin)]">{matches.length} rota</span>
         </div>
 
-        {visibleRoutes.length > 0 ? (
-          <div className="grid gap-3">
-            {visibleRoutes.map((route) => {
-              const active = route.id === activeRoute?.id;
-              const routeRequests = rideRequestsByRouteId.get(route.id) ?? [];
-              const pendingCount = routeRequests.filter((request) => request.status === 'PENDING').length;
-              const approvedCount = routeRequests.filter((request) => request.status === 'APPROVED').length;
-
-              if (isApprovedDriver) {
-                return (
-                  <DriverRouteCard
-                    key={route.id}
-                    route={route}
-                    pendingCount={pendingCount}
-                    approvedCount={approvedCount}
-                    active={active}
-                    googleUrl={buildDriverNavigationUrl(route, routeRequests)}
-                    onSelect={() => {
-                      setActiveRouteId(route.id);
-                      setDriverError(null);
-                    }}
-                  />
-                );
-              }
-
-              if (!selectedPickupStop) {
-                return null;
-              }
-
-              return (
-                <PassengerRouteCard
-                  key={route.id}
-                  route={route}
-                  selectedPickupStop={selectedPickupStop}
-                  request={passengerRequestsByRouteId.get(route.id) ?? null}
-                  onSelect={() => {
-                    setActiveRouteId(route.id);
-                    setPassengerMessage(null);
-                    setPassengerError(null);
-                  }}
-                  onRequest={() => {
-                    rideRequestMutation.mutate({
-                      routeOfferId: route.id,
-                      requestedSeats: 1,
-                      originStopId: selectedPickupStop.id,
-                      destinationStopId: route.destinationStopId,
-                    });
-                  }}
-                />
-              );
-            })}
+        {matches.length === 0 ? (
+          <div className="rounded-[18px] border border-[var(--kenar)] bg-[var(--kart)] p-4 text-sm text-[var(--altmetin)]">
+            Henuz arama yapilmadi veya aktif surucu yok.
           </div>
-        ) : (
-          <div className="rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-4 text-sm text-[var(--altmetin)]">
-            {routeDataNote}
-          </div>
-        )}
+        ) : null}
+
+        {matches.map((match) => (
+          <article
+            key={match.routeOfferId}
+            className={`rounded-[22px] border p-4 ${
+              selectedRouteOfferId === match.routeOfferId
+                ? 'border-[var(--kiremit)] bg-[var(--kart)]'
+                : 'border-[var(--kenar)] bg-[var(--kart)]'
+            }`}
+          >
+            <button
+              type="button"
+              className="w-full text-left"
+              onClick={() => setSelectedRouteOfferId(match.routeOfferId)}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-semibold text-[var(--baslik)]">{match.driverName}</h3>
+                  <p className="mt-1 text-sm text-[var(--altmetin)]">
+                    {match.routeOriginStopName} {'->'} {match.routeDestinationStopName}
+                  </p>
+                </div>
+                <span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+                  match.requestable
+                    ? 'bg-[rgba(122,139,118,0.15)] text-[var(--adacayi)]'
+                    : 'bg-[rgba(217,108,74,0.12)] text-[var(--kiremit)]'
+                }`}
+                >
+                  {match.requestable ? qualityLabel(match.matchQuality) : rejectionLabel(match.rejectionReason)}
+                </span>
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-[14px] border border-[var(--kenar)] bg-white/35 p-2">
+                  <p className="text-[11px] text-[var(--altmetin)]">Binis</p>
+                  <p className="text-sm font-semibold text-[var(--baslik)]">{metersLabel(match.pickupWalkMeters)}</p>
+                </div>
+                <div className="rounded-[14px] border border-[var(--kenar)] bg-white/35 p-2">
+                  <p className="text-[11px] text-[var(--altmetin)]">Hedef</p>
+                  <p className="text-sm font-semibold text-[var(--baslik)]">{metersLabel(match.destinationWalkMeters)}</p>
+                </div>
+                <div className="rounded-[14px] border border-[var(--kenar)] bg-white/35 p-2">
+                  <p className="text-[11px] text-[var(--altmetin)]">Kalan yer</p>
+                  <p className="text-sm font-semibold text-[var(--baslik)]">{match.remainingSeats}</p>
+                </div>
+              </div>
+            </button>
+            <button
+              type="button"
+              disabled={!match.requestable || createRequestMutation.isPending}
+              onClick={() => handleCreateRequest(match)}
+              className="mt-3 w-full rounded-[16px] bg-[var(--kiremit)] px-4 py-3 text-sm font-semibold text-white disabled:bg-[var(--altmetin)] disabled:opacity-50"
+            >
+              {match.requestable ? 'Talep gonder' : 'Talep kapali'}
+            </button>
+          </article>
+        ))}
       </section>
 
-      {!isApprovedDriver ? (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <h2 className="text-[18px] font-semibold text-[var(--baslik)]">3. Taleplerim</h2>
-              <p className="text-xs text-[var(--altmetin)]">
-                Gonderdigin taleplerin durumu burada kalici olarak gorunur.
-              </p>
-            </div>
-            <span className="text-xs text-[var(--altmetin)]">{rideRequests.length} talep</span>
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-[var(--baslik)]">Taleplerim</h2>
+          <span className="text-xs text-[var(--altmetin)]">{passengerRequests.length} talep</span>
+        </div>
+        {passengerRequests.length === 0 ? (
+          <div className="rounded-[18px] border border-[var(--kenar)] bg-[var(--kart)] p-4 text-sm text-[var(--altmetin)]">
+            Henuz gonderdigin talep yok.
           </div>
-
-          {rideRequests.length > 0 ? (
-            <div className="grid gap-3">
-              {rideRequests
-                .slice()
-                .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime())
-                .map((request) => (
-                  <article key={request.id} className="space-y-2 rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <h3 className="text-base font-semibold text-[var(--baslik)]">{request.driverName}</h3>
-                        <p className="text-sm text-[var(--altmetin)]">
-                          {`${request.originStopName} -> ${request.destinationStopName}`}
-                        </p>
-                        <p className="text-xs text-[var(--altmetin)]">{formatDateTime(request.createdAt)}</p>
-                      </div>
-                      <span className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${requestStatusTone(request.status)}`}>
-                        {requestStatusLabel(request.status)}
-                      </span>
-                    </div>
-                  </article>
-                ))}
+        ) : null}
+        {passengerRequests.slice(0, 4).map((request) => (
+          <article key={request.id} className="rounded-[18px] border border-[var(--kenar)] bg-[var(--kart)] p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-[var(--baslik)]">{request.driverName}</p>
+                <p className="text-xs text-[var(--altmetin)]">
+                  Binis {metersLabel(request.pickupWalkMeters)} / Hedef {metersLabel(request.destinationWalkMeters)}
+                </p>
+              </div>
+              <span className="rounded-full bg-white/45 px-3 py-1 text-[11px] font-semibold text-[var(--altmetin)]">
+                {request.status}
+              </span>
             </div>
-          ) : (
-            <div className="rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-4 text-sm text-[var(--altmetin)]">
-              Henuz gonderdigin talep yok.
-            </div>
-          )}
-        </section>
-      ) : null}
+          </article>
+        ))}
+      </section>
     </div>
   );
+}
+
+export function TransportPage() {
+  const mode = useAppStore((state) => state.mode);
+  const profile = useAppStore((state) => state.profile);
+  const isApprovedDriver = profile?.driverStatus === 'APPROVED';
+
+  if (isApprovedDriver) {
+    return <DriverTransportView mode={mode} />;
+  }
+
+  return <PassengerTransportView mode={mode} />;
 }

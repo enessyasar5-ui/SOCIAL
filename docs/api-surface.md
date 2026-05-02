@@ -39,20 +39,50 @@ All protected endpoints require a bearer token from `POST /api/auth/login`.
 - `GET /api/stops?context=INDIVIDUAL|COMPANY`
 - `POST /api/stops/suggestions`
 
+`POST /api/stops/suggestions` creates a temporary pickup stop at the submitted coordinate. `routeOfferId` is optional and is only used for basic company access validation while the map/routing architecture is being rebuilt.
+
+Transport demo seed data is disabled by default. Set `APP_SEED_TRANSPORT_DEMO_ENABLED=true` only when the old local scenario accounts/routes are needed.
+
 ## Routes
 
 - `GET /api/routes?context=INDIVIDUAL|COMPANY`
+- `GET /api/routes?context=INDIVIDUAL|COMPANY&activeOnly=true`
+- `GET /api/routes/mine`
 - `POST /api/routes/preview`
 - `POST /api/routes`
+- `POST /api/routes/{id}/start`
+- `PATCH /api/routes/{id}/seats?availableSeats={count}`
+- `PATCH /api/routes/{id}/end`
+- `POST /api/routes/matches`
 - `POST /api/routes/requests`
 - `PATCH /api/routes/requests/{id}/status?status=APPROVED|COMPLETED|REJECTED|CANCELLED`
 
-Route preview and route offer responses now include:
+Route preview, route offer, active trip, and match responses use Google route geometry as the transport source of truth:
 
+- `routeEncodedPolyline`
+- `routePath[]` with `{ latitude, longitude }`
 - `routeDistanceMeters`
 - `routeDurationSeconds`
 - `routingProvider`
-- `routePath[]` with `{ latitude, longitude }`
+
+`POST /api/routes/matches` accepts passenger pickup and destination coordinates, checks only active trips, projects both points onto each active Google route polyline, and returns measured route candidates:
+
+- `pickupWalkMeters`
+- `destinationWalkMeters`
+- `pickupRouteOffsetMeters`
+- `dropoffRouteOffsetMeters`
+- `matchQuality`
+- `requestable`
+- `rejectionReason`
+
+`POST /api/routes/requests` supports either existing stop ids or coordinate-based requests. Coordinate-based requests create temporary route-matched virtual stops and persist the same distance metrics on the ride request.
+
+Active trip fields that remain on route responses:
+
+- `activeTripId`
+- `activeTripStatus`
+- `activeTripStartedAt`
+- `activeForPassengers`
 
 ## Drivers
 

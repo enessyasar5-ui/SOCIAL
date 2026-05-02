@@ -16,7 +16,6 @@ public class DriverProfileResponseDTO {
     private int rewardPointBalance;
     private int totalRewardPointsEarned;
     private int totalRewardPointsSpent;
-    private int pointValueInTry;
     private String plateNumber;
     private int seatCount;
     private String vehicleType;

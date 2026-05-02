@@ -10,5 +10,4 @@ public class VenueCreateRequestDTO {
     private String address;
     private String contactEmail;
     private Boolean acceptsDriverPoints;
-    private Integer pointValueInTry;
 }

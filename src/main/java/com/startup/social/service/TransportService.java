@@ -5,13 +5,17 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.startup.social.dto.RideRequestCreateRequestDTO;
 import com.startup.social.dto.RideRequestResponseDTO;
-import com.startup.social.dto.RouteAlternativeDTO;
+import com.startup.social.dto.RouteCandidateRequestDTO;
+import com.startup.social.dto.RouteCandidateResponseDTO;
+import com.startup.social.dto.RouteGeometryPointDTO;
+import com.startup.social.dto.RouteMatchRequestDTO;
+import com.startup.social.dto.RouteMatchResponseDTO;
 import com.startup.social.dto.RouteOfferRequestDTO;
 import com.startup.social.dto.RouteOfferResponseDTO;
-import com.startup.social.dto.RoutePathPointDTO;
 import com.startup.social.dto.RoutePreviewRequestDTO;
 import com.startup.social.dto.RoutePreviewResponseDTO;
 import com.startup.social.dto.StopSuggestionRequestDTO;
+import com.startup.social.dto.TripSessionResponseDTO;
 import com.startup.social.dto.VirtualStopResponseDTO;
 import com.startup.social.entity.CompanyMembership;
 import com.startup.social.entity.ContextType;
@@ -21,8 +25,11 @@ import com.startup.social.entity.Event;
 import com.startup.social.entity.RideRequest;
 import com.startup.social.entity.RideRequestStatus;
 import com.startup.social.entity.RouteOffer;
+import com.startup.social.entity.StopType;
 import com.startup.social.entity.StopSuggestion;
 import com.startup.social.entity.Subscription;
+import com.startup.social.entity.TripSession;
+import com.startup.social.entity.TripSessionStatus;
 import com.startup.social.entity.User;
 import com.startup.social.entity.VirtualStop;
 import com.startup.social.repository.CompanyMembershipRepository;
@@ -32,28 +39,39 @@ import com.startup.social.repository.RideRequestRepository;
 import com.startup.social.repository.RouteOfferRepository;
 import com.startup.social.repository.StopSuggestionRepository;
 import com.startup.social.repository.SubscriptionRepository;
+import com.startup.social.repository.TripSessionRepository;
 import com.startup.social.repository.VirtualStopRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 @Service
 public class TransportService {
 
-    private static final Logger logger = LoggerFactory.getLogger(TransportService.class);
-    private static final TypeReference<List<RoutePathPointDTO>> ROUTE_PATH_TYPE = new TypeReference<>() {
-    };
     private static final int DEFAULT_STOP_RADIUS_METERS = 150;
+    private static final int DEFAULT_REQUESTED_SEATS = 1;
+    private static final int DEFAULT_MAX_PICKUP_WALK_METERS = 900;
+    private static final int DEFAULT_MAX_DESTINATION_WALK_METERS = 1_200;
+    private static final int MIN_PICKUP_DROPOFF_ROUTE_GAP_METERS = 100;
+    private static final int ROUTE_CANDIDATE_STOP_COVERAGE_METERS = 450;
+    private static final double TEMPORARY_STOP_COORDINATE_TOLERANCE = 0.00001;
+    private static final TypeReference<List<RouteGeometryPointDTO>> ROUTE_PATH_TYPE = new TypeReference<>() {
+    };
+    private static final TypeReference<List<Long>> LONG_LIST_TYPE = new TypeReference<>() {
+    };
 
     private final VirtualStopRepository virtualStopRepository;
     private final StopSuggestionRepository stopSuggestionRepository;
@@ -63,8 +81,10 @@ public class TransportService {
     private final CompanyMembershipRepository companyMembershipRepository;
     private final EventRepository eventRepository;
     private final SubscriptionRepository subscriptionRepository;
+    private final TripSessionRepository tripSessionRepository;
     private final DriverPointService driverPointService;
-    private final RoutingService routingService;
+    private final RouteGeometryService routeGeometryService;
+    private final RoadSnapService roadSnapService;
     private final ObjectMapper objectMapper;
 
     public TransportService(VirtualStopRepository virtualStopRepository,
@@ -75,8 +95,10 @@ public class TransportService {
                             CompanyMembershipRepository companyMembershipRepository,
                             EventRepository eventRepository,
                             SubscriptionRepository subscriptionRepository,
+                            TripSessionRepository tripSessionRepository,
                             DriverPointService driverPointService,
-                            RoutingService routingService,
+                            RouteGeometryService routeGeometryService,
+                            RoadSnapService roadSnapService,
                             ObjectMapper objectMapper) {
         this.virtualStopRepository = virtualStopRepository;
         this.stopSuggestionRepository = stopSuggestionRepository;
@@ -86,8 +108,10 @@ public class TransportService {
         this.companyMembershipRepository = companyMembershipRepository;
         this.eventRepository = eventRepository;
         this.subscriptionRepository = subscriptionRepository;
+        this.tripSessionRepository = tripSessionRepository;
         this.driverPointService = driverPointService;
-        this.routingService = routingService;
+        this.routeGeometryService = routeGeometryService;
+        this.roadSnapService = roadSnapService;
         this.objectMapper = objectMapper;
     }
 
@@ -119,36 +143,53 @@ public class TransportService {
 
     @Transactional
     public VirtualStopResponseDTO createStopSuggestion(User user, StopSuggestionRequestDTO request) {
+        if (request.getLatitude() == null || request.getLongitude() == null) {
+            throw new IllegalArgumentException("Latitude and longitude are required");
+        }
+
+        if (request.getRouteOfferId() != null) {
+            RouteOffer routeOffer = routeOfferRepository.findById(request.getRouteOfferId())
+                    .orElseThrow(() -> new IllegalArgumentException("Route offer not found with id: " + request.getRouteOfferId()));
+            if (routeOffer.getContext() == ContextType.COMPANY) {
+                CompanyMembership activeMembership = companyMembershipRepository.findFirstByUserIdAndActiveTrue(user.getId())
+                        .orElseThrow(() -> new IllegalStateException("Company rides require an active company membership"));
+                if (routeOffer.getCompany() == null
+                        || !routeOffer.getCompany().getId().equals(activeMembership.getCompany().getId())) {
+                    throw new IllegalStateException("This company ride belongs to a different company");
+                }
+            }
+        }
+
         StopSuggestion suggestion = new StopSuggestion();
         suggestion.setUser(user);
         suggestion.setName(request.getName());
         suggestion.setLatitude(request.getLatitude());
         suggestion.setLongitude(request.getLongitude());
         suggestion.setReason(request.getReason());
-        suggestion.setStatus("PENDING");
+        suggestion.setStatus("CREATED");
         suggestion.setCreatedAt(LocalDateTime.now());
         stopSuggestionRepository.save(suggestion);
 
-        VirtualStopResponseDTO dto = new VirtualStopResponseDTO();
-        dto.setName(suggestion.getName());
-        dto.setLatitude(suggestion.getLatitude());
-        dto.setLongitude(suggestion.getLongitude());
-        dto.setRadiusMeters(150);
-        dto.setActive(false);
-        dto.setStopType("SUGGESTED");
-        return dto;
+        VirtualStop virtualStop = new VirtualStop();
+        virtualStop.setName(request.getName());
+        virtualStop.setLatitude(request.getLatitude());
+        virtualStop.setLongitude(request.getLongitude());
+        virtualStop.setRadiusMeters(DEFAULT_STOP_RADIUS_METERS);
+        virtualStop.setStopType(com.startup.social.entity.StopType.PUBLIC);
+        virtualStop.setActive(true);
+        virtualStop.setTemporaryStop(true);
+        virtualStop.setCreatedBy(user);
+        return toStopResponse(virtualStopRepository.save(virtualStop));
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<RouteOfferResponseDTO> listRouteOffers(ContextType context,
                                                        User user,
-                                                       Double nearLatitude,
-                                                       Double nearLongitude,
-                                                       Double radiusKm) {
+                                                       boolean activeOnly) {
         Optional<CompanyMembership> membership =
                 companyMembershipRepository.findFirstByUserIdAndActiveTrue(user.getId());
 
-        return routeOfferRepository.findAllByOrderByDepartureTimeAsc().stream()
+        List<RouteOffer> scopedRoutes = routeOfferRepository.findAllByOrderByDepartureTimeAsc().stream()
                 .filter(route -> route.getContext() == context)
                 .filter(route -> {
                     if (context == ContextType.COMPANY) {
@@ -158,14 +199,192 @@ public class TransportService {
                     }
                     return !route.isCompanyOnly();
                 })
-                .map(route -> new RouteWithDistance(route, resolveRouteDistanceKm(route, nearLatitude, nearLongitude)))
-                .filter(entry -> radiusKm == null || entry.distanceKm() == null || entry.distanceKm() <= radiusKm)
-                .sorted(Comparator
-                        .comparing(RouteWithDistance::distanceKm, Comparator.nullsLast(Double::compareTo))
-                        .thenComparing(entry -> entry.route().getDepartureTime()))
-                .map(RouteWithDistance::route)
-                .map(this::toRouteResponse)
                 .collect(Collectors.toList());
+
+        List<Long> routeIds = scopedRoutes.stream().map(RouteOffer::getId).collect(Collectors.toList());
+        var activeTripsByRouteId = routeIds.isEmpty() ? java.util.Map.<Long, TripSession>of() : tripSessionRepository
+                .findAllByRouteOffer_IdInAndStatus(routeIds, TripSessionStatus.STARTED)
+                .stream()
+                .collect(Collectors.toMap(
+                        tripSession -> tripSession.getRouteOffer().getId(),
+                        tripSession -> tripSession,
+                        (left, right) -> left.getStartedAt().isAfter(right.getStartedAt()) ? left : right
+                ));
+
+        return scopedRoutes.stream()
+                .map(route -> new RouteMatchCandidate(route, activeTripsByRouteId.get(route.getId())))
+                .filter(candidate -> !activeOnly || candidate.activeTrip() != null)
+                .sorted(Comparator
+                        .comparing(RouteMatchCandidate::activeTrip, Comparator.nullsLast(Comparator.comparing(TripSession::getStartedAt).reversed()))
+                        .thenComparing(candidate -> candidate.route().getDepartureTime()))
+                .peek(candidate -> ensureRouteGeometry(candidate.route()))
+                .map(candidate -> toRouteResponse(candidate.route(), candidate.activeTrip()))
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public List<RouteMatchResponseDTO> listRouteMatches(User user, RouteMatchRequestDTO request) {
+        validateCoordinate(request.getPickupLatitude(), request.getPickupLongitude(), "pickup");
+        validateCoordinate(request.getDestinationLatitude(), request.getDestinationLongitude(), "destination");
+
+        ContextType context = resolveContext(request.getContext());
+        Optional<CompanyMembership> membership =
+                companyMembershipRepository.findFirstByUserIdAndActiveTrue(user.getId());
+        int requestedSeats = normalizeRequestedSeats(request.getRequestedSeats());
+        int maxPickupWalkMeters = normalizeMaxWalkMeters(
+                request.getMaxPickupWalkMeters(),
+                DEFAULT_MAX_PICKUP_WALK_METERS
+        );
+        int maxDestinationWalkMeters = normalizeMaxWalkMeters(
+                request.getMaxDestinationWalkMeters(),
+                DEFAULT_MAX_DESTINATION_WALK_METERS
+        );
+        RoadSnapResult pickupSnap = roadSnapService.snapToNearestRoad(
+                request.getPickupLatitude(),
+                request.getPickupLongitude()
+        );
+        RoadSnapResult destinationSnap = roadSnapService.snapToNearestRoad(
+                request.getDestinationLatitude(),
+                request.getDestinationLongitude()
+        );
+
+        return tripSessionRepository.findAllByStatusOrderByStartedAtDesc(TripSessionStatus.STARTED)
+                .stream()
+                .filter(tripSession -> tripSession.getRouteOffer().getContext() == context)
+                .filter(tripSession -> !tripSession.getRouteOffer().getDriver().getId().equals(user.getId()))
+                .filter(tripSession -> routeVisibleToPassenger(tripSession.getRouteOffer(), context, membership))
+                .map(tripSession -> buildRouteMatchResponse(
+                        tripSession.getRouteOffer(),
+                        tripSession,
+                        request,
+                        pickupSnap,
+                        destinationSnap,
+                        requestedSeats,
+                        maxPickupWalkMeters,
+                        maxDestinationWalkMeters
+                ))
+                .filter(Objects::nonNull)
+                .sorted(Comparator
+                        .comparing((RouteMatchResponseDTO candidate) -> !candidate.isRequestable())
+                        .thenComparingInt(candidate -> nullableMeters(candidate.getPickupWalkMeters())
+                                + nullableMeters(candidate.getDestinationWalkMeters()))
+                        .thenComparing(RouteMatchResponseDTO::getActiveTripStartedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public List<RouteOfferResponseDTO> listMyRouteOffers(User user) {
+        requireApprovedDriver(user);
+
+        List<RouteOffer> driverRoutes = routeOfferRepository.findAllByOrderByDepartureTimeAsc().stream()
+                .filter(route -> route.getDriver().getId().equals(user.getId()))
+                .collect(Collectors.toList());
+
+        List<Long> routeIds = driverRoutes.stream().map(RouteOffer::getId).collect(Collectors.toList());
+        var activeTripsByRouteId = routeIds.isEmpty() ? java.util.Map.<Long, TripSession>of() : tripSessionRepository
+                .findAllByRouteOffer_IdInAndStatus(routeIds, TripSessionStatus.STARTED)
+                .stream()
+                .collect(Collectors.toMap(
+                        tripSession -> tripSession.getRouteOffer().getId(),
+                        tripSession -> tripSession,
+                        (left, right) -> left.getStartedAt().isAfter(right.getStartedAt()) ? left : right
+                ));
+
+        return driverRoutes.stream()
+                .sorted(Comparator
+                        .comparing((RouteOffer route) -> activeTripsByRouteId.get(route.getId()), Comparator.nullsLast(Comparator.comparing(TripSession::getStartedAt).reversed()))
+                        .thenComparing(RouteOffer::getDepartureTime))
+                .peek(this::ensureRouteGeometry)
+                .map(route -> toRouteResponse(route, activeTripsByRouteId.get(route.getId())))
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public TripSessionResponseDTO startTrip(User user, Long routeOfferId) {
+        requireApprovedDriver(user);
+
+        RouteOffer routeOffer = routeOfferRepository.findById(routeOfferId)
+                .orElseThrow(() -> new IllegalArgumentException("Route offer not found with id: " + routeOfferId));
+
+        if (!routeOffer.getDriver().getId().equals(user.getId())) {
+            throw new IllegalStateException("Only the route driver can start this trip");
+        }
+        ensureRouteGeometry(routeOffer);
+
+        Optional<TripSession> existingRouteTrip = tripSessionRepository
+                .findFirstByRouteOffer_IdAndStatusOrderByStartedAtDesc(routeOfferId, TripSessionStatus.STARTED);
+        if (existingRouteTrip.isPresent()) {
+            if (!existingRouteTrip.get().getDriver().getId().equals(user.getId())) {
+                throw new IllegalStateException("This route is already started by another driver session");
+            }
+            return toTripSessionResponse(existingRouteTrip.get());
+        }
+
+        tripSessionRepository.findFirstByDriver_IdAndStatusOrderByStartedAtDesc(user.getId(), TripSessionStatus.STARTED)
+                .ifPresent(activeTrip -> {
+                    throw new IllegalStateException("Driver already has an active trip");
+                });
+
+        TripSession tripSession = new TripSession();
+        tripSession.setRouteOffer(routeOffer);
+        tripSession.setDriver(user);
+        tripSession.setStatus(TripSessionStatus.STARTED);
+        tripSession.setStartedAt(LocalDateTime.now());
+        return toTripSessionResponse(tripSessionRepository.save(tripSession));
+    }
+
+    @Transactional
+    public RouteOfferResponseDTO updateRouteSeats(User user, Long routeOfferId, int availableSeats) {
+        requireApprovedDriver(user);
+
+        if (availableSeats < 1 || availableSeats > 6) {
+            throw new IllegalArgumentException("Available seats must be between 1 and 6");
+        }
+
+        RouteOffer routeOffer = routeOfferRepository.findById(routeOfferId)
+                .orElseThrow(() -> new IllegalArgumentException("Route offer not found with id: " + routeOfferId));
+
+        if (!routeOffer.getDriver().getId().equals(user.getId())) {
+            throw new IllegalStateException("Only the route driver can update available seats");
+        }
+
+        int reservedSeats = rideRequestRepository.findAllByRouteOfferId(routeOffer.getId()).stream()
+                .filter(existing -> EnumSet.of(RideRequestStatus.PENDING, RideRequestStatus.APPROVED).contains(existing.getStatus()))
+                .mapToInt(RideRequest::getRequestedSeats)
+                .sum();
+
+        if (availableSeats < reservedSeats) {
+            throw new IllegalStateException("Available seats cannot be lower than pending and approved requests");
+        }
+
+        routeOffer.setAvailableSeats(availableSeats);
+        RouteOffer savedRoute = routeOfferRepository.save(routeOffer);
+        TripSession activeTrip = tripSessionRepository
+                .findFirstByRouteOffer_IdAndStatusOrderByStartedAtDesc(savedRoute.getId(), TripSessionStatus.STARTED)
+                .orElse(null);
+        return toRouteResponse(savedRoute, activeTrip);
+    }
+
+    @Transactional
+    public TripSessionResponseDTO endTrip(User user, Long routeOfferId) {
+        RouteOffer routeOffer = routeOfferRepository.findById(routeOfferId)
+                .orElseThrow(() -> new IllegalArgumentException("Route offer not found with id: " + routeOfferId));
+
+        if (!routeOffer.getDriver().getId().equals(user.getId())) {
+            throw new IllegalStateException("Only the route driver can end this trip");
+        }
+
+        TripSession activeTrip = tripSessionRepository
+                .findFirstByRouteOffer_IdAndStatusOrderByStartedAtDesc(routeOfferId, TripSessionStatus.STARTED)
+                .orElseThrow(() -> new IllegalStateException("No active trip exists for this route"));
+
+        if (!activeTrip.getDriver().getId().equals(user.getId())) {
+            throw new IllegalStateException("Only the route driver can end this trip");
+        }
+
+        activeTrip.setStatus(TripSessionStatus.ENDED);
+        activeTrip.setEndedAt(LocalDateTime.now());
+        return toTripSessionResponse(tripSessionRepository.save(activeTrip));
     }
 
     @Transactional(readOnly = true)
@@ -182,8 +401,49 @@ public class TransportService {
         validateStopAccess(context, membership, originStop, "origin");
         validateStopAccess(context, membership, destinationStop, "destination");
 
-        RoutingResult routingResult = routingService.buildRoute(originStop, destinationStop);
-        return toRoutePreviewResponse(context, originStop, destinationStop, routingResult, 0);
+        RouteGeometryResult routeGeometry = routeGeometryService.computeRoute(originStop, destinationStop, List.of());
+        return toRoutePreviewResponse(context, originStop, destinationStop, routeGeometry);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RouteCandidateResponseDTO> listRouteCandidates(User user, RouteCandidateRequestDTO request) {
+        requireApprovedDriver(user);
+
+        ContextType context = resolveContext(request.getContext());
+        Optional<CompanyMembership> membership =
+                companyMembershipRepository.findFirstByUserIdAndActiveTrue(user.getId());
+
+        VirtualStop originStop = resolveTransientRouteStop(
+                user,
+                context,
+                membership,
+                request.getOriginStopId(),
+                request.getOriginLatitude(),
+                request.getOriginLongitude(),
+                request.getOriginName(),
+                "Driver origin",
+                "origin"
+        );
+        VirtualStop destinationStop = resolveTransientRouteStop(
+                user,
+                context,
+                membership,
+                request.getDestinationStopId(),
+                request.getDestinationLatitude(),
+                request.getDestinationLongitude(),
+                request.getDestinationName(),
+                "Driver destination",
+                "destination"
+        );
+
+        validateStopPair(originStop, destinationStop);
+        validateStopAccess(context, membership, originStop, "origin");
+        validateStopAccess(context, membership, destinationStop, "destination");
+
+        return buildRouteCandidates(context, membership, originStop, destinationStop)
+                .stream()
+                .map(this::toRouteCandidateResponse)
+                .toList();
     }
 
     @Transactional
@@ -194,24 +454,67 @@ public class TransportService {
         Optional<CompanyMembership> membership =
                 companyMembershipRepository.findFirstByUserIdAndActiveTrue(user.getId());
 
-        VirtualStop originStop = findStop(request.getOriginStopId(), "origin");
-        VirtualStop destinationStop = findStop(request.getDestinationStopId(), "destination");
+        VirtualStop originStop = resolveRouteStop(
+                user,
+                context,
+                membership,
+                request.getOriginStopId(),
+                request.getOriginLatitude(),
+                request.getOriginLongitude(),
+                request.getOriginName(),
+                "Driver origin",
+                "origin"
+        );
+        VirtualStop destinationStop = resolveRouteStop(
+                user,
+                context,
+                membership,
+                request.getDestinationStopId(),
+                request.getDestinationLatitude(),
+                request.getDestinationLongitude(),
+                request.getDestinationName(),
+                "Driver destination",
+                "destination"
+        );
 
         validateStopPair(originStop, destinationStop);
         validateStopAccess(context, membership, originStop, "origin");
         validateStopAccess(context, membership, destinationStop, "destination");
-        RoutingResult routingResult = routingService.buildRoute(originStop, destinationStop);
 
-        RouteOffer routeOffer = new RouteOffer();
+        RouteOffer routeOffer = routeOfferRepository
+                .findFirstByDriver_IdAndContextAndOriginStop_IdAndDestinationStop_IdOrderByDepartureTimeDesc(
+                        user.getId(),
+                        context,
+                        originStop.getId(),
+                        destinationStop.getId()
+                )
+                .orElseGet(RouteOffer::new);
+
         routeOffer.setDriver(user);
         routeOffer.setContext(context);
-        routeOffer.setDepartureTime(request.getDepartureTime());
+        routeOffer.setDepartureTime(request.getDepartureTime() == null ? LocalDateTime.now() : request.getDepartureTime());
         routeOffer.setOriginStop(originStop);
         routeOffer.setDestinationStop(destinationStop);
-        routeOffer.setAvailableSeats(request.getAvailableSeats());
+        routeOffer.setAvailableSeats(normalizeAvailableSeats(request.getAvailableSeats()));
         routeOffer.setCompanyOnly(context == ContextType.COMPANY || request.isCompanyOnly());
         routeOffer.setNotes(request.getNotes());
-        applyRoutingResult(routeOffer, routingResult, request.getSelectedAlternativeIndex());
+        routeOffer.setCompany(null);
+        routeOffer.setEvent(null);
+
+        if (request.getSelectedCandidateKey() != null && !request.getSelectedCandidateKey().isBlank()) {
+            RouteCandidateResult selectedCandidate = buildRouteCandidates(context, membership, originStop, destinationStop)
+                    .stream()
+                    .filter(candidate -> candidate.candidateKey().equals(request.getSelectedCandidateKey()))
+                    .findFirst()
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "CANDIDATE_EXPIRED"));
+            applyRouteCandidate(routeOffer, selectedCandidate);
+        } else {
+            applyRouteGeometry(routeOffer, routeGeometryService.computeRoute(originStop, destinationStop, List.of()));
+            routeOffer.setCoveredStopCount(0);
+            routeOffer.setCoveredStopIdsJson(writeLongList(List.of()));
+            routeOffer.setRouteCandidateSource(routeOffer.getRoutingProvider());
+            routeOffer.setRouteCandidateWarning(null);
+        }
 
         if (context == ContextType.COMPANY) {
             CompanyMembership companyMembership = membership
@@ -232,10 +535,14 @@ public class TransportService {
     public RideRequestResponseDTO createRideRequest(User user, RideRequestCreateRequestDTO request) {
         RouteOffer routeOffer = routeOfferRepository.findById(request.getRouteOfferId())
                 .orElseThrow(() -> new IllegalArgumentException("Route offer not found with id: " + request.getRouteOfferId()));
+        int requestedSeats = normalizeRequestedSeats(request.getRequestedSeats());
 
         if (routeOffer.getDriver().getId().equals(user.getId())) {
             throw new IllegalStateException("Driver cannot create a ride request for their own route");
         }
+
+        TripSession activeTrip = tripSessionRepository.findFirstByRouteOffer_IdAndStatusOrderByStartedAtDesc(routeOffer.getId(), TripSessionStatus.STARTED)
+                .orElseThrow(() -> new IllegalStateException("Ride requests can only be created for active trips"));
 
         Optional<CompanyMembership> membership = Optional.empty();
         if (routeOffer.getContext() == ContextType.COMPANY) {
@@ -258,25 +565,48 @@ public class TransportService {
             throw new IllegalStateException("You already have an active ride request for this route");
         }
 
-        int reservedSeats = rideRequestRepository.findAllByRouteOfferId(routeOffer.getId()).stream()
-                .filter(existing -> EnumSet.of(RideRequestStatus.PENDING, RideRequestStatus.APPROVED).contains(existing.getStatus()))
-                .mapToInt(RideRequest::getRequestedSeats)
-                .sum();
+        int reservedSeats = reservedSeatCount(routeOffer);
 
-        if (reservedSeats + request.getRequestedSeats() > routeOffer.getAvailableSeats()) {
+        if (reservedSeats + requestedSeats > routeOffer.getAvailableSeats()) {
             throw new IllegalStateException("Not enough seats left on this route");
         }
 
-        VirtualStop selectedOriginStop = resolveRideRequestStop(
-                request.getOriginStopId(),
-                routeOffer.getOriginStop(),
-                "origin"
-        );
-        VirtualStop selectedDestinationStop = resolveRideRequestStop(
-                request.getDestinationStopId(),
-                routeOffer.getDestinationStop(),
-                "destination"
-        );
+        RouteMatchResponseDTO routeMatch = null;
+        VirtualStop selectedOriginStop;
+        VirtualStop selectedDestinationStop;
+
+        if (hasCoordinateRideRequest(request)) {
+            requireCompleteCoordinateRideRequest(request);
+            routeMatch = computeRouteMatchForRequest(routeOffer, activeTrip, request, requestedSeats);
+            if (!routeMatch.isRequestable()) {
+                throw new IllegalStateException("Ride request is not available for this route: " + routeMatch.getRejectionReason());
+            }
+            selectedOriginStop = createMatchedVirtualStop(
+                    user,
+                    routeOffer,
+                    safeStopName(request.getPickupName(), "Sanal durak"),
+                    routeMatch.getPickupLatitude(),
+                    routeMatch.getPickupLongitude()
+            );
+            selectedDestinationStop = createMatchedVirtualStop(
+                    user,
+                    routeOffer,
+                    safeStopName(request.getDestinationName(), "Hedefe en yakin inis"),
+                    routeMatch.getDropoffLatitude(),
+                    routeMatch.getDropoffLongitude()
+            );
+        } else {
+            selectedOriginStop = resolveRideRequestStop(
+                    request.getOriginStopId(),
+                    routeOffer.getOriginStop(),
+                    "origin"
+            );
+            selectedDestinationStop = resolveRideRequestStop(
+                    request.getDestinationStopId(),
+                    routeOffer.getDestinationStop(),
+                    "destination"
+            );
+        }
         validateRideRequestStops(routeOffer, membership, selectedOriginStop, selectedDestinationStop);
 
         RideRequest rideRequest = new RideRequest();
@@ -285,7 +615,8 @@ public class TransportService {
         rideRequest.setContext(routeOffer.getContext());
         rideRequest.setOriginStop(selectedOriginStop);
         rideRequest.setDestinationStop(selectedDestinationStop);
-        rideRequest.setRequestedSeats(request.getRequestedSeats());
+        rideRequest.setRequestedSeats(requestedSeats);
+        applyRouteMatchToRideRequest(rideRequest, routeMatch);
         rideRequest.setStatus(RideRequestStatus.PENDING);
         rideRequest.setEvent(routeOffer.getEvent());
         rideRequest.setCompany(routeOffer.getCompany());
@@ -413,6 +744,555 @@ public class TransportService {
                 .orElseThrow(() -> new IllegalArgumentException(capitalize(label) + " stop not found"));
     }
 
+    private VirtualStop resolveRouteStop(User user,
+                                         ContextType context,
+                                         Optional<CompanyMembership> membership,
+                                         Long stopId,
+                                         Double latitude,
+                                         Double longitude,
+                                         String stopName,
+                                         String fallbackName,
+                                         String label) {
+        if (stopId != null) {
+            return findStop(stopId, label);
+        }
+        validateCoordinate(latitude, longitude, label);
+
+        return virtualStopRepository
+                .findFirstByCreatedBy_IdAndTemporaryStopTrueAndLatitudeBetweenAndLongitudeBetween(
+                        user.getId(),
+                        latitude - TEMPORARY_STOP_COORDINATE_TOLERANCE,
+                        latitude + TEMPORARY_STOP_COORDINATE_TOLERANCE,
+                        longitude - TEMPORARY_STOP_COORDINATE_TOLERANCE,
+                        longitude + TEMPORARY_STOP_COORDINATE_TOLERANCE
+                )
+                .map(stop -> updateTemporaryRouteStop(stop, user, context, membership, latitude, longitude, stopName, fallbackName))
+                .orElseGet(() -> updateTemporaryRouteStop(new VirtualStop(), user, context, membership, latitude, longitude, stopName, fallbackName));
+    }
+
+    private VirtualStop updateTemporaryRouteStop(VirtualStop stop,
+                                                 User user,
+                                                 ContextType context,
+                                                 Optional<CompanyMembership> membership,
+                                                 Double latitude,
+                                                 Double longitude,
+                                                 String stopName,
+                                                 String fallbackName) {
+        stop.setName(resolveTemporaryStopName(stopName, fallbackName));
+        stop.setLatitude(latitude);
+        stop.setLongitude(longitude);
+        stop.setRadiusMeters(DEFAULT_STOP_RADIUS_METERS);
+        stop.setActive(true);
+        stop.setTemporaryStop(true);
+        stop.setCreatedBy(user);
+        stop.setEvent(null);
+        if (context == ContextType.COMPANY) {
+            CompanyMembership companyMembership = membership
+                    .orElseThrow(() -> new IllegalStateException("Company routes require an active company membership"));
+            stop.setStopType(StopType.COMPANY);
+            stop.setCompany(companyMembership.getCompany());
+        } else {
+            stop.setStopType(StopType.PUBLIC);
+            stop.setCompany(null);
+        }
+        return virtualStopRepository.save(stop);
+    }
+
+    private VirtualStop resolveTransientRouteStop(User user,
+                                                  ContextType context,
+                                                  Optional<CompanyMembership> membership,
+                                                  Long stopId,
+                                                  Double latitude,
+                                                  Double longitude,
+                                                  String stopName,
+                                                  String fallbackName,
+                                                  String label) {
+        if (stopId != null) {
+            return findStop(stopId, label);
+        }
+        validateCoordinate(latitude, longitude, label);
+
+        VirtualStop stop = new VirtualStop();
+        stop.setName(resolveTemporaryStopName(stopName, fallbackName));
+        stop.setLatitude(latitude);
+        stop.setLongitude(longitude);
+        stop.setRadiusMeters(DEFAULT_STOP_RADIUS_METERS);
+        stop.setActive(true);
+        stop.setTemporaryStop(true);
+        stop.setCreatedBy(user);
+        if (context == ContextType.COMPANY) {
+            CompanyMembership companyMembership = membership
+                    .orElseThrow(() -> new IllegalStateException("Company routes require an active company membership"));
+            stop.setStopType(StopType.COMPANY);
+            stop.setCompany(companyMembership.getCompany());
+        } else {
+            stop.setStopType(StopType.PUBLIC);
+            stop.setCompany(null);
+        }
+        return stop;
+    }
+
+    private String resolveTemporaryStopName(String stopName, String fallbackName) {
+        if (stopName == null || stopName.isBlank()) {
+            return fallbackName;
+        }
+        return stopName.trim();
+    }
+
+    private int normalizeAvailableSeats(int requestedSeats) {
+        if (requestedSeats <= 0) {
+            return 4;
+        }
+        return Math.min(requestedSeats, 6);
+    }
+
+    private List<RouteCandidateResult> buildRouteCandidates(ContextType context,
+                                                            Optional<CompanyMembership> membership,
+                                                            VirtualStop originStop,
+                                                            VirtualStop destinationStop) {
+        List<VirtualStop> stops = routeCandidateStops(context, membership, originStop, destinationStop);
+        List<RouteGeometryResult> geometries = routeGeometryService.computeRouteCandidates(originStop, destinationStop, List.of());
+        List<RouteCandidateResult> candidates = new ArrayList<>();
+
+        for (int index = 0; index < geometries.size(); index += 1) {
+            RouteGeometryResult geometry = geometries.get(index);
+            candidates.add(scoreRouteCandidate(geometry, stops, index));
+        }
+
+        return candidates.stream()
+                .sorted(Comparator
+                        .comparingInt(RouteCandidateResult::coveredStopCount).reversed()
+                        .thenComparing(candidate -> nullableMeters(candidate.geometry().durationSeconds()))
+                        .thenComparing(candidate -> nullableMeters(candidate.geometry().distanceMeters())))
+                .toList();
+    }
+
+    private List<VirtualStop> routeCandidateStops(ContextType context,
+                                                  Optional<CompanyMembership> membership,
+                                                  VirtualStop originStop,
+                                                  VirtualStop destinationStop) {
+        return virtualStopRepository.findAll().stream()
+                .filter(VirtualStop::isActive)
+                .filter(stop -> stopVisibleToContext(stop, context, membership))
+                .filter(stop -> !sameStop(stop, originStop))
+                .filter(stop -> !sameStop(stop, destinationStop))
+                .filter(stop -> RoutePolylineMatcher.distanceMeters(
+                        stop.getLatitude(),
+                        stop.getLongitude(),
+                        originStop.getLatitude(),
+                        originStop.getLongitude()
+                ) > DEFAULT_STOP_RADIUS_METERS)
+                .filter(stop -> RoutePolylineMatcher.distanceMeters(
+                        stop.getLatitude(),
+                        stop.getLongitude(),
+                        destinationStop.getLatitude(),
+                        destinationStop.getLongitude()
+                ) > DEFAULT_STOP_RADIUS_METERS)
+                .toList();
+    }
+
+    private boolean stopVisibleToContext(VirtualStop stop,
+                                         ContextType context,
+                                         Optional<CompanyMembership> membership) {
+        if (context == ContextType.COMPANY) {
+            if (membership.isEmpty()) {
+                return false;
+            }
+            Long companyId = membership.get().getCompany().getId();
+            return (stop.getCompany() != null && stop.getCompany().getId().equals(companyId))
+                    || (stop.getEvent() != null
+                    && stop.getEvent().getCompany() != null
+                    && stop.getEvent().getCompany().getId().equals(companyId));
+        }
+        return stop.getCompany() == null
+                && (stop.getEvent() == null || stop.getEvent().getContext() == ContextType.INDIVIDUAL);
+    }
+
+    private boolean sameStop(VirtualStop left, VirtualStop right) {
+        return left.getId() != null && right.getId() != null && left.getId().equals(right.getId());
+    }
+
+    private RouteCandidateResult scoreRouteCandidate(RouteGeometryResult geometry,
+                                                     List<VirtualStop> stops,
+                                                     int index) {
+        List<Long> coveredStopIds = new ArrayList<>();
+        List<String> coveredStopNames = new ArrayList<>();
+        List<RouteGeometryPointDTO> routePath = geometry.routePath() == null ? List.of() : geometry.routePath();
+
+        if (routePath.size() >= 2) {
+            for (VirtualStop stop : stops) {
+                RoutePolylineMatch match = RoutePolylineMatcher.findNearestPoint(
+                        routePath,
+                        stop.getLatitude(),
+                        stop.getLongitude()
+                );
+                if (match.distanceMeters() <= ROUTE_CANDIDATE_STOP_COVERAGE_METERS) {
+                    if (stop.getId() != null) {
+                        coveredStopIds.add(stop.getId());
+                    }
+                    coveredStopNames.add(stop.getName());
+                }
+            }
+        }
+
+        return new RouteCandidateResult(
+                candidateKey(geometry),
+                candidateLabel(geometry, index),
+                geometry,
+                coveredStopNames.size(),
+                coveredStopIds,
+                coveredStopNames,
+                candidateWarning(coveredStopNames.size())
+        );
+    }
+
+    private String candidateKey(RouteGeometryResult geometry) {
+        String source = geometry.provider() == null ? "" : geometry.provider();
+        String polyline = geometry.encodedPolyline() == null ? "" : geometry.encodedPolyline();
+        String rawKey = source + "|" + (polyline.isBlank() ? routePathSignature(geometry.routePath()) : polyline);
+        return UUID.nameUUIDFromBytes(rawKey.getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    private String routePathSignature(List<RouteGeometryPointDTO> routePath) {
+        if (routePath == null || routePath.isEmpty()) {
+            return "";
+        }
+        RouteGeometryPointDTO first = routePath.getFirst();
+        RouteGeometryPointDTO middle = routePath.get(routePath.size() / 2);
+        RouteGeometryPointDTO last = routePath.getLast();
+        return roundedRoutePoint(first) + "|" + roundedRoutePoint(middle) + "|" + roundedRoutePoint(last);
+    }
+
+    private String roundedRoutePoint(RouteGeometryPointDTO point) {
+        return String.format(Locale.ROOT, "%.5f,%.5f", point.getLatitude(), point.getLongitude());
+    }
+
+    private String candidateLabel(RouteGeometryResult geometry, int index) {
+        if ("GOOGLE_ROUTES_AVOID_HIGHWAYS".equals(geometry.provider())) {
+            return "Otobandan kacan alternatif";
+        }
+        return index == 0 ? "Google onerisi" : "Google alternatifi " + (index + 1);
+    }
+
+    private String candidateWarning(int coveredStopCount) {
+        if (coveredStopCount <= 0) {
+            return "Durak kapsami yok; otoban agirlikli olabilir.";
+        }
+        if (coveredStopCount < 2) {
+            return "Durak kapsami zayif; surucu isterse secebilir.";
+        }
+        return null;
+    }
+
+    private RouteMatchResponseDTO computeRouteMatchForRequest(RouteOffer routeOffer,
+                                                              TripSession activeTrip,
+                                                              RideRequestCreateRequestDTO request,
+                                                              int requestedSeats) {
+        RouteMatchRequestDTO matchRequest = new RouteMatchRequestDTO();
+        matchRequest.setContext(routeOffer.getContext().name());
+        matchRequest.setPickupLatitude(request.getPickupLatitude());
+        matchRequest.setPickupLongitude(request.getPickupLongitude());
+        matchRequest.setDestinationLatitude(request.getDestinationLatitude());
+        matchRequest.setDestinationLongitude(request.getDestinationLongitude());
+        matchRequest.setRequestedSeats(requestedSeats);
+
+        RoadSnapResult pickupSnap = roadSnapService.snapToNearestRoad(
+                request.getPickupLatitude(),
+                request.getPickupLongitude()
+        );
+        RoadSnapResult destinationSnap = roadSnapService.snapToNearestRoad(
+                request.getDestinationLatitude(),
+                request.getDestinationLongitude()
+        );
+
+        return buildRouteMatchResponse(
+                routeOffer,
+                activeTrip,
+                matchRequest,
+                pickupSnap,
+                destinationSnap,
+                requestedSeats,
+                DEFAULT_MAX_PICKUP_WALK_METERS,
+                DEFAULT_MAX_DESTINATION_WALK_METERS
+        );
+    }
+
+    private RouteMatchResponseDTO buildRouteMatchResponse(RouteOffer routeOffer,
+                                                          TripSession activeTrip,
+                                                          RouteMatchRequestDTO request,
+                                                          RoadSnapResult pickupSnap,
+                                                          RoadSnapResult destinationSnap,
+                                                          int requestedSeats,
+                                                          int maxPickupWalkMeters,
+                                                          int maxDestinationWalkMeters) {
+        List<RouteGeometryPointDTO> routePath = routePathForMatching(routeOffer);
+        RouteMatchResponseDTO dto = baseRouteMatchResponse(routeOffer, activeTrip, request, pickupSnap, destinationSnap, requestedSeats, routePath);
+        if (routePath.size() < 2) {
+            dto.setRequestable(false);
+            dto.setRejectionReason("ROUTE_GEOMETRY_MISSING");
+            dto.setMatchQuality("UNAVAILABLE");
+            return dto;
+        }
+
+        RoutePolylineMatch pickupMatch = RoutePolylineMatcher.findNearestPoint(
+                routePath,
+                pickupSnap.latitude(),
+                pickupSnap.longitude()
+        );
+        RoutePolylineMatch dropoffMatch = RoutePolylineMatcher.findNearestPoint(
+                routePath,
+                destinationSnap.latitude(),
+                destinationSnap.longitude()
+        );
+
+        int pickupWalkMeters = (int) Math.round(RoutePolylineMatcher.distanceMeters(
+                request.getPickupLatitude(),
+                request.getPickupLongitude(),
+                pickupMatch.latitude(),
+                pickupMatch.longitude()
+        ));
+        int destinationWalkMeters = (int) Math.round(RoutePolylineMatcher.distanceMeters(
+                request.getDestinationLatitude(),
+                request.getDestinationLongitude(),
+                dropoffMatch.latitude(),
+                dropoffMatch.longitude()
+        ));
+        int reservedSeats = reservedSeatCount(routeOffer);
+        int remainingSeats = Math.max(0, routeOffer.getAvailableSeats() - reservedSeats);
+
+        dto.setPickupLatitude(pickupMatch.latitude());
+        dto.setPickupLongitude(pickupMatch.longitude());
+        dto.setDropoffLatitude(dropoffMatch.latitude());
+        dto.setDropoffLongitude(dropoffMatch.longitude());
+        dto.setPickupWalkMeters(pickupWalkMeters);
+        dto.setDestinationWalkMeters(destinationWalkMeters);
+        dto.setPickupRouteOffsetMeters(pickupMatch.offsetMeters());
+        dto.setDropoffRouteOffsetMeters(dropoffMatch.offsetMeters());
+        dto.setReservedSeats(reservedSeats);
+        dto.setRemainingSeats(remainingSeats);
+        dto.setMatchQuality(classifyMatchQuality(
+                pickupWalkMeters,
+                destinationWalkMeters,
+                pickupMatch.offsetMeters(),
+                dropoffMatch.offsetMeters()
+        ));
+        dto.setRejectionReason(routeMatchRejectionReason(
+                requestedSeats,
+                remainingSeats,
+                pickupWalkMeters,
+                destinationWalkMeters,
+                pickupMatch.offsetMeters(),
+                dropoffMatch.offsetMeters(),
+                maxPickupWalkMeters,
+                maxDestinationWalkMeters
+        ));
+        dto.setRequestable(dto.getRejectionReason() == null);
+        return dto;
+    }
+
+    private RouteMatchResponseDTO baseRouteMatchResponse(RouteOffer routeOffer,
+                                                         TripSession activeTrip,
+                                                         RouteMatchRequestDTO request,
+                                                         RoadSnapResult pickupSnap,
+                                                         RoadSnapResult destinationSnap,
+                                                         int requestedSeats,
+                                                         List<RouteGeometryPointDTO> routePath) {
+        RouteMatchResponseDTO dto = new RouteMatchResponseDTO();
+        dto.setRouteOfferId(routeOffer.getId());
+        dto.setActiveTripId(activeTrip.getId());
+        dto.setDriverId(routeOffer.getDriver().getId());
+        dto.setDriverName(routeOffer.getDriver().getFullName());
+        dto.setContext(routeOffer.getContext().name());
+        dto.setActiveTripStartedAt(activeTrip.getStartedAt());
+        dto.setRouteOriginStopId(routeOffer.getOriginStop().getId());
+        dto.setRouteOriginStopName(routeOffer.getOriginStop().getName());
+        dto.setRouteOriginLatitude(routeOffer.getOriginStop().getLatitude());
+        dto.setRouteOriginLongitude(routeOffer.getOriginStop().getLongitude());
+        dto.setRouteDestinationStopId(routeOffer.getDestinationStop().getId());
+        dto.setRouteDestinationStopName(routeOffer.getDestinationStop().getName());
+        dto.setRouteDestinationLatitude(routeOffer.getDestinationStop().getLatitude());
+        dto.setRouteDestinationLongitude(routeOffer.getDestinationStop().getLongitude());
+        dto.setAvailableSeats(routeOffer.getAvailableSeats());
+        dto.setRequestedSeats(requestedSeats);
+        dto.setRequestedPickupLatitude(request.getPickupLatitude());
+        dto.setRequestedPickupLongitude(request.getPickupLongitude());
+        dto.setRequestedDestinationLatitude(request.getDestinationLatitude());
+        dto.setRequestedDestinationLongitude(request.getDestinationLongitude());
+        dto.setPickupSnapProvider(pickupSnap.provider());
+        dto.setDestinationSnapProvider(destinationSnap.provider());
+        dto.setPickupSnappedToRoad(pickupSnap.snappedToRoad());
+        dto.setDestinationSnappedToRoad(destinationSnap.snappedToRoad());
+        dto.setRouteDistanceMeters(routeOffer.getRouteDistanceMeters());
+        dto.setRouteDurationSeconds(routeOffer.getRouteDurationSeconds());
+        dto.setRoutingProvider(routeOffer.getRoutingProvider());
+        dto.setRouteEncodedPolyline(routeOffer.getRouteEncodedPolyline());
+        dto.setRoutePath(routePath);
+        return dto;
+    }
+
+    private List<RouteGeometryPointDTO> routePathForMatching(RouteOffer routeOffer) {
+        List<RouteGeometryPointDTO> routePath = readRoutePath(routeOffer);
+        if (routePath.size() >= 2) {
+            return routePath;
+        }
+
+        RouteGeometryResult routeGeometry = routeGeometryService.computeRoute(
+                routeOffer.getOriginStop(),
+                routeOffer.getDestinationStop(),
+                List.of()
+        );
+        applyRouteGeometry(routeOffer, routeGeometry);
+        routeOfferRepository.save(routeOffer);
+        return routeGeometry.routePath() == null ? List.of() : routeGeometry.routePath();
+    }
+
+    private String routeMatchRejectionReason(int requestedSeats,
+                                             int remainingSeats,
+                                             int pickupWalkMeters,
+                                             int destinationWalkMeters,
+                                             int pickupRouteOffsetMeters,
+                                             int dropoffRouteOffsetMeters,
+                                             int maxPickupWalkMeters,
+                                             int maxDestinationWalkMeters) {
+        if (remainingSeats < requestedSeats) {
+            return "NO_SEATS";
+        }
+        if (pickupRouteOffsetMeters + MIN_PICKUP_DROPOFF_ROUTE_GAP_METERS > dropoffRouteOffsetMeters) {
+            return "ROUTE_ORDER_MISMATCH";
+        }
+        if (pickupWalkMeters > maxPickupWalkMeters) {
+            return "PICKUP_TOO_FAR";
+        }
+        if (destinationWalkMeters > maxDestinationWalkMeters) {
+            return "DESTINATION_TOO_FAR";
+        }
+        return null;
+    }
+
+    private String classifyMatchQuality(int pickupWalkMeters,
+                                        int destinationWalkMeters,
+                                        int pickupRouteOffsetMeters,
+                                        int dropoffRouteOffsetMeters) {
+        if (pickupRouteOffsetMeters + MIN_PICKUP_DROPOFF_ROUTE_GAP_METERS > dropoffRouteOffsetMeters) {
+            return "WRONG_DIRECTION";
+        }
+
+        int worstWalkMeters = Math.max(pickupWalkMeters, destinationWalkMeters);
+        if (worstWalkMeters <= 250) {
+            return "EXCELLENT";
+        }
+        if (worstWalkMeters <= 600) {
+            return "GOOD";
+        }
+        if (worstWalkMeters <= 1_000) {
+            return "FAIR";
+        }
+        return "FAR";
+    }
+
+    private boolean routeVisibleToPassenger(RouteOffer routeOffer,
+                                            ContextType context,
+                                            Optional<CompanyMembership> membership) {
+        if (context == ContextType.COMPANY) {
+            return membership.isPresent()
+                    && routeOffer.getCompany() != null
+                    && routeOffer.getCompany().getId().equals(membership.get().getCompany().getId());
+        }
+        return !routeOffer.isCompanyOnly();
+    }
+
+    private int reservedSeatCount(RouteOffer routeOffer) {
+        return rideRequestRepository.findAllByRouteOfferId(routeOffer.getId()).stream()
+                .filter(existing -> EnumSet.of(RideRequestStatus.PENDING, RideRequestStatus.APPROVED).contains(existing.getStatus()))
+                .mapToInt(RideRequest::getRequestedSeats)
+                .sum();
+    }
+
+    private boolean hasCoordinateRideRequest(RideRequestCreateRequestDTO request) {
+        return request.getPickupLatitude() != null
+                || request.getPickupLongitude() != null
+                || request.getDestinationLatitude() != null
+                || request.getDestinationLongitude() != null;
+    }
+
+    private void requireCompleteCoordinateRideRequest(RideRequestCreateRequestDTO request) {
+        validateCoordinate(request.getPickupLatitude(), request.getPickupLongitude(), "pickup");
+        validateCoordinate(request.getDestinationLatitude(), request.getDestinationLongitude(), "destination");
+    }
+
+    private void validateCoordinate(Double latitude, Double longitude, String label) {
+        if (latitude == null || longitude == null) {
+            throw new IllegalArgumentException(capitalize(label) + " latitude and longitude are required");
+        }
+        if (latitude < -90 || latitude > 90) {
+            throw new IllegalArgumentException(capitalize(label) + " latitude is outside the valid range");
+        }
+        if (longitude < -180 || longitude > 180) {
+            throw new IllegalArgumentException(capitalize(label) + " longitude is outside the valid range");
+        }
+    }
+
+    private int normalizeRequestedSeats(Integer requestedSeats) {
+        if (requestedSeats == null || requestedSeats <= 0) {
+            return DEFAULT_REQUESTED_SEATS;
+        }
+        return requestedSeats;
+    }
+
+    private int normalizeMaxWalkMeters(Integer requestedMaxWalkMeters, int defaultValue) {
+        if (requestedMaxWalkMeters == null || requestedMaxWalkMeters <= 0) {
+            return defaultValue;
+        }
+        return requestedMaxWalkMeters;
+    }
+
+    private int nullableMeters(Integer meters) {
+        return meters == null ? Integer.MAX_VALUE / 4 : meters;
+    }
+
+    private VirtualStop createMatchedVirtualStop(User user,
+                                                 RouteOffer routeOffer,
+                                                 String name,
+                                                 Double latitude,
+                                                 Double longitude) {
+        VirtualStop virtualStop = new VirtualStop();
+        virtualStop.setName(name);
+        virtualStop.setStopType(StopType.PUBLIC);
+        virtualStop.setLatitude(latitude);
+        virtualStop.setLongitude(longitude);
+        virtualStop.setRadiusMeters(DEFAULT_STOP_RADIUS_METERS);
+        virtualStop.setActive(true);
+        virtualStop.setTemporaryStop(true);
+        virtualStop.setCreatedBy(user);
+        virtualStop.setCompany(routeOffer.getCompany());
+        virtualStop.setEvent(routeOffer.getEvent());
+        return virtualStopRepository.save(virtualStop);
+    }
+
+    private String safeStopName(String requestedName, String fallback) {
+        return requestedName == null || requestedName.isBlank() ? fallback : requestedName.trim();
+    }
+
+    private void applyRouteMatchToRideRequest(RideRequest rideRequest, RouteMatchResponseDTO routeMatch) {
+        if (routeMatch == null) {
+            return;
+        }
+
+        rideRequest.setRequestedPickupLatitude(routeMatch.getRequestedPickupLatitude());
+        rideRequest.setRequestedPickupLongitude(routeMatch.getRequestedPickupLongitude());
+        rideRequest.setRequestedDestinationLatitude(routeMatch.getRequestedDestinationLatitude());
+        rideRequest.setRequestedDestinationLongitude(routeMatch.getRequestedDestinationLongitude());
+        rideRequest.setPickupWalkMeters(routeMatch.getPickupWalkMeters());
+        rideRequest.setDestinationWalkMeters(routeMatch.getDestinationWalkMeters());
+        rideRequest.setPickupRouteOffsetMeters(routeMatch.getPickupRouteOffsetMeters());
+        rideRequest.setDropoffRouteOffsetMeters(routeMatch.getDropoffRouteOffsetMeters());
+        rideRequest.setMatchQuality(routeMatch.getMatchQuality());
+        rideRequest.setMatchProvider(routeMatch.getPickupSnapProvider()
+                + "+"
+                + routeMatch.getDestinationSnapProvider()
+                + "+ROUTE_POLYLINE");
+    }
+
     private void validateStopPair(VirtualStop originStop, VirtualStop destinationStop) {
         if (originStop.getId() != null && originStop.getId().equals(destinationStop.getId())) {
             throw new IllegalStateException("Origin and destination stops must be different");
@@ -463,62 +1343,94 @@ public class TransportService {
         validateStopPair(originStop, destinationStop);
         validateStopAccess(routeOffer.getContext(), membership, originStop, "origin");
         validateStopAccess(routeOffer.getContext(), membership, destinationStop, "destination");
+    }
 
-        List<RoutePathPointDTO> routePath = readRoutePath(routeOffer);
-        PathMatch originMatch = validateStopNearRoutePath(originStop, routePath, "origin");
-        PathMatch destinationMatch = validateStopNearRoutePath(destinationStop, routePath, "destination");
-
-        if (originMatch.progress() > destinationMatch.progress()) {
-            throw new IllegalStateException("Selected destination stop comes before the selected origin on this route");
+    private void ensureRouteGeometry(RouteOffer routeOffer) {
+        if (routeOffer.getRouteEncodedPolyline() != null && !routeOffer.getRouteEncodedPolyline().isBlank()) {
+            return;
         }
+
+        Optional<CompanyMembership> membership = routeOffer.getContext() == ContextType.COMPANY
+                ? companyMembershipRepository.findFirstByUserIdAndActiveTrue(routeOffer.getDriver().getId())
+                : Optional.empty();
+        List<RouteCandidateResult> candidates = buildRouteCandidates(
+                routeOffer.getContext(),
+                membership,
+                routeOffer.getOriginStop(),
+                routeOffer.getDestinationStop()
+        );
+        if (candidates.isEmpty()) {
+            applyRouteGeometry(
+                    routeOffer,
+                    routeGeometryService.computeRoute(routeOffer.getOriginStop(), routeOffer.getDestinationStop(), List.of())
+            );
+            routeOffer.setCoveredStopCount(0);
+            routeOffer.setCoveredStopIdsJson(writeLongList(List.of()));
+            routeOffer.setRouteCandidateSource(routeOffer.getRoutingProvider());
+            routeOffer.setRouteCandidateWarning(null);
+        } else {
+            applyRouteCandidate(routeOffer, candidates.getFirst());
+        }
+        routeOfferRepository.save(routeOffer);
     }
 
-    private void applyRoutingResult(RouteOffer routeOffer,
-                                    RoutingResult routingResult,
-                                    Integer selectedAlternativeIndex) {
-        RoutingAlternativeResult selectedAlternative = routingResult.resolveAlternative(selectedAlternativeIndex);
-        routeOffer.setRouteDistanceMeters(selectedAlternative.routeDistanceMeters());
-        routeOffer.setRouteDurationSeconds(selectedAlternative.routeDurationSeconds());
-        routeOffer.setRoutingProvider(selectedAlternative.routingProvider());
-        routeOffer.setRouteGeometryJson(writeRoutePath(selectedAlternative.routePath()));
+    private void applyRouteGeometry(RouteOffer routeOffer, RouteGeometryResult routeGeometry) {
+        routeOffer.setRouteEncodedPolyline(routeGeometry.encodedPolyline());
+        routeOffer.setRoutePathJson(writeRoutePath(routeGeometry.routePath()));
+        routeOffer.setRouteDistanceMeters(routeGeometry.distanceMeters());
+        routeOffer.setRouteDurationSeconds(routeGeometry.durationSeconds());
+        routeOffer.setRoutingProvider(routeGeometry.provider());
+        routeOffer.setRoutingComputedAt(LocalDateTime.now());
     }
 
-    private String writeRoutePath(List<RoutePathPointDTO> routePath) {
+    private void applyRouteCandidate(RouteOffer routeOffer, RouteCandidateResult candidate) {
+        applyRouteGeometry(routeOffer, candidate.geometry());
+        routeOffer.setCoveredStopCount(candidate.coveredStopCount());
+        routeOffer.setCoveredStopIdsJson(writeLongList(candidate.coveredStopIds()));
+        routeOffer.setRouteCandidateSource(candidate.geometry().provider());
+        routeOffer.setRouteCandidateWarning(candidate.warning());
+    }
+
+    private String writeRoutePath(List<RouteGeometryPointDTO> routePath) {
         try {
             return objectMapper.writeValueAsString(routePath);
         } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Failed to persist route geometry", exception);
+            throw new IllegalStateException("Failed to persist Google route geometry", exception);
         }
     }
 
-    private List<RoutePathPointDTO> readRoutePath(RouteOffer routeOffer) {
-        if (routeOffer.getRouteGeometryJson() == null || routeOffer.getRouteGeometryJson().isBlank()) {
-            return fallbackRoutePath(routeOffer.getOriginStop(), routeOffer.getDestinationStop());
+    private String writeLongList(List<Long> values) {
+        try {
+            return objectMapper.writeValueAsString(values == null ? List.of() : values);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Failed to persist route candidate metadata", exception);
+        }
+    }
+
+    private List<RouteGeometryPointDTO> readRoutePath(RouteOffer routeOffer) {
+        if (routeOffer.getRoutePathJson() == null || routeOffer.getRoutePathJson().isBlank()) {
+            return List.of();
         }
 
         try {
-            return objectMapper.readValue(routeOffer.getRouteGeometryJson(), ROUTE_PATH_TYPE);
+            List<RouteGeometryPointDTO> routePath = objectMapper.readValue(routeOffer.getRoutePathJson(), ROUTE_PATH_TYPE);
+            return routePath == null ? List.of() : routePath;
         } catch (Exception exception) {
-            logger.warn("Falling back to origin-destination line for route {}: {}", routeOffer.getId(), exception.getMessage());
-            return fallbackRoutePath(routeOffer.getOriginStop(), routeOffer.getDestinationStop());
+            return List.of();
         }
     }
 
-    private List<RoutePathPointDTO> fallbackRoutePath(VirtualStop originStop, VirtualStop destinationStop) {
-        return List.of(
-                new RoutePathPointDTO(originStop.getLatitude(), originStop.getLongitude()),
-                new RoutePathPointDTO(destinationStop.getLatitude(), destinationStop.getLongitude())
-        );
-    }
-
-    private Double resolveRouteDistanceKm(RouteOffer routeOffer,
-                                          Double nearLatitude,
-                                          Double nearLongitude) {
-        if (nearLatitude == null || nearLongitude == null) {
-            return null;
+    private List<Long> readCoveredStopIds(RouteOffer routeOffer) {
+        if (routeOffer.getCoveredStopIdsJson() == null || routeOffer.getCoveredStopIdsJson().isBlank()) {
+            return List.of();
         }
 
-        return distanceToPathKm(nearLatitude, nearLongitude, readRoutePath(routeOffer));
+        try {
+            List<Long> values = objectMapper.readValue(routeOffer.getCoveredStopIdsJson(), LONG_LIST_TYPE);
+            return values == null ? List.of() : values;
+        } catch (Exception exception) {
+            return List.of();
+        }
     }
 
     private VirtualStopResponseDTO toStopResponse(VirtualStop stop) {
@@ -530,6 +1442,7 @@ public class TransportService {
         dto.setLongitude(stop.getLongitude());
         dto.setRadiusMeters(stop.getRadiusMeters());
         dto.setActive(stop.isActive());
+        dto.setTemporaryStop(stop.isTemporaryStop());
         if (stop.getCompany() != null) {
             dto.setCompanyId(stop.getCompany().getId());
             dto.setCompanyName(stop.getCompany().getName());
@@ -538,10 +1451,18 @@ public class TransportService {
             dto.setEventId(stop.getEvent().getId());
             dto.setEventTitle(stop.getEvent().getTitle());
         }
+        if (stop.getCreatedBy() != null) {
+            dto.setCreatedByUserId(stop.getCreatedBy().getId());
+        }
         return dto;
     }
 
     private RouteOfferResponseDTO toRouteResponse(RouteOffer routeOffer) {
+        return toRouteResponse(routeOffer, null);
+    }
+
+    private RouteOfferResponseDTO toRouteResponse(RouteOffer routeOffer,
+                                                  TripSession activeTrip) {
         RouteOfferResponseDTO dto = new RouteOfferResponseDTO();
         dto.setId(routeOffer.getId());
         dto.setDriverId(routeOffer.getDriver().getId());
@@ -559,25 +1480,80 @@ public class TransportService {
         dto.setDepartureTime(routeOffer.getDepartureTime());
         dto.setAvailableSeats(routeOffer.getAvailableSeats());
         dto.setCompanyOnly(routeOffer.isCompanyOnly());
+        dto.setRouteEncodedPolyline(routeOffer.getRouteEncodedPolyline());
+        dto.setRoutePath(readRoutePath(routeOffer));
         dto.setRouteDistanceMeters(routeOffer.getRouteDistanceMeters());
         dto.setRouteDurationSeconds(routeOffer.getRouteDurationSeconds());
         dto.setRoutingProvider(routeOffer.getRoutingProvider());
-        dto.setRoutePath(readRoutePath(routeOffer));
+        dto.setRoutingComputedAt(routeOffer.getRoutingComputedAt());
+        dto.setCoveredStopCount(routeOffer.getCoveredStopCount());
+        dto.setCoveredStopIds(readCoveredStopIds(routeOffer));
+        dto.setRouteCandidateSource(routeOffer.getRouteCandidateSource());
+        dto.setRouteCandidateWarning(routeOffer.getRouteCandidateWarning());
+        dto.setActiveTripId(activeTrip != null ? activeTrip.getId() : null);
+        dto.setActiveTripStatus(activeTrip != null ? activeTrip.getStatus().name() : null);
+        dto.setActiveTripStartedAt(activeTrip != null ? activeTrip.getStartedAt() : null);
+        dto.setActiveForPassengers(activeTrip != null && activeTrip.getStatus() == TripSessionStatus.STARTED);
+        findDriverProfile(routeOffer.getDriver().getId()).ifPresent(driverProfile -> {
+            dto.setDriverRewardPointBalance(driverProfile.getRewardPointBalance());
+            dto.setRewardPointsPerPassenger(driverProfile.getRewardPointsPerPassenger());
+            dto.setEstimatedRewardPoints(driverProfile.getRewardPointsPerPassenger());
+        });
         dto.setNotes(routeOffer.getNotes());
+        return dto;
+    }
+
+    private RouteCandidateResponseDTO toRouteCandidateResponse(RouteCandidateResult candidate) {
+        RouteCandidateResponseDTO dto = new RouteCandidateResponseDTO();
+        dto.setCandidateKey(candidate.candidateKey());
+        dto.setLabel(candidate.label());
+        dto.setRouteEncodedPolyline(candidate.geometry().encodedPolyline());
+        dto.setRoutePath(candidate.geometry().routePath());
+        dto.setDistanceMeters(candidate.geometry().distanceMeters());
+        dto.setDurationSeconds(candidate.geometry().durationSeconds());
+        dto.setSource(candidate.geometry().provider());
+        dto.setCoveredStopCount(candidate.coveredStopCount());
+        dto.setCoveredStopIds(candidate.coveredStopIds());
+        dto.setCoveredStopNames(candidate.coveredStopNames());
+        dto.setWarning(candidate.warning());
+        return dto;
+    }
+
+    private TripSessionResponseDTO toTripSessionResponse(TripSession tripSession) {
+        RouteOffer routeOffer = tripSession.getRouteOffer();
+        TripSessionResponseDTO dto = new TripSessionResponseDTO();
+        dto.setId(tripSession.getId());
+        dto.setRouteOfferId(routeOffer.getId());
+        dto.setDriverId(tripSession.getDriver().getId());
+        dto.setDriverName(tripSession.getDriver().getFullName());
+        dto.setStatus(tripSession.getStatus().name());
+        dto.setStartedAt(tripSession.getStartedAt());
+        dto.setEndedAt(tripSession.getEndedAt());
+        dto.setContext(routeOffer.getContext().name());
+        dto.setOriginStopId(routeOffer.getOriginStop().getId());
+        dto.setOriginStopName(routeOffer.getOriginStop().getName());
+        dto.setOriginLatitude(routeOffer.getOriginStop().getLatitude());
+        dto.setOriginLongitude(routeOffer.getOriginStop().getLongitude());
+        dto.setDestinationStopId(routeOffer.getDestinationStop().getId());
+        dto.setDestinationStopName(routeOffer.getDestinationStop().getName());
+        dto.setDestinationLatitude(routeOffer.getDestinationStop().getLatitude());
+        dto.setDestinationLongitude(routeOffer.getDestinationStop().getLongitude());
+        dto.setRouteEncodedPolyline(routeOffer.getRouteEncodedPolyline());
+        dto.setRoutePath(readRoutePath(routeOffer));
+        dto.setRouteDistanceMeters(routeOffer.getRouteDistanceMeters());
+        dto.setRouteDurationSeconds(routeOffer.getRouteDurationSeconds());
+        dto.setRoutingProvider(routeOffer.getRoutingProvider());
+        findDriverProfile(routeOffer.getDriver().getId()).ifPresent(driverProfile -> {
+            dto.setDriverRewardPointBalance(driverProfile.getRewardPointBalance());
+            dto.setRewardPointsPerPassenger(driverProfile.getRewardPointsPerPassenger());
+        });
         return dto;
     }
 
     private RoutePreviewResponseDTO toRoutePreviewResponse(ContextType context,
                                                            VirtualStop originStop,
                                                            VirtualStop destinationStop,
-                                                           RoutingResult routingResult,
-                                                           Integer selectedAlternativeIndex) {
-        int safeAlternativeIndex = selectedAlternativeIndex == null ? 0 : Math.max(0, Math.min(
-                selectedAlternativeIndex,
-                routingResult.alternatives().size() - 1
-        ));
-        RoutingAlternativeResult selectedAlternative = routingResult.resolveAlternative(safeAlternativeIndex);
-
+                                                           RouteGeometryResult routeGeometry) {
         RoutePreviewResponseDTO dto = new RoutePreviewResponseDTO();
         dto.setContext(context.name());
         dto.setOriginStopId(originStop.getId());
@@ -588,14 +1564,11 @@ public class TransportService {
         dto.setDestinationStopName(destinationStop.getName());
         dto.setDestinationLatitude(destinationStop.getLatitude());
         dto.setDestinationLongitude(destinationStop.getLongitude());
-        dto.setRouteDistanceMeters(selectedAlternative.routeDistanceMeters());
-        dto.setRouteDurationSeconds(selectedAlternative.routeDurationSeconds());
-        dto.setRoutingProvider(selectedAlternative.routingProvider());
-        dto.setRoutePath(selectedAlternative.routePath());
-        dto.setSelectedAlternativeIndex(safeAlternativeIndex);
-        dto.setAlternatives(IntStream.range(0, routingResult.alternatives().size())
-                .mapToObj(index -> toRouteAlternativeDto(index, routingResult.alternatives().get(index)))
-                .collect(Collectors.toList()));
+        dto.setRouteEncodedPolyline(routeGeometry.encodedPolyline());
+        dto.setRoutePath(routeGeometry.routePath());
+        dto.setRouteDistanceMeters(routeGeometry.distanceMeters());
+        dto.setRouteDurationSeconds(routeGeometry.durationSeconds());
+        dto.setRoutingProvider(routeGeometry.provider());
         return dto;
     }
 
@@ -629,6 +1602,16 @@ public class TransportService {
         dto.setRouteDestinationLatitude(routeOffer.getDestinationStop().getLatitude());
         dto.setRouteDestinationLongitude(routeOffer.getDestinationStop().getLongitude());
         dto.setRequestedSeats(rideRequest.getRequestedSeats());
+        dto.setRequestedPickupLatitude(rideRequest.getRequestedPickupLatitude());
+        dto.setRequestedPickupLongitude(rideRequest.getRequestedPickupLongitude());
+        dto.setRequestedDestinationLatitude(rideRequest.getRequestedDestinationLatitude());
+        dto.setRequestedDestinationLongitude(rideRequest.getRequestedDestinationLongitude());
+        dto.setPickupWalkMeters(rideRequest.getPickupWalkMeters());
+        dto.setDestinationWalkMeters(rideRequest.getDestinationWalkMeters());
+        dto.setPickupRouteOffsetMeters(rideRequest.getPickupRouteOffsetMeters());
+        dto.setDropoffRouteOffsetMeters(rideRequest.getDropoffRouteOffsetMeters());
+        dto.setMatchQuality(rideRequest.getMatchQuality());
+        dto.setMatchProvider(rideRequest.getMatchProvider());
         dto.setCreatedAt(rideRequest.getCreatedAt());
         return dto;
     }
@@ -640,135 +1623,12 @@ public class TransportService {
         return value.substring(0, 1).toUpperCase(Locale.ROOT) + value.substring(1);
     }
 
-    private RouteAlternativeDTO toRouteAlternativeDto(int index, RoutingAlternativeResult alternative) {
-        RouteAlternativeDTO dto = new RouteAlternativeDTO();
-        dto.setIndex(index);
-        dto.setRouteDistanceMeters(alternative.routeDistanceMeters());
-        dto.setRouteDurationSeconds(alternative.routeDurationSeconds());
-        dto.setRoutingProvider(alternative.routingProvider());
-        dto.setLabel(alternative.label());
-        dto.setRoutePath(alternative.routePath());
-        return dto;
+    private Optional<DriverProfile> findDriverProfile(Long userId) {
+        return Optional.ofNullable(driverProfileRepository.findByUserId(userId))
+                .flatMap(optional -> optional);
     }
 
-    private PathMatch validateStopNearRoutePath(VirtualStop stop,
-                                                List<RoutePathPointDTO> routePath,
-                                                String label) {
-        PathMatch match = locatePathMatch(stop.getLatitude(), stop.getLongitude(), routePath);
-        double allowedDistanceKm = Math.max(
-                stop.getRadiusMeters() != null ? stop.getRadiusMeters() : DEFAULT_STOP_RADIUS_METERS,
-                DEFAULT_STOP_RADIUS_METERS
-        ) / 1000d;
-
-        if (match.distanceKm() > allowedDistanceKm) {
-            throw new IllegalStateException("Selected " + label + " stop is too far from this route");
-        }
-
-        return match;
-    }
-
-    private PathMatch locatePathMatch(double latitude,
-                                      double longitude,
-                                      List<RoutePathPointDTO> path) {
-        if (path == null || path.isEmpty()) {
-            return new PathMatch(Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
-        }
-
-        if (path.size() == 1) {
-            return new PathMatch(
-                    kmDistance(latitude, longitude, path.getFirst().getLatitude(), path.getFirst().getLongitude()),
-                    0d
-            );
-        }
-
-        double bestDistanceKm = Double.POSITIVE_INFINITY;
-        double bestProgress = Double.POSITIVE_INFINITY;
-        double traversedKm = 0d;
-
-        for (int index = 0; index < path.size() - 1; index += 1) {
-            RoutePathPointDTO start = path.get(index);
-            RoutePathPointDTO end = path.get(index + 1);
-            SegmentProjection projection = projectPointOntoSegment(latitude, longitude, start, end);
-            double segmentLengthKm = kmDistance(
-                    start.getLatitude(),
-                    start.getLongitude(),
-                    end.getLatitude(),
-                    end.getLongitude()
-            );
-            double progress = traversedKm + (segmentLengthKm * projection.ratio());
-
-            if (projection.distanceKm() < bestDistanceKm) {
-                bestDistanceKm = projection.distanceKm();
-                bestProgress = progress;
-            }
-
-            traversedKm += segmentLengthKm;
-        }
-
-        return new PathMatch(bestDistanceKm, bestProgress);
-    }
-
-    private double distanceToPathKm(double latitude, double longitude, List<RoutePathPointDTO> path) {
-        if (path == null || path.isEmpty()) {
-            return Double.POSITIVE_INFINITY;
-        }
-
-        if (path.size() == 1) {
-            return kmDistance(latitude, longitude, path.getFirst().getLatitude(), path.getFirst().getLongitude());
-        }
-
-        double minDistance = Double.POSITIVE_INFINITY;
-        for (int index = 0; index < path.size() - 1; index += 1) {
-            RoutePathPointDTO start = path.get(index);
-            RoutePathPointDTO end = path.get(index + 1);
-            minDistance = Math.min(minDistance, pointToSegmentDistanceKm(latitude, longitude, start, end));
-        }
-        return minDistance;
-    }
-
-    private double pointToSegmentDistanceKm(double latitude,
-                                            double longitude,
-                                            RoutePathPointDTO start,
-                                            RoutePathPointDTO end) {
-        return projectPointOntoSegment(latitude, longitude, start, end).distanceKm();
-    }
-
-    private SegmentProjection projectPointOntoSegment(double latitude,
-                                                      double longitude,
-                                                      RoutePathPointDTO start,
-                                                      RoutePathPointDTO end) {
-        double latScale = 111d;
-        double lngScale = 111d * Math.cos(Math.toRadians((latitude + start.getLatitude() + end.getLatitude()) / 3d));
-        double px = longitude * lngScale;
-        double py = latitude * latScale;
-        double sx = start.getLongitude() * lngScale;
-        double sy = start.getLatitude() * latScale;
-        double ex = end.getLongitude() * lngScale;
-        double ey = end.getLatitude() * latScale;
-        double segmentLengthSquared = ((ex - sx) * (ex - sx)) + ((ey - sy) * (ey - sy));
-
-        if (segmentLengthSquared == 0d) {
-            return new SegmentProjection(Math.hypot(px - sx, py - sy), 0d);
-        }
-
-        double ratio = Math.max(0d, Math.min(1d, (((px - sx) * (ex - sx)) + ((py - sy) * (ey - sy))) / segmentLengthSquared));
-        double closestX = sx + ((ex - sx) * ratio);
-        double closestY = sy + ((ey - sy) * ratio);
-        return new SegmentProjection(Math.hypot(px - closestX, py - closestY), ratio);
-    }
-
-    private double kmDistance(double latitudeA, double longitudeA, double latitudeB, double longitudeB) {
-        double latKm = (latitudeA - latitudeB) * 111d;
-        double lngKm = (longitudeA - longitudeB) * (111d * Math.cos(Math.toRadians((latitudeA + latitudeB) / 2d)));
-        return Math.hypot(latKm, lngKm);
-    }
-
-    private record PathMatch(double distanceKm, double progress) {
-    }
-
-    private record SegmentProjection(double distanceKm, double ratio) {
-    }
-
-    private record RouteWithDistance(RouteOffer route, Double distanceKm) {
+    private record RouteMatchCandidate(RouteOffer route,
+                                       TripSession activeTrip) {
     }
 }

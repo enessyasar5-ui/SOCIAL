@@ -25,9 +25,22 @@ public class RouteOfferResponseDTO {
     private LocalDateTime departureTime;
     private int availableSeats;
     private boolean companyOnly;
+    private String routeEncodedPolyline;
+    private List<RouteGeometryPointDTO> routePath;
     private Integer routeDistanceMeters;
     private Integer routeDurationSeconds;
     private String routingProvider;
-    private List<RoutePathPointDTO> routePath;
+    private LocalDateTime routingComputedAt;
+    private int coveredStopCount;
+    private List<Long> coveredStopIds;
+    private String routeCandidateSource;
+    private String routeCandidateWarning;
+    private Long activeTripId;
+    private String activeTripStatus;
+    private LocalDateTime activeTripStartedAt;
+    private boolean activeForPassengers;
+    private int driverRewardPointBalance;
+    private int rewardPointsPerPassenger;
+    private int estimatedRewardPoints;
     private String notes;
 }

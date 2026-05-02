@@ -35,6 +35,16 @@ public class RideRequestResponseDTO {
     private Double routeDestinationLatitude;
     private Double routeDestinationLongitude;
     private int requestedSeats;
+    private Double requestedPickupLatitude;
+    private Double requestedPickupLongitude;
+    private Double requestedDestinationLatitude;
+    private Double requestedDestinationLongitude;
+    private Integer pickupWalkMeters;
+    private Integer destinationWalkMeters;
+    private Integer pickupRouteOffsetMeters;
+    private Integer dropoffRouteOffsetMeters;
+    private String matchQuality;
+    private String matchProvider;
     private LocalDateTime createdAt;
     private int driverRewardPointsAwarded;
     private int driverRewardPointBalance;

@@ -11,10 +11,16 @@ public class RouteOfferRequestDTO {
     private String context;
     private LocalDateTime departureTime;
     private Long originStopId;
+    private Double originLatitude;
+    private Double originLongitude;
+    private String originName;
     private Long destinationStopId;
+    private Double destinationLatitude;
+    private Double destinationLongitude;
+    private String destinationName;
     private int availableSeats;
     private boolean companyOnly;
     private Long eventId;
-    private Integer selectedAlternativeIndex;
     private String notes;
+    private String selectedCandidateKey;
 }

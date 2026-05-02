@@ -50,7 +50,7 @@ public class DriverProfile {
     @Column(nullable = false)
     private int totalRewardPointsSpent;
 
-    @Column(nullable = false)
+    @Column(name = "point_value_in_try", nullable = false)
     private int pointValueInTry = 1;
 
     @Column

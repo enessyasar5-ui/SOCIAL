@@ -13,8 +13,10 @@ public class VirtualStopResponseDTO {
     private Double longitude;
     private Integer radiusMeters;
     private boolean active;
+    private boolean temporaryStop;
     private Long companyId;
     private String companyName;
     private Long eventId;
     private String eventTitle;
+    private Long createdByUserId;
 }
