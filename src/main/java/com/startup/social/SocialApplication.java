@@ -218,6 +218,16 @@ public class SocialApplication {
                     "34DRIVER2026", "34ABC123", 3, true, 8, 64);
             ensureDriver(driverProfileRepository, vehicleProfileRepository, route800Driver,
                     "35ESHOT800", "35ESH800", 4, false, 12, 120);
+            ensureDriverCommuteLocations(
+                    driverProfileRepository,
+                    route800Driver,
+                    "Menemen Gar",
+                    38.6076,
+                    27.0703,
+                    "Turkcell Merkez",
+                    38.449085235596,
+                    27.204824447632
+            );
             resetTransportScenarioData(
                     userRepository,
                     rideRequestRepository,
@@ -328,6 +338,39 @@ public class SocialApplication {
         vehicleProfile.setVehicleType("Sedan");
         vehicleProfile.setInsurancePolicyNumber("POLICY-2026-001");
         vehicleProfileRepository.save(vehicleProfile);
+    }
+
+    private static void ensureDriverCommuteLocations(DriverProfileRepository driverProfileRepository,
+                                                     User driverUser,
+                                                     String homeAddress,
+                                                     double homeLatitude,
+                                                     double homeLongitude,
+                                                     String workAddress,
+                                                     double workLatitude,
+                                                     double workLongitude) {
+        driverProfileRepository.findByUserId(driverUser.getId()).ifPresent(driverProfile -> {
+            boolean changed = false;
+            if (driverProfile.getHomeLatitude() == null || driverProfile.getHomeLongitude() == null) {
+                driverProfile.setHomeAddress(homeAddress);
+                driverProfile.setHomeLatitude(homeLatitude);
+                driverProfile.setHomeLongitude(homeLongitude);
+                driverProfile.setHomeSnappedLatitude(homeLatitude);
+                driverProfile.setHomeSnappedLongitude(homeLongitude);
+                changed = true;
+            }
+            if (driverProfile.getWorkLatitude() == null || driverProfile.getWorkLongitude() == null) {
+                driverProfile.setWorkAddress(workAddress);
+                driverProfile.setWorkLatitude(workLatitude);
+                driverProfile.setWorkLongitude(workLongitude);
+                driverProfile.setWorkSnappedLatitude(workLatitude);
+                driverProfile.setWorkSnappedLongitude(workLongitude);
+                changed = true;
+            }
+            if (changed) {
+                driverProfile.setUpdatedAt(LocalDateTime.now());
+                driverProfileRepository.save(driverProfile);
+            }
+        });
     }
 
     private static void ensureEvents(EventRepository eventRepository, Venue venue, Company company) {

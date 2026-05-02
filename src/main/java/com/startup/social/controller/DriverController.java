@@ -1,6 +1,7 @@
 package com.startup.social.controller;
 
 import com.startup.social.dto.DriverApplicationRequestDTO;
+import com.startup.social.dto.DriverCommuteLocationRequestDTO;
 import com.startup.social.dto.DriverPointRedemptionRequestDTO;
 import com.startup.social.dto.DriverProfileResponseDTO;
 import com.startup.social.entity.DriverApplicationStatus;
@@ -42,5 +43,10 @@ public class DriverController {
     @PostMapping("/me/point-redemptions")
     public ResponseEntity<DriverProfileResponseDTO> redeemPoints(@RequestBody DriverPointRedemptionRequestDTO request) {
         return ResponseEntity.ok(driverService.redeemPoints(userService.getCurrentUser(), request));
+    }
+
+    @PatchMapping("/me/commute-locations")
+    public ResponseEntity<DriverProfileResponseDTO> updateCommuteLocations(@RequestBody DriverCommuteLocationRequestDTO request) {
+        return ResponseEntity.ok(driverService.updateCommuteLocations(userService.getCurrentUser(), request));
     }
 }

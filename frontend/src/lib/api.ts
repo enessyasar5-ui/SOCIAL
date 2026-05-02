@@ -3,6 +3,8 @@ import { useAppStore } from '../store/app-store';
 import type {
   AppMode,
   EventResponse,
+  DriverCommuteLocationPayload,
+  DriverProfileResponse,
   LoginPayload,
   LoginResponse,
   ProfileResponse,
@@ -83,6 +85,16 @@ export async function register(payload: RegisterPayload) {
 
 export async function fetchProfile() {
   const { data } = await api.get<ProfileResponse>('/api/me');
+  return data;
+}
+
+export async function fetchDriverProfile() {
+  const { data } = await api.get<DriverProfileResponse>('/api/drivers/me');
+  return data;
+}
+
+export async function updateDriverCommuteLocations(payload: DriverCommuteLocationPayload) {
+  const { data } = await api.patch<DriverProfileResponse>('/api/drivers/me/commute-locations', payload);
   return data;
 }
 

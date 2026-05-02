@@ -36,6 +36,47 @@ export interface ProfileResponse {
   subscriptionStatus: string;
 }
 
+export interface DriverProfileResponse {
+  id?: number;
+  status: string;
+  licenseNumber?: string;
+  companyOnly: boolean;
+  managedByCompany: boolean;
+  rewardProgramEnabled: boolean;
+  rewardPointsPerPassenger: number;
+  rewardPointBalance: number;
+  totalRewardPointsEarned: number;
+  totalRewardPointsSpent: number;
+  plateNumber?: string;
+  seatCount?: number;
+  vehicleType?: string;
+  insurancePolicyNumber?: string;
+  approvalNotes?: string;
+  homeAddress?: string;
+  homePlaceId?: string;
+  homeLatitude?: number;
+  homeLongitude?: number;
+  homeSnappedLatitude?: number;
+  homeSnappedLongitude?: number;
+  workAddress?: string;
+  workPlaceId?: string;
+  workLatitude?: number;
+  workLongitude?: number;
+  workSnappedLatitude?: number;
+  workSnappedLongitude?: number;
+}
+
+export interface DriverCommuteLocationPayload {
+  homeAddress?: string;
+  homePlaceId?: string;
+  homeLatitude?: number;
+  homeLongitude?: number;
+  workAddress?: string;
+  workPlaceId?: string;
+  workLatitude?: number;
+  workLongitude?: number;
+}
+
 export interface EventStage {
   id: string;
   title: string;
