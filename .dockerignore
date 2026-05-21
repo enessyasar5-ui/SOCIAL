@@ -1,0 +1,16 @@
+# Server-side files
+target/
+build/
+out/
+.git/
+.idea/
+*.iml
+*.log
+.env
+.env.local
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
