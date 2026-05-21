@@ -338,7 +338,17 @@ export interface RouteMatchResponse {
   routeDistanceMeters?: number | null;
   routeDurationSeconds?: number | null;
   routingProvider?: string | null;
+  warnings?: string[];
 }
+
+export type MatchRejectionCode =
+  | 'NO_SEATS'
+  | 'ROUTE_ORDER_MISMATCH'
+  | 'PICKUP_TOO_FAR'
+  | 'DESTINATION_TOO_FAR'
+  | 'ROUTE_GEOMETRY_MISSING';
+
+export type MatchWarningCode = 'LONG_PICKUP_WALK' | 'LONG_DESTINATION_WALK';
 
 export interface RideRequestCreatePayload {
   routeOfferId: number;
