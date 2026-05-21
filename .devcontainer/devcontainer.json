@@ -1,0 +1,29 @@
+{
+  "name": "Social Transport Demo",
+  "image": "mcr.microsoft.com/devcontainers/universal:2-linux",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "forwardPorts": [5173, 8080],
+  "portsAttributes": {
+    "5173": {
+      "label": "App (open this)",
+      "onAutoForward": "openBrowser"
+    },
+    "8080": {
+      "label": "Backend API",
+      "onAutoForward": "silent"
+    }
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postStartCommand": "docker compose up -d --build",
+  "remoteEnv": {
+    "APP_GOOGLE_MAPS_API_KEY": "${localEnv:APP_GOOGLE_MAPS_API_KEY}",
+    "VITE_GOOGLE_MAPS_API_KEY": "${localEnv:VITE_GOOGLE_MAPS_API_KEY}"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": []
+    }
+  }
+}

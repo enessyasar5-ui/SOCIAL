@@ -45,8 +45,9 @@ function resolveDefaultApiBaseUrl() {
   return 'http://localhost:8080';
 }
 
+const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL;
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL ?? resolveDefaultApiBaseUrl(),
+  baseURL: configuredBaseUrl !== undefined ? configuredBaseUrl : resolveDefaultApiBaseUrl(),
 });
 
 api.interceptors.request.use((config) => {
