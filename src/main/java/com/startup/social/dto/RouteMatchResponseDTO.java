@@ -4,6 +4,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Getter
@@ -51,4 +52,5 @@ public class RouteMatchResponseDTO {
     private String routingProvider;
     private String routeEncodedPolyline;
     private List<RouteGeometryPointDTO> routePath;
+    private List<String> warnings = new ArrayList<>();
 }

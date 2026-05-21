@@ -63,9 +63,9 @@ public class TransportService {
 
     private static final int DEFAULT_STOP_RADIUS_METERS = 150;
     private static final int DEFAULT_REQUESTED_SEATS = 1;
-    private static final int DEFAULT_MAX_PICKUP_WALK_METERS = 900;
-    private static final int DEFAULT_MAX_DESTINATION_WALK_METERS = 1_200;
-    private static final int MIN_PICKUP_DROPOFF_ROUTE_GAP_METERS = 100;
+    private static final int DEFAULT_MAX_PICKUP_WALK_METERS = RideMatchingPolicy.MAX_PICKUP_WALK_METERS;
+    private static final int DEFAULT_MAX_DESTINATION_WALK_METERS = RideMatchingPolicy.MAX_DESTINATION_WALK_METERS;
+    private static final int MIN_PICKUP_DROPOFF_ROUTE_GAP_METERS = RideMatchingPolicy.MIN_PICKUP_DROPOFF_ROUTE_GAP_METERS;
     private static final int ROUTE_CANDIDATE_STOP_COVERAGE_METERS = 450;
     private static final double TEMPORARY_STOP_COORDINATE_TOLERANCE = 0.00001;
     private static final TypeReference<List<RouteGeometryPointDTO>> ROUTE_PATH_TYPE = new TypeReference<>() {
@@ -1041,8 +1041,9 @@ public class TransportService {
         RouteMatchResponseDTO dto = baseRouteMatchResponse(routeOffer, activeTrip, request, pickupSnap, destinationSnap, requestedSeats, routePath);
         if (routePath.size() < 2) {
             dto.setRequestable(false);
-            dto.setRejectionReason("ROUTE_GEOMETRY_MISSING");
+            dto.setRejectionReason(MatchRejectionReason.ROUTE_GEOMETRY_MISSING.name());
             dto.setMatchQuality("UNAVAILABLE");
+            dto.setWarnings(new ArrayList<>());
             return dto;
         }
 
@@ -1098,6 +1099,7 @@ public class TransportService {
                 maxPickupWalkMeters,
                 maxDestinationWalkMeters
         ));
+        dto.setWarnings(evaluateWarnings(pickupWalkMeters, destinationWalkMeters));
         dto.setRequestable(dto.getRejectionReason() == null);
         return dto;
     }
@@ -1166,19 +1168,51 @@ public class TransportService {
                                              int dropoffRouteOffsetMeters,
                                              int maxPickupWalkMeters,
                                              int maxDestinationWalkMeters) {
+        MatchRejectionReason reason = evaluateRejection(
+                requestedSeats,
+                remainingSeats,
+                pickupWalkMeters,
+                destinationWalkMeters,
+                pickupRouteOffsetMeters,
+                dropoffRouteOffsetMeters,
+                maxPickupWalkMeters,
+                maxDestinationWalkMeters
+        );
+        return reason == null ? null : reason.legacyCode();
+    }
+
+    private MatchRejectionReason evaluateRejection(int requestedSeats,
+                                                   int remainingSeats,
+                                                   int pickupWalkMeters,
+                                                   int destinationWalkMeters,
+                                                   int pickupRouteOffsetMeters,
+                                                   int dropoffRouteOffsetMeters,
+                                                   int maxPickupWalkMeters,
+                                                   int maxDestinationWalkMeters) {
         if (remainingSeats < requestedSeats) {
-            return "NO_SEATS";
+            return MatchRejectionReason.NO_SEATS;
         }
         if (pickupRouteOffsetMeters + MIN_PICKUP_DROPOFF_ROUTE_GAP_METERS > dropoffRouteOffsetMeters) {
-            return "ROUTE_ORDER_MISMATCH";
+            return MatchRejectionReason.WRONG_DIRECTION;
         }
         if (pickupWalkMeters > maxPickupWalkMeters) {
-            return "PICKUP_TOO_FAR";
+            return MatchRejectionReason.PICKUP_TOO_FAR;
         }
         if (destinationWalkMeters > maxDestinationWalkMeters) {
-            return "DESTINATION_TOO_FAR";
+            return MatchRejectionReason.DESTINATION_TOO_FAR;
         }
         return null;
+    }
+
+    private List<String> evaluateWarnings(int pickupWalkMeters, int destinationWalkMeters) {
+        List<String> warnings = new ArrayList<>();
+        if (pickupWalkMeters > RideMatchingPolicy.WALK_WARNING_METERS) {
+            warnings.add(MatchWarning.LONG_PICKUP_WALK.name());
+        }
+        if (destinationWalkMeters > RideMatchingPolicy.WALK_WARNING_METERS) {
+            warnings.add(MatchWarning.LONG_DESTINATION_WALK.name());
+        }
+        return warnings;
     }
 
     private String classifyMatchQuality(int pickupWalkMeters,
