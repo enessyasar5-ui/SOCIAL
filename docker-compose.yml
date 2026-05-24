@@ -1,0 +1,56 @@
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: social_db
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      APP_DB_URL: jdbc:mysql://mysql:3306/social_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      APP_DB_USERNAME: root
+      APP_DB_PASSWORD: ""
+      APP_PORT: 8080
+      APP_JWT_SECRET: change-me-please-change-me-please-1234567890
+      APP_JPA_DDL_AUTO: update
+      APP_JPA_SHOW_SQL: "false"
+      APP_GOOGLE_MAPS_API_KEY: ${APP_GOOGLE_MAPS_API_KEY}
+      APP_SEED_TRANSPORT_DEMO_ENABLED: "true"
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    depends_on:
+      - backend
+    environment:
+      VITE_API_BASE_URL: ""
+      VITE_API_PROXY_TARGET: http://backend:8080
+      VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY}
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/index.html:/app/index.html
+      - ./frontend/vite.config.ts:/app/vite.config.ts
+
+volumes:
+  mysql-data:

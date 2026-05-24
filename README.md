@@ -39,7 +39,28 @@ Copy `.env.example` into your own shell environment or IntelliJ Run Configuratio
 - `APP_JPA_DDL_AUTO`
 - `APP_JPA_SHOW_SQL`
 
-## Local run
+## Quick start (Docker, recommended)
+
+Tek komutla MySQL + backend + frontend ayağa kalkar. Tek yapman gereken iki Google Maps API key'i bir `.env` dosyasına yazmak.
+
+1. `.env` dosyasını proje kökünde oluştur:
+   ```
+   APP_GOOGLE_MAPS_API_KEY=<backend key — Roads + Routes API açık>
+   VITE_GOOGLE_MAPS_API_KEY=<frontend key — Maps JavaScript API açık, http://localhost:5173/* referrer'a eklenmiş>
+   ```
+2. Çalıştır:
+   ```bash
+   docker compose up --build
+   ```
+3. Tarayıcıda `http://localhost:5173` aç.
+
+Hazır demo hesaplar (seed):
+- `demo@kordsa.com` / `123456` (yolcu)
+- `driver@kordsa.com` / `123456` (sürücü, aktif rota tanımlı)
+
+Durdurmak için `docker compose down` (verileri korur), tamamen silmek için `docker compose down -v`.
+
+## Local run (without Docker)
 
 Windows PowerShell:
 

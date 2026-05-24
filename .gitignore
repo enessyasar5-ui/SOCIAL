@@ -5,3 +5,7 @@ target/
 build/
 out/
 cmake-build-*/
+.env
+.env.local
+frontend/.env
+frontend/.env.local
