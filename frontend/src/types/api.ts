@@ -413,3 +413,28 @@ export interface PackageOption {
   price: number;
   recommended?: boolean;
 }
+
+export interface PassengerIntentRequestPayload {
+  pickupLatitude: number;
+  pickupLongitude: number;
+  dropoffLatitude: number;
+  dropoffLongitude: number;
+  context: 'INDIVIDUAL' | 'COMPANY';
+}
+
+export interface PassengerIntentResponse {
+  id: number;
+  pickupLatitude: number;
+  pickupLongitude: number;
+  dropoffLatitude: number;
+  dropoffLongitude: number;
+  snappedPickupLatitude?: number | null;
+  snappedPickupLongitude?: number | null;
+  snappedDropoffLatitude?: number | null;
+  snappedDropoffLongitude?: number | null;
+  matchedRouteOfferId?: number | null;
+  status: string;
+  context: 'INDIVIDUAL' | 'COMPANY';
+  createdAt: string;
+  expiresAt?: string | null;
+}

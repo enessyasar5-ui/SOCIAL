@@ -7,6 +7,8 @@ import type {
   DriverProfileResponse,
   LoginPayload,
   LoginResponse,
+  PassengerIntentRequestPayload,
+  PassengerIntentResponse,
   ProfileResponse,
   RideRequestCreatePayload,
   RideRequestResponse,
@@ -47,6 +49,7 @@ function resolveDefaultApiBaseUrl() {
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? resolveDefaultApiBaseUrl(),
+  timeout: 15000, // istekler sonsuza kadar askıda kalmasın (backend yeniden başlarken donmayı önler)
 });
 
 api.interceptors.request.use((config) => {
@@ -212,5 +215,26 @@ export async function fetchStops(mode: AppMode) {
 
 export async function createStopSuggestion(payload: StopSuggestionPayload) {
   const { data } = await api.post<VirtualStopResponse>('/api/stops/suggestions', payload);
+  return data;
+}
+
+// ── Yolcu niyeti (dinamik eşleştirme) ──────────────────────────────────────
+export async function createIntent(payload: PassengerIntentRequestPayload) {
+  const { data } = await api.post<PassengerIntentResponse>('/api/intents', payload);
+  return data;
+}
+
+export async function fetchMyIntent() {
+  const { data } = await api.get<PassengerIntentResponse | ''>('/api/intents/me');
+  return data || null; // backend açık niyet yoksa 204 (boş gövde) döner
+}
+
+export async function cancelIntent(intentId: number) {
+  await api.delete(`/api/intents/${intentId}`);
+}
+
+/** Sürücü, yakındaki bir niyeti kabul eder → onaylı RideRequest'e dönüşür. */
+export async function acceptIntent(intentId: number) {
+  const { data } = await api.post<RideRequestResponse>(`/api/intents/${intentId}/accept`);
   return data;
 }

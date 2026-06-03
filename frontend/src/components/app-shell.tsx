@@ -21,6 +21,9 @@ export function AppShell() {
     queryFn: fetchProfile,
     enabled: Boolean(token),
     retry: 1,
+    refetchOnReconnect: true,
+    // Backend geçici kapalıysa (örn. yeniden başlatma) hata durumunda kendini toparlasın
+    refetchInterval: (query) => (query.state.status === 'error' ? 5000 : false),
   });
 
   useEffect(() => {

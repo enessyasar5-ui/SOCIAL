@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  acceptIntent,
+  createIntent,
   createRideRequest,
   createRoute,
   createStopSuggestion,
@@ -14,8 +16,18 @@ import {
   startRouteTrip,
   updateDriverCommuteLocations,
   updateRideRequestStatus,
+  updateRouteSeats,
 } from '../lib/api';
+import { getStompClient } from '../lib/websocket';
 import { useAppStore } from '../store/app-store';
+import {
+  DriverIdleScreen,
+  DriverRouteSelectionScreen,
+  DriverActiveTripScreen,
+  TripSummaryScreen,
+} from './transport/driver-screen';
+import type { DriverPassengerIntent } from './transport/driver-screen';
+import type { SheetState } from '../components/bottom-sheet';
 import type {
   AppMode,
   DriverCommuteLocationPayload,
@@ -1129,17 +1141,297 @@ function MiniRouteMap(props: {
   );
 }
 
+// Boş ama referansı sabit diziler — gereksiz effect tetiklemelerini önler
+const EMPTY_REQUESTS: RideRequestResponse[] = [];
+const EMPTY_INTENTS: DriverPassengerIntent[] = [];
+
+type DriverLiveMapMarker = { id: string; point: LatLng; color: string; label: string };
+
+/**
+ * Sürücü için tam-ekran canlı Google haritası.
+ * Rotayı (route/candidate) çizer, durakları numaralı işaretler, dinamik eşleşme (intents),
+ * bekleyen biniş ve sürücünün canlı GPS konumunu gösterir. Yüklenemezse SVG fallback.
+ */
+function DriverLiveMap({
+  route,
+  candidate,
+  requests = EMPTY_REQUESTS,
+  pendingPickup = null,
+  intents = EMPTY_INTENTS,
+  markers = [],
+  liveLocation = false,
+  fallbackCenter,
+  publishTripId,
+}: {
+  route?: RouteOfferResponse;
+  candidate?: RouteCandidateResponse;
+  requests?: RideRequestResponse[];
+  pendingPickup?: LatLng | null;
+  intents?: DriverPassengerIntent[];
+  markers?: DriverLiveMapMarker[];
+  liveLocation?: boolean;
+  fallbackCenter?: LatLng;
+  publishTripId?: number;
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<any>(null);
+  const routeLineRef = useRef<any>(null);
+  const routeMarkersRef = useRef<any[]>([]);
+  const customMarkersRef = useRef<any[]>([]);
+  const intentMarkersRef = useRef<any[]>([]);
+  const pendingMarkerRef = useRef<any>(null);
+  const liveMarkerRef = useRef<any>(null);
+  const liveCenteredRef = useRef(false);
+  const lastPublishRef = useRef(0);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
+
+  const plan = useMemo(
+    () => routeMapPlan({ route, requests, candidate }),
+    [route, requests, candidate],
+  );
+  const markersKey = markers
+    .map((m) => `${m.id}:${m.point.latitude.toFixed(5)},${m.point.longitude.toFixed(5)}`)
+    .join('|');
+  const centerKey = fallbackCenter
+    ? `${fallbackCenter.latitude.toFixed(4)},${fallbackCenter.longitude.toFixed(4)}`
+    : '';
+
+  // Harita + rota + sabit işaretçiler (ev/iş)
+  useEffect(() => {
+    let cancelled = false;
+    if (!mapRef.current) setStatus('loading'); // harita zaten varsa yeniden çizimde overlay parlamasın
+
+    loadGoogleMapsScript()
+      .then(() => {
+        if (cancelled || !containerRef.current || !window.google?.maps?.Map) {
+          return;
+        }
+        const g = window.google.maps;
+        const center = plan
+          ? googlePoint(plan.origin)
+          : fallbackCenter
+            ? googlePoint(fallbackCenter)
+            : { lat: 38.4612, lng: 27.1618 };
+
+        const map = mapRef.current ?? new g.Map(containerRef.current, {
+          center,
+          zoom: 12,
+          disableDefaultUI: true,
+          gestureHandling: 'greedy',
+          clickableIcons: false,
+          backgroundColor: '#F7F1E8',
+        });
+        mapRef.current = map;
+
+        routeLineRef.current?.setMap(null);
+        routeMarkersRef.current.forEach((m) => m.setMap(null));
+        routeMarkersRef.current = [];
+        customMarkersRef.current.forEach((m) => m.setMap(null));
+        customMarkersRef.current = [];
+
+        const bounds = new g.LatLngBounds();
+        let pointCount = 0;
+
+        if (plan) {
+          const decoded = plan.encodedPolyline && g.geometry?.encoding
+            ? g.geometry.encoding.decodePath(plan.encodedPolyline)
+            : [];
+          const path = decoded.length > 1 ? decoded : plan.path.map(googlePoint);
+          routeLineRef.current = new g.Polyline({
+            path,
+            map,
+            strokeColor: '#D96C4A',
+            strokeOpacity: 0.95,
+            strokeWeight: 5,
+          });
+          path.forEach((p: any) => { bounds.extend(p); pointCount += 1; });
+
+          routeMapMarkerPoints(plan).forEach((mp) => {
+            const isStop = mp.kind === 'stop' || mp.kind === 'cluster';
+            const marker = new g.Marker({
+              map,
+              position: googlePoint(mp.displayPoint),
+              label: { text: mp.label, color: '#ffffff', fontWeight: '700', fontSize: isStop ? '13px' : '11px' },
+              title: mp.title,
+              icon: {
+                path: g.SymbolPath.CIRCLE,
+                fillColor: mp.kind === 'origin' ? '#445E91' : mp.kind === 'destination' ? '#7A8B76' : '#D96C4A',
+                fillOpacity: 1,
+                strokeColor: '#ffffff',
+                strokeWeight: isStop ? 3 : 2,
+                scale: isStop ? 14 : 9,
+              },
+              zIndex: isStop ? 30 : 20,
+            });
+            routeMarkersRef.current.push(marker);
+            bounds.extend(googlePoint(mp.displayPoint));
+            pointCount += 1;
+          });
+        }
+
+        markers.forEach((cm) => {
+          const marker = new g.Marker({
+            map,
+            position: googlePoint(cm.point),
+            label: { text: cm.label, color: '#ffffff', fontWeight: '700', fontSize: '11px' },
+            title: cm.id,
+            icon: {
+              path: g.SymbolPath.CIRCLE,
+              fillColor: cm.color,
+              fillOpacity: 1,
+              strokeColor: '#ffffff',
+              strokeWeight: 2,
+              scale: 11,
+            },
+          });
+          customMarkersRef.current.push(marker);
+          bounds.extend(googlePoint(cm.point));
+          pointCount += 1;
+        });
+
+        if (pointCount > 1 && !bounds.isEmpty()) {
+          map.fitBounds(bounds, 64);
+        } else if (pointCount === 1) {
+          map.setCenter(center);
+          map.setZoom(14);
+        }
+
+        setStatus('ready');
+      })
+      .catch(() => {
+        if (!cancelled) setStatus('fallback');
+      });
+
+    return () => { cancelled = true; };
+  }, [plan, markersKey, centerKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Dinamik eşleşme — yakında yolcu (mavi)
+  useEffect(() => {
+    if (status !== 'ready' || !mapRef.current || !window.google?.maps) return;
+    const g = window.google.maps;
+    intentMarkersRef.current.forEach((m) => m.setMap(null));
+    intentMarkersRef.current = intents.map((intent) => new g.Marker({
+      map: mapRef.current,
+      position: { lat: intent.stopLatitude, lng: intent.stopLongitude },
+      title: `${intent.passengerName} — ${intent.stopName}`,
+      icon: {
+        path: g.SymbolPath.CIRCLE,
+        fillColor: '#2563EB',
+        fillOpacity: 0.9,
+        strokeColor: '#ffffff',
+        strokeWeight: 2.5,
+        scale: 8,
+      },
+      zIndex: 40,
+    }));
+  }, [intents, status]);
+
+  // Onay bekleyen biniş noktası (turuncu halka)
+  useEffect(() => {
+    if (status !== 'ready' || !mapRef.current || !window.google?.maps) return;
+    const g = window.google.maps;
+    pendingMarkerRef.current?.setMap(null);
+    if (pendingPickup) {
+      pendingMarkerRef.current = new g.Marker({
+        map: mapRef.current,
+        position: googlePoint(pendingPickup),
+        title: 'Bekleyen biniş',
+        icon: {
+          path: g.SymbolPath.CIRCLE,
+          fillColor: '#D96C4A',
+          fillOpacity: 0.25,
+          strokeColor: '#D96C4A',
+          strokeWeight: 2,
+          scale: 16,
+        },
+        zIndex: 35,
+      });
+    }
+  }, [pendingPickup, status]);
+
+  // Canlı konum — sürücünün GPS'i (görsel "buradasın")
+  useEffect(() => {
+    if (!liveLocation || status !== 'ready' || !navigator.geolocation || !window.google?.maps) return;
+    const g = window.google.maps;
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const p = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        if (!liveMarkerRef.current) {
+          liveMarkerRef.current = new g.Marker({
+            map: mapRef.current,
+            title: 'Konumun',
+            zIndex: 9999,
+            icon: {
+              path: g.SymbolPath.CIRCLE,
+              fillColor: '#2A4A6A',
+              fillOpacity: 1,
+              strokeColor: '#ffffff',
+              strokeWeight: 3,
+              scale: 7,
+            },
+          });
+        }
+        liveMarkerRef.current.setPosition(p);
+        // Canlı konumu yolculara yayınla (throttle ~4 sn)
+        if (publishTripId && Date.now() - lastPublishRef.current > 4000) {
+          lastPublishRef.current = Date.now();
+          try {
+            const client = getStompClient();
+            if (client.connected) {
+              client.publish({
+                destination: `/app/trip/${publishTripId}/location`,
+                body: JSON.stringify({ latitude: p.lat, longitude: p.lng, heading: pos.coords.heading ?? null }),
+              });
+            }
+          } catch { /* bağlantı yok — yoksay */ }
+        }
+        if (!liveCenteredRef.current && !plan && markers.length === 0) {
+          mapRef.current.panTo(p);
+          liveCenteredRef.current = true;
+        }
+      },
+      () => { /* izin yok / hata — sessiz geç */ },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 12000 },
+    );
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [liveLocation, status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (status === 'fallback') {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-[var(--zemin)] p-4">
+        <div className="w-full">
+          <FallbackRouteMap route={route} requests={requests} candidate={candidate} />
+          <p className="mt-3 text-center text-xs text-[var(--altmetin)]">Google Maps yüklenemedi — basit rota görünümü.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative h-full w-full">
+      <div ref={containerRef} className="h-full w-full" />
+      {status === 'loading' && (
+        <div className="absolute inset-0 flex items-center justify-center bg-[var(--zemin)]">
+          <p className="text-sm text-[var(--altmetin)]">Harita yükleniyor…</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PassengerDragMap({
   pickup,
   destination,
   activePin,
   match,
+  driverLocation = null,
   onChange,
 }: {
   pickup: LatLng;
   destination: LatLng;
   activePin: PassengerPin;
   match?: RouteMatchResponse | null;
+  driverLocation?: LatLng | null;
   onChange: (pin: PassengerPin, point: LatLng) => void;
 }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -1148,6 +1440,7 @@ function PassengerDragMap({
   const pickupMarkerRef = useRef<any>(null);
   const destinationMarkerRef = useRef<any>(null);
   const routePolylineRef = useRef<any>(null);
+  const driverMarkerRef = useRef<any>(null);
   const [mapStatus, setMapStatus] = useState<'loading' | 'google' | 'fallback'>('loading');
   const [dragging, setDragging] = useState<PassengerPin | null>(null);
   const pickupPoint = passengerPointToSvg(pickup);
@@ -1273,6 +1566,35 @@ function PassengerDragMap({
     pickup.longitude,
     onChange,
   ]);
+
+  // Sürücünün canlı konumu (WebSocket) — hareketli işaretçi
+  useEffect(() => {
+    if (mapStatus !== 'google' || !mapRef.current || !window.google?.maps) {
+      return;
+    }
+    const googleMaps = window.google.maps;
+    if (!driverLocation) {
+      driverMarkerRef.current?.setMap(null);
+      driverMarkerRef.current = null;
+      return;
+    }
+    if (!driverMarkerRef.current) {
+      driverMarkerRef.current = new googleMaps.Marker({
+        map: mapRef.current,
+        title: 'Sürücü',
+        zIndex: 50,
+        icon: {
+          path: googleMaps.SymbolPath.CIRCLE,
+          fillColor: '#2A4A6A',
+          fillOpacity: 1,
+          strokeColor: '#ffffff',
+          strokeWeight: 3,
+          scale: 8,
+        },
+      });
+    }
+    driverMarkerRef.current.setPosition(googlePoint(driverLocation));
+  }, [driverLocation, mapStatus]);
 
   function updateFromPointer(event: PointerEvent<SVGElement>, pin: PassengerPin) {
     const rect = svgRef.current?.getBoundingClientRect();
@@ -1599,6 +1921,11 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
   ));
   const knownPendingRequestIdsRef = useRef<Set<number> | null>(null);
+  const [tripSummary, setTripSummary] = useState<{ passengers: number; points: number; km: number } | null>(null);
+  const [handsFree, setHandsFree] = useState(false);
+  const [tripSeats, setTripSeats] = useState<number | null>(null);
+  const [intents, setIntents] = useState<DriverPassengerIntent[]>([]);
+  const [sheetState, setSheetState] = useState<SheetState>('peek');
 
   const routesQuery = useQuery({
     queryKey: ['transport', 'driver-routes'],
@@ -1619,6 +1946,7 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
 
   const routes = routesQuery.data ?? [];
   const driverProfile = driverProfileQuery.data ?? null;
+  const driverId = driverProfile?.id ?? null;
   const homeLocation = driverCommuteLocation(driverProfile, 'home');
   const workLocation = driverCommuteLocation(driverProfile, 'work');
   const commuteReady = Boolean(homeLocation && workLocation);
@@ -1627,6 +1955,7 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
     ?? activeRoute
     ?? routes[0]
     ?? null;
+  const hasActiveTrip = Boolean(selectedRoute?.activeForPassengers);
   const allRequests = requestsQuery.data ?? [];
   const selectedRouteRequests = useMemo(
     () => (selectedRoute
@@ -1647,6 +1976,7 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
   const rewardPoints = selectedRoute?.rewardPointsPerPassenger
     ?? profile?.driverRewardPointsPerPassenger
     ?? 0;
+  const effectiveSeats = tripSeats ?? driverProfile?.seatCount ?? selectedRoute?.availableSeats ?? 4;
   const selectedCandidate = routeCandidates.find((candidate) => candidate.candidateKey === selectedCandidateKey)
     ?? routeCandidates[0]
     ?? null;
@@ -1719,8 +2049,63 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
     }
 
     setDriverState('request');
+    setSheetState('half'); // yeni talep → alt sheet'i yarıya aç
     setMessage(`${notificationTitle}: ${notificationBody}.`);
   }, [pendingRequests]);
+
+  // Dinamik eşleşme — rotaya uyan yakın yolcuları WebSocket ile dinle (yalnızca aktif sürüşte)
+  useEffect(() => {
+    if (!driverId || !hasActiveTrip) {
+      setIntents([]);
+      return;
+    }
+    const client = getStompClient();
+    let sub: { unsubscribe: () => void } | undefined;
+    let cancelled = false;
+
+    // Bağlantı gerçekten kurulmadan subscribe çağırmak @stomp/stompjs'te
+    // "There is no underlying STOMP connection" fırlatır; try/catch ile sararak
+    // WebSocket hatasının tüm uygulamayı çökertmesini engelliyoruz.
+    const doSubscribe = () => {
+      if (cancelled || sub) return;
+      try {
+        sub = client.subscribe(`/topic/driver/${driverId}/passenger-intents`, (frame) => {
+          try {
+            const intent = JSON.parse(frame.body) as DriverPassengerIntent;
+            navigator.vibrate?.([40, 70, 40]);
+            setSheetState('half'); // yakında yolcu → alt sheet'i yarıya aç
+            setIntents((prev) => (
+              prev.some((p) => p.intentId === intent.intentId)
+                ? prev
+                : [intent, ...prev].slice(0, 6)
+            ));
+          } catch {
+            /* gövde parse edilemedi — yoksay */
+          }
+        });
+      } catch {
+        /* bağlantı henüz hazır değil — onConnect ile tekrar denenecek */
+      }
+    };
+
+    const prevOnConnect = client.onConnect;
+    client.onConnect = (frame) => {
+      prevOnConnect?.(frame);
+      doSubscribe();
+    };
+
+    if (client.connected) {
+      doSubscribe();
+    } else if (!client.active) {
+      client.activate();
+    }
+
+    return () => {
+      cancelled = true;
+      client.onConnect = prevOnConnect ?? (() => {});
+      try { sub?.unsubscribe(); } catch { /* bağlantı yoksa yoksay */ }
+    };
+  }, [driverId, hasActiveTrip]);
 
   const routeCandidatesMutation = useMutation({
     mutationFn: fetchRouteCandidates,
@@ -1771,7 +2156,11 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
   const endMutation = useMutation({
     mutationFn: endRouteTrip,
     onSuccess: async () => {
-      setMessage('Surus kapatildi.');
+      const passengers = approvedRequests.length;
+      const points = passengers * rewardPoints;
+      const km = Math.round((selectedRoute?.routeDistanceMeters ?? 0) / 100) / 10;
+      setTripSummary({ passengers, points, km });
+      setHandsFree(false);
       await queryClient.invalidateQueries({ queryKey: ['transport'] });
     },
   });
@@ -1789,6 +2178,32 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
       }
       await queryClient.invalidateQueries({ queryKey: ['transport'] });
     },
+  });
+  const seatsMutation = useMutation({
+    mutationFn: ({ routeOfferId, availableSeats }: { routeOfferId: number; availableSeats: number }) =>
+      updateRouteSeats(routeOfferId, availableSeats),
+    onMutate: async ({ routeOfferId, availableSeats }) => {
+      await queryClient.cancelQueries({ queryKey: ['transport', 'driver-routes'] });
+      const prev = queryClient.getQueryData<RouteOfferResponse[]>(['transport', 'driver-routes']);
+      queryClient.setQueryData<RouteOfferResponse[]>(['transport', 'driver-routes'], (old) =>
+        old?.map((r) => (r.id === routeOfferId ? { ...r, availableSeats } : r)));
+      return { prev };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(['transport', 'driver-routes'], ctx.prev);
+    },
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['transport', 'driver-routes'] });
+    },
+  });
+  const acceptIntentMutation = useMutation({
+    mutationFn: acceptIntent,
+    onSuccess: async (_data, intentId) => {
+      setIntents((prev) => prev.filter((i) => i.intentId !== intentId));
+      setMessage('Yolcu kabul edildi, rotaya eklendi.');
+      await queryClient.invalidateQueries({ queryKey: ['transport'] });
+    },
+    onError: () => setMessage('Yolcu eklenemedi (rota uygun değil veya zaten ekli).'),
   });
 
   function handleGoogleOpen() {
@@ -1843,7 +2258,7 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
       destinationLatitude: endpoints.destination.latitude,
       destinationLongitude: endpoints.destination.longitude,
       destinationName: endpoints.destinationName,
-      availableSeats: driverProfile?.seatCount ?? selectedRoute?.availableSeats ?? 4,
+      availableSeats: effectiveSeats,
       companyOnly: mode === 'corporate',
     };
   }
@@ -1883,7 +2298,7 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
     const payload: RouteOfferCreatePayload = {
       ...candidatePayload,
       departureTime: localDateTimeValue(),
-      availableSeats: driverProfile?.seatCount ?? selectedRoute?.availableSeats ?? 4,
+      availableSeats: effectiveSeats,
       companyOnly: mode === 'corporate',
       notes: endpoints.note,
       selectedCandidateKey: candidate.candidateKey,
@@ -1908,444 +2323,172 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
     commuteLocationMutation.mutate(payload);
   }
 
+  // ── UI state derivation ──────────────────────────────────────────────────
+  const showRouteSelection = !hasActiveTrip &&
+    (routeCandidates.length > 0 || routeCandidatesMutation.isPending);
+
+  const homeWorkMarkers = useMemo<DriverLiveMapMarker[]>(() => {
+    const arr: DriverLiveMapMarker[] = [];
+    if (homeLocation) arr.push({ id: 'Ev', point: { latitude: homeLocation.latitude, longitude: homeLocation.longitude }, color: '#445E91', label: 'E' });
+    if (workLocation) arr.push({ id: 'İş', point: { latitude: workLocation.latitude, longitude: workLocation.longitude }, color: '#7A8B76', label: 'İ' });
+    return arr;
+  }, [homeLocation?.latitude, homeLocation?.longitude, workLocation?.latitude, workLocation?.longitude]);
+
+  const idleCenter = useMemo<LatLng>(() => {
+    if (homeLocation && workLocation) {
+      return {
+        latitude: (homeLocation.latitude + workLocation.latitude) / 2,
+        longitude: (homeLocation.longitude + workLocation.longitude) / 2,
+      };
+    }
+    if (homeLocation) return { latitude: homeLocation.latitude, longitude: homeLocation.longitude };
+    if (workLocation) return { latitude: workLocation.latitude, longitude: workLocation.longitude };
+    return defaultCommutePickerCenter;
+  }, [homeLocation?.latitude, homeLocation?.longitude, workLocation?.latitude, workLocation?.longitude]);
+
+  const pendingPickupPoint = useMemo<LatLng | null>(() => (
+    focusedPendingRequest
+      ? { latitude: focusedPendingRequest.originLatitude, longitude: focusedPendingRequest.originLongitude }
+      : null
+  ), [focusedPendingRequest?.id]);
+
   return (
-    <div className="pb-24">
-      <section className="overflow-hidden rounded-[34px] border border-[var(--kenar)] bg-[var(--kart)] shadow-xl shadow-black/10">
-        <div className="relative border-b border-[var(--kenar)] bg-[var(--kart)]">
-          <MiniRouteMap
-            route={selectedRoute ?? undefined}
-            requests={approvedRequests}
-            candidate={driverState === 'trip' && routeCandidates.length > 0 ? selectedCandidate ?? undefined : undefined}
-          />
-        </div>
+    <>
+      {/* Konum seçici overlay — her zaman üstte */}
+      {pickerTarget && (
+        <DriverCommuteLocationPicker
+          target={pickerTarget}
+          initialLocation={pickerTarget === 'home' ? homeLocation : workLocation}
+          saving={commuteLocationMutation.isPending}
+          onCancel={() => setPickerTarget(null)}
+          onSave={(location) => handleSaveCommuteLocation(pickerTarget, location)}
+        />
+      )}
 
-        {driverState === 'trip' ? (
-          <div className="flex items-center gap-3 border-b border-[var(--kenar)] bg-[var(--kart)] px-4 py-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-[var(--kiremit)] text-white">
-              OK
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-[var(--baslik)]">
-                Surus devam ediyor
-              </p>
-              <p className="mt-0.5 text-xs text-[var(--altmetin)]">
-                {`${metersLabel(focusedApprovedRequest?.destinationWalkMeters)} hedefe kalan yaya mesafesi`}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-lg font-semibold text-[var(--baslik)]">
-                {minutesLabel(selectedRoute?.routeDurationSeconds)}
-              </p>
-              <p className="text-[10px] text-[var(--altmetin)]">tahmini</p>
-            </div>
-          </div>
-        ) : null}
+      {/* Sürüş özeti */}
+      {!pickerTarget && tripSummary && (
+        <TripSummaryScreen
+          passengers={tripSummary.passengers}
+          points={tripSummary.points}
+          km={tripSummary.km}
+          onDone={() => setTripSummary(null)}
+        />
+      )}
 
-        <div className="flex border-b border-[var(--kenar)] bg-[var(--kart)] px-4 pt-3">
-          {[
-            { id: 'request', label: 'Talep' },
-            { id: 'stops', label: 'Duraklar' },
-            { id: 'trip', label: 'Surus' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setDriverState(tab.id as DriverPanelState)}
-              className={`flex-1 border-b-2 px-2 pb-3 text-center text-xs font-semibold transition ${
-                driverState === tab.id
-                  ? 'border-[var(--kiremit)] text-[var(--baslik)]'
-                  : 'border-transparent text-[var(--altmetin)]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+      {/* Durum 3: Aktif sürüş */}
+      {!pickerTarget && !tripSummary && hasActiveTrip && selectedRoute && (
+        <DriverActiveTripScreen
+          mapSlot={(
+            <DriverLiveMap
+              route={selectedRoute}
+              requests={approvedRequests}
+              pendingPickup={pendingPickupPoint}
+              intents={intents}
+              liveLocation
+              publishTripId={selectedRoute.activeTripId ?? undefined}
+            />
+          )}
+          route={selectedRoute}
+          approvedRequests={approvedRequests}
+          pendingRequest={focusedPendingRequest}
+          pendingCount={pendingRequests.length}
+          intents={intents}
+          rewardPoints={rewardPoints}
+          seatCount={selectedRoute.availableSeats ?? effectiveSeats}
+          handsFree={handsFree}
+          endingTrip={endMutation.isPending}
+          statusLoading={statusMutation.isPending}
+          seatSaving={seatsMutation.isPending}
+          sheetState={sheetState}
+          onSheetStateChange={setSheetState}
+          onAccept={(id) => { statusMutation.mutate({ requestId: id, status: 'APPROVED' }); setSheetState('peek'); }}
+          onReject={(id) => { statusMutation.mutate({ requestId: id, status: 'REJECTED' }); setSheetState('peek'); }}
+          onCancelStop={(id) => statusMutation.mutate({ requestId: id, status: 'CANCELLED' })}
+          onAcceptIntent={(intentId) => acceptIntentMutation.mutate(intentId)}
+          onDismissIntent={(intentId) => setIntents((prev) => prev.filter((i) => i.intentId !== intentId))}
+          onSeatChange={(n) => { if (selectedRoute) seatsMutation.mutate({ routeOfferId: selectedRoute.id, availableSeats: n }); }}
+          onNavigate={handleGoogleOpen}
+          onEndTrip={() => selectedRoute && endMutation.mutate(selectedRoute.id)}
+          onToggleHandsFree={() => setHandsFree((p) => !p)}
+        />
+      )}
 
-        <div className="space-y-3 p-4">
-          {routesQuery.isLoading ? (
-            <div className="rounded-[18px] border border-[var(--kenar)] bg-white/35 p-4 text-sm text-[var(--altmetin)]">
-              Surucu rotalari yukleniyor...
-            </div>
-          ) : null}
+      {/* Durum 2: Rota seçimi */}
+      {!pickerTarget && !tripSummary && !hasActiveTrip && showRouteSelection && (
+        <DriverRouteSelectionScreen
+          mapSlot={(
+            <DriverLiveMap
+              candidate={selectedCandidate ?? undefined}
+              fallbackCenter={routeDraft.origin}
+            />
+          )}
+          candidates={routeCandidates}
+          selectedKey={selectedCandidateKey}
+          direction={selectedCommuteDirection}
+          rewardPoints={rewardPoints}
+          seatCount={effectiveSeats}
+          loading={routeCandidatesMutation.isPending}
+          saving={createRouteMutation.isPending}
+          onSelect={(candidate) => setSelectedCandidateKey(candidate.candidateKey)}
+          onSeatChange={(n) => setTripSeats(n)}
+          onConfirm={() => handleSaveRoute()}
+          onBack={() => {
+            setRouteCandidates([]);
+            setSelectedCandidateKey(null);
+          }}
+        />
+      )}
 
-          {!routesQuery.isLoading && routes.length === 0 ? (
-            <div className="rounded-[18px] border border-[var(--kenar)] bg-white/35 p-4">
-              <h2 className="text-base font-semibold text-[var(--baslik)]">Kayitli rota yok</h2>
-              <p className="mt-1 text-sm text-[var(--altmetin)]">
-                Haritadan secilen rota burada gorunecek.
-              </p>
-            </div>
-          ) : null}
-
-          {message ? (
-            <div className="rounded-[16px] border border-[var(--adacayi)]/35 bg-[rgba(122,139,118,0.12)] px-4 py-3 text-sm text-[var(--baslik)]">
-              {message}
-            </div>
-          ) : null}
-
-          {selectedRoute?.activeForPassengers && notificationPermission === 'default' ? (
-            <button
-              type="button"
-              onClick={handleEnableNotifications}
-              className="w-full rounded-[16px] border border-[var(--kenar)] bg-white/45 px-4 py-3 text-sm font-semibold text-[var(--baslik)]"
-            >
-              Google Maps acikken yolcu bildirimi al
-            </button>
-          ) : null}
-
-          {driverState === 'request' ? (
-            <>
-              {focusedPendingRequest ? (
-                <article className="rounded-[20px] border border-[var(--kenar)] bg-white/35 p-4">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--corp-accent),var(--adacayi))] text-sm font-semibold text-white">
-                      {initials(focusedPendingRequest.passengerName)}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h2 className="text-base font-semibold text-[var(--baslik)]">
-                        {focusedPendingRequest.passengerName}
-                      </h2>
-                      <p className="mt-0.5 text-xs text-[var(--altmetin)]">
-                        {qualityLabel(focusedPendingRequest.matchQuality)} eslesme
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xl font-semibold text-[var(--adacayi)]">+{rewardPoints}</p>
-                      <p className="text-[10px] text-[var(--altmetin)]">puan</p>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 space-y-3">
-                    <div className="flex gap-3">
-                      <div className="flex flex-col items-center pt-1">
-                        <span className="h-3 w-3 rounded-full bg-[var(--kiremit)]" />
-                        <span className="my-1 w-px flex-1 bg-[var(--kenar)]" />
-                        <span className="h-3 w-3 rounded-full bg-[var(--adacayi)]" />
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-3">
-                        <div>
-                          <p className="text-[11px] text-[var(--altmetin)]">Sanal durak</p>
-                          <p className="text-sm font-semibold text-[var(--baslik)]">
-                            {focusedPendingRequest.originStopName}
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-[var(--altmetin)]">
-                            Binise {metersLabel(focusedPendingRequest.pickupWalkMeters)}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-[11px] text-[var(--altmetin)]">Inis noktasi</p>
-                          <p className="text-sm font-semibold text-[var(--baslik)]">
-                            {focusedPendingRequest.destinationStopName}
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-[var(--altmetin)]">
-                            Hedefe {metersLabel(focusedPendingRequest.destinationWalkMeters)}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              ) : (
-                <div className="rounded-[18px] border border-[var(--kenar)] bg-white/35 p-4 text-sm text-[var(--altmetin)]">
-                  Secili rota icin bekleyen talep yok.
-                </div>
-              )}
-
-              <div className="grid grid-cols-3 gap-2">
-                <div className="rounded-[16px] bg-white/35 p-3 text-center">
-                  <p className="text-base font-semibold text-[var(--baslik)]">{pendingRequests.length}</p>
-                  <p className="text-[10px] text-[var(--altmetin)]">Bekleyen</p>
-                </div>
-                <div className="rounded-[16px] bg-white/35 p-3 text-center">
-                  <p className="text-base font-semibold text-[var(--baslik)]">{approvedRequests.length}</p>
-                  <p className="text-[10px] text-[var(--altmetin)]">Onayli</p>
-                </div>
-                <div className="rounded-[16px] bg-white/35 p-3 text-center">
-                  <p className="text-base font-semibold text-[var(--baslik)]">{metersLabel(selectedRoute?.routeDistanceMeters)}</p>
-                  <p className="text-[10px] text-[var(--altmetin)]">Rota</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  disabled={!focusedPendingRequest || statusMutation.isPending}
-                  onClick={() => focusedPendingRequest
-                    && statusMutation.mutate({ requestId: focusedPendingRequest.id, status: 'APPROVED' })}
-                  className="rounded-[16px] bg-[var(--kiremit)] px-4 py-3 text-sm font-semibold text-white disabled:opacity-45"
-                >
-                  Kabul et
-                </button>
-                <button
-                  type="button"
-                  disabled={!focusedPendingRequest || statusMutation.isPending}
-                  onClick={() => focusedPendingRequest
-                    && statusMutation.mutate({ requestId: focusedPendingRequest.id, status: 'REJECTED' })}
-                  className="rounded-[16px] border border-[var(--kenar)] bg-white/35 px-4 py-3 text-sm font-semibold text-[var(--altmetin)] disabled:opacity-45"
-                >
-                  Reddet
-                </button>
-              </div>
-            </>
-          ) : null}
-
-          {driverState === 'stops' ? (
-            <>
-              {approvedRequests.length > 0 ? (
-                <div className="rounded-[20px] border border-[var(--kenar)] bg-white/35 p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--altmetin)]">Onayli duraklar</p>
-                      <h2 className="mt-1 text-base font-semibold text-[var(--baslik)]">
-                        {approvedRequests.length} waypoint
-                      </h2>
-                    </div>
-                    <span className="rounded-full border border-[var(--kiremit)]/30 bg-[rgba(217,108,74,0.12)] px-3 py-1 text-[11px] font-semibold text-[var(--kiremit)]">
-                      Rota uzeri
-                    </span>
-                  </div>
-
-                  <div className="mt-4 divide-y divide-[var(--kenar)]">
-                    {sortedApprovedRequests(approvedRequests)
-                      .map((request, index) => (
-                        <div key={request.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-white bg-[var(--kiremit)] text-xs font-bold text-white shadow-sm">
-                            {index + 1}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-semibold text-[var(--baslik)]">
-                              Durak {index + 1} · {request.originStopName}
-                            </p>
-                            <p className="mt-0.5 text-xs text-[var(--altmetin)]">
-                              {request.passengerName}
-                            </p>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-2">
-                            <span className="rounded-full bg-[var(--kart)] px-3 py-1 text-[11px] font-semibold text-[var(--altmetin)]">
-                              {stopDistanceLabel(request.pickupWalkMeters)}
-                            </span>
-                            <button
-                              type="button"
-                              disabled={statusMutation.isPending}
-                              onClick={() => statusMutation.mutate({ requestId: request.id, status: 'CANCELLED' })}
-                              className="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-[11px] font-semibold text-red-700 disabled:opacity-45"
-                            >
-                              Iptal
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-[18px] border border-[var(--kenar)] bg-white/35 p-4 text-sm text-[var(--altmetin)]">
-                  Onayli durak yok.
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={handleGoogleOpen}
-                  disabled={approvedRequests.length === 0}
-                  className="rounded-[16px] border border-[var(--adacayi)]/35 bg-[rgba(122,139,118,0.12)] px-4 py-3 text-sm font-semibold text-[var(--baslik)] disabled:opacity-45"
-                >
-                  Google Maps
-                </button>
-                <button
-                  type="button"
-                  disabled={approvedRequests.length === 0}
-                  onClick={() => setDriverState('trip')}
-                  className="rounded-[16px] bg-[var(--kiremit)] px-4 py-3 text-sm font-semibold text-white disabled:opacity-45"
-                >
-                  Suruse gec
-                </button>
-              </div>
-            </>
-          ) : null}
-
-          {driverState === 'trip' ? (
-            <>
-              <div className="rounded-[20px] border border-[var(--kenar)] bg-white/35 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--altmetin)]">Surus</p>
-                    <h2 className="mt-1 text-base font-semibold text-[var(--baslik)]">
-                      {selectedRoute?.activeForPassengers ? 'Surus devam ediyor' : 'Ev / is rotasi'}
-                    </h2>
-                    <p className="mt-1 text-xs text-[var(--altmetin)]">
-                      {selectedRoute ? routeName(selectedRoute) : 'Ise git veya Eve git ile rota sec.'}
-                    </p>
-                  </div>
-                  <div className="rounded-[14px] border border-[var(--adacayi)]/35 bg-[rgba(122,139,118,0.12)] px-3 py-2 text-right">
-                    <p className="text-[10px] uppercase tracking-[0.14em] text-[var(--adacayi)]">Puan</p>
-                    <p className="text-base font-semibold text-[var(--baslik)]">
-                      {pointsLabel(profile?.driverRewardPointBalance)}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-[var(--kenar)]">
-                  <div className="h-full w-[42%] rounded-full bg-[var(--kiremit)]" />
-                </div>
-                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-[14px] bg-[var(--kart)] p-3">
-                    <p className="text-sm font-semibold text-[var(--baslik)]">
-                      {metersLabel(focusedApprovedRequest?.destinationWalkMeters)}
-                    </p>
-                    <p className="text-[10px] text-[var(--altmetin)]">Hedefe</p>
-                  </div>
-                  <div className="rounded-[14px] bg-[var(--kart)] p-3">
-                    <p className="text-sm font-semibold text-[var(--baslik)]">
-                      {minutesLabel(selectedRoute?.routeDurationSeconds)}
-                    </p>
-                    <p className="text-[10px] text-[var(--altmetin)]">Sure</p>
-                  </div>
-                  <div className="rounded-[14px] bg-[var(--kart)] p-3">
-                    <p className="text-sm font-semibold text-[var(--adacayi)]">+{rewardPoints}</p>
-                    <p className="text-[10px] text-[var(--altmetin)]">Puan</p>
-                  </div>
-                </div>
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleLoadCandidates('toWork')}
-                    disabled={!commuteReady || routeCandidatesMutation.isPending}
-                    className="rounded-[16px] bg-[var(--kiremit)] px-4 py-3 text-sm font-semibold text-white disabled:opacity-45"
-                  >
-                    {routeCandidatesMutation.isPending && selectedCommuteDirection === 'toWork'
-                      ? 'Hesaplaniyor'
-                      : 'Ise git'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleLoadCandidates('toHome')}
-                    disabled={!commuteReady || routeCandidatesMutation.isPending}
-                    className="rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] px-4 py-3 text-sm font-semibold text-[var(--baslik)] disabled:opacity-45"
-                  >
-                    {routeCandidatesMutation.isPending && selectedCommuteDirection === 'toHome'
-                      ? 'Hesaplaniyor'
-                      : 'Eve git'}
-                  </button>
-                </div>
-              </div>
-
-              <div className="rounded-[20px] border border-[var(--kenar)] bg-white/35 p-4">
-                <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--altmetin)]">Konumlar</p>
-                <div className="mt-3 grid gap-2">
-                  {([
-                    ['home', 'Ev', homeLocation],
-                    ['work', 'Is', workLocation],
-                  ] as const).map(([target, label, location]) => (
-                    <div
-                      key={target}
-                      className="flex items-center justify-between gap-3 rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] px-4 py-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[var(--baslik)]">{label}</p>
-                        <p className="mt-0.5 truncate text-xs text-[var(--altmetin)]">
-                          {location?.address ?? 'Konum secilmedi'}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setPickerTarget(target)}
-                        className="shrink-0 rounded-full border border-[var(--kenar)] bg-white/45 px-3 py-1 text-[11px] font-semibold text-[var(--baslik)]"
-                      >
-                        Sec
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {routeCandidates.length > 0 ? (
-                <div className="space-y-2">
-                  {routeCandidates.map((candidate, index) => {
-                    const selected = selectedCandidate?.candidateKey === candidate.candidateKey;
-                    return (
-                      <button
-                        key={candidate.candidateKey}
-                        type="button"
-                        disabled={createRouteMutation.isPending}
-                        onClick={() => {
-                          setSelectedCandidateKey(candidate.candidateKey);
-                          handleSaveRoute(candidate);
-                        }}
-                        className={`w-full rounded-[18px] border px-4 py-3 text-left transition ${
-                          selected
-                            ? 'border-[var(--kiremit)] bg-[rgba(217,108,74,0.10)]'
-                            : 'border-[var(--kenar)] bg-white/35'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="text-sm font-semibold text-[var(--baslik)]">Rota {index + 1}</p>
-                            <p className="mt-1 text-xs text-[var(--altmetin)]">
-                              {candidate.coveredStopCount} sanal duraktan geciyor
-                            </p>
-                          </div>
-                          <span className="rounded-full bg-[var(--kart)] px-3 py-1 text-[11px] font-semibold text-[var(--baslik)]">
-                            Sec
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : null}
-
-              {selectedRoute?.activeForPassengers ? (
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={handleGoogleOpen}
-                    className="rounded-[16px] border border-[var(--adacayi)]/35 bg-[rgba(122,139,118,0.12)] px-4 py-3 text-sm font-semibold text-[var(--baslik)]"
-                  >
-                    Google Maps
-                  </button>
-                  <button
-                    type="button"
-                    disabled={endMutation.isPending}
-                    onClick={() => selectedRoute && endMutation.mutate(selectedRoute.id)}
-                    className="rounded-[16px] border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 disabled:opacity-45"
-                  >
-                    Surusu bitir
-                  </button>
-                </div>
-              ) : null}
-
-              {pickerTarget ? (
-                <DriverCommuteLocationPicker
-                  target={pickerTarget}
-                  initialLocation={pickerTarget === 'home' ? homeLocation : workLocation}
-                  saving={commuteLocationMutation.isPending}
-                  onCancel={() => setPickerTarget(null)}
-                  onSave={(location) => handleSaveCommuteLocation(pickerTarget, location)}
-                />
-              ) : null}
-            </>
-          ) : null}
-
-        </div>
-      </section>
-
-      {mode === 'corporate' ? (
-        <p className="mt-4 text-center text-xs text-[var(--altmetin)]">
-          Sirket modunda yalnizca sirket rotalari ve sirket uyelerinin talepleri gosterilir.
-        </p>
-      ) : null}
-    </div>
+      {/* Durum 1: Boşta */}
+      {!pickerTarget && !tripSummary && !hasActiveTrip && !showRouteSelection && (
+        <DriverIdleScreen
+          mapSlot={(
+            <DriverLiveMap
+              markers={homeWorkMarkers}
+              fallbackCenter={idleCenter}
+              liveLocation
+            />
+          )}
+          homeLocation={homeLocation}
+          workLocation={workLocation}
+          commuteReady={commuteReady}
+          totalPoints={profile?.driverRewardPointBalance ?? 0}
+          candidatesLoading={routeCandidatesMutation.isPending}
+          selectedDirection={selectedCommuteDirection}
+          onGoToWork={() => handleLoadCandidates('toWork')}
+          onGoHome={() => handleLoadCandidates('toHome')}
+          onEditLocation={(t) => setPickerTarget(t)}
+        />
+      )}
+    </>
   );
 }
 
 function PassengerTransportView({ mode }: { mode: AppMode }) {
   const queryClient = useQueryClient();
-  const [pickup, setPickup] = useState<LatLng>(savedPassengerStops[0].point);
+  const [pickup, setPickup] = useState<LatLng>(() => {
+    try {
+      const raw = localStorage.getItem('savedVirtualStop');
+      if (raw) {
+        const stop = JSON.parse(raw) as VirtualStopResponse;
+        if (stop.latitude && stop.longitude) {
+          return { latitude: stop.latitude, longitude: stop.longitude };
+        }
+      }
+    } catch { /* ignore */ }
+    return savedPassengerStops[0].point;
+  });
   const [destination, setDestination] = useState<LatLng>(savedPassengerStops[1].point);
   const [activePin, setActivePin] = useState<PassengerPin>('pickup');
   const [selectedRouteOfferId, setSelectedRouteOfferId] = useState<number | null>(null);
-  const [savedVirtualStop, setSavedVirtualStop] = useState<VirtualStopResponse | null>(null);
+  const [savedVirtualStop, setSavedVirtualStop] = useState<VirtualStopResponse | null>(() => {
+    try {
+      const raw = localStorage.getItem('savedVirtualStop');
+      return raw ? (JSON.parse(raw) as VirtualStopResponse) : null;
+    } catch {
+      return null;
+    }
+  });
   const [matchedPickup, setMatchedPickup] = useState<LatLng | null>(null);
   const [matchedDestination, setMatchedDestination] = useState<LatLng | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -2379,6 +2522,7 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
     onSuccess: (stop) => {
       const stopPoint = { latitude: stop.latitude, longitude: stop.longitude };
       setSavedVirtualStop(stop);
+      localStorage.setItem('savedVirtualStop', JSON.stringify(stop));
       setPickup(stopPoint);
       setMessage('Sanal durak kaydedildi. Aktif suruculer olculuyor.');
       matchRoutesFromPickup(stopPoint);
@@ -2408,6 +2552,7 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
     if (pin === 'pickup') {
       setPickup(point);
       setSavedVirtualStop(null);
+      localStorage.removeItem('savedVirtualStop');
     } else {
       setDestination(point);
     }
@@ -2426,6 +2571,15 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
       destinationLongitude: destination.longitude,
       requestedSeats: 1,
     });
+    // Best-effort: niyeti yayınla → o anda aktif sürüşteki yakın sürücülere
+    // "yakında yolcu" push'u gider (dinamik eşleştirme). UI'yı bloklamaz.
+    void createIntent({
+      pickupLatitude: pickupPoint.latitude,
+      pickupLongitude: pickupPoint.longitude,
+      dropoffLatitude: destination.latitude,
+      dropoffLongitude: destination.longitude,
+      context,
+    }).catch(() => { /* niyet best-effort; hatayı yut */ });
   }
 
   function handleSaveVirtualStopAndMatch() {
@@ -2469,6 +2623,35 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
     [matches],
   );
 
+  // Eşleşilen aktif sürüşün canlı konumunu dinle (sürücü nerede)
+  const [driverLocation, setDriverLocation] = useState<LatLng | null>(null);
+  const trackedTripId = bestMatch?.activeTripId ?? null;
+  useEffect(() => {
+    if (!trackedTripId) { setDriverLocation(null); return; }
+    const client = getStompClient();
+    let sub: { unsubscribe: () => void } | undefined;
+    let cancelled = false;
+    const doSub = () => {
+      if (cancelled || sub) return;
+      try {
+        sub = client.subscribe(`/topic/trip/${trackedTripId}/location`, (frame) => {
+          try {
+            const loc = JSON.parse(frame.body) as { latitude: number; longitude: number };
+            setDriverLocation({ latitude: loc.latitude, longitude: loc.longitude });
+          } catch { /* gövde parse edilemedi */ }
+        });
+      } catch { /* henüz bağlı değil — onConnect ile denenecek */ }
+    };
+    const prevOnConnect = client.onConnect;
+    client.onConnect = (f) => { prevOnConnect?.(f); doSub(); };
+    if (client.connected) doSub(); else if (!client.active) client.activate();
+    return () => {
+      cancelled = true;
+      client.onConnect = prevOnConnect ?? (() => {});
+      try { sub?.unsubscribe(); } catch { /* yoksay */ }
+    };
+  }, [trackedTripId]);
+
   return (
     <div className="space-y-4 pb-24">
       <PassengerDragMap
@@ -2476,6 +2659,7 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
         destination={destination}
         activePin={activePin}
         match={bestMatch}
+        driverLocation={driverLocation}
         onChange={handlePinChange}
       />
 

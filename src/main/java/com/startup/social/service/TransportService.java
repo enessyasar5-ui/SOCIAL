@@ -3,6 +3,7 @@ package com.startup.social.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.startup.social.dto.PassengerIntentNotificationDTO;
 import com.startup.social.dto.RideRequestCreateRequestDTO;
 import com.startup.social.dto.RideRequestResponseDTO;
 import com.startup.social.dto.RouteCandidateRequestDTO;
@@ -41,6 +42,7 @@ import com.startup.social.repository.StopSuggestionRepository;
 import com.startup.social.repository.SubscriptionRepository;
 import com.startup.social.repository.TripSessionRepository;
 import com.startup.social.repository.VirtualStopRepository;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
@@ -86,6 +88,8 @@ public class TransportService {
     private final RouteGeometryService routeGeometryService;
     private final RoadSnapService roadSnapService;
     private final ObjectMapper objectMapper;
+    private final SimpMessagingTemplate messagingTemplate;
+    private final PassengerIntentService passengerIntentService;
 
     public TransportService(VirtualStopRepository virtualStopRepository,
                             StopSuggestionRepository stopSuggestionRepository,
@@ -99,7 +103,9 @@ public class TransportService {
                             DriverPointService driverPointService,
                             RouteGeometryService routeGeometryService,
                             RoadSnapService roadSnapService,
-                            ObjectMapper objectMapper) {
+                            ObjectMapper objectMapper,
+                            SimpMessagingTemplate messagingTemplate,
+                            PassengerIntentService passengerIntentService) {
         this.virtualStopRepository = virtualStopRepository;
         this.stopSuggestionRepository = stopSuggestionRepository;
         this.routeOfferRepository = routeOfferRepository;
@@ -113,6 +119,8 @@ public class TransportService {
         this.routeGeometryService = routeGeometryService;
         this.roadSnapService = roadSnapService;
         this.objectMapper = objectMapper;
+        this.messagingTemplate = messagingTemplate;
+        this.passengerIntentService = passengerIntentService;
     }
 
     @Transactional(readOnly = true)
@@ -147,6 +155,7 @@ public class TransportService {
             throw new IllegalArgumentException("Latitude and longitude are required");
         }
 
+        RouteOffer targetRoute = null;
         if (request.getRouteOfferId() != null) {
             RouteOffer routeOffer = routeOfferRepository.findById(request.getRouteOfferId())
                     .orElseThrow(() -> new IllegalArgumentException("Route offer not found with id: " + request.getRouteOfferId()));
@@ -158,6 +167,7 @@ public class TransportService {
                     throw new IllegalStateException("This company ride belongs to a different company");
                 }
             }
+            targetRoute = routeOffer;
         }
 
         StopSuggestion suggestion = new StopSuggestion();
@@ -179,8 +189,79 @@ public class TransportService {
         virtualStop.setActive(true);
         virtualStop.setTemporaryStop(true);
         virtualStop.setCreatedBy(user);
-        return toStopResponse(virtualStopRepository.save(virtualStop));
+        VirtualStop saved = virtualStopRepository.save(virtualStop);
+
+        pushPassengerIntentToNearbyDrivers(user, saved, targetRoute, request.getLatitude(), request.getLongitude());
+
+        return toStopResponse(saved);
     }
+
+    private void pushPassengerIntentToNearbyDrivers(User passenger,
+                                                     VirtualStop stop,
+                                                     RouteOffer targetRoute,
+                                                     double lat,
+                                                     double lng) {
+        List<TripSession> activeSessions = tripSessionRepository
+                .findAllByStatusOrderByStartedAtDesc(TripSessionStatus.STARTED);
+
+        for (TripSession session : activeSessions) {
+            RouteOffer route = session.getRouteOffer();
+            if (route == null || route.getDriver() == null) continue;
+
+            // If passenger specified a route, only notify that driver
+            if (targetRoute != null && !route.getId().equals(targetRoute.getId())) continue;
+
+            int distanceMeters = nearestDistanceToRoute(lat, lng, route);
+            if (distanceMeters > PASSENGER_INTENT_NOTIFY_RADIUS_METERS) continue;
+
+            PassengerIntentNotificationDTO notification = new PassengerIntentNotificationDTO();
+            notification.setPassengerId(passenger.getId());
+            notification.setPassengerName(passenger.getFullName());
+            notification.setVirtualStopId(stop.getId());
+            notification.setStopName(stop.getName());
+            notification.setStopLatitude(lat);
+            notification.setStopLongitude(lng);
+            notification.setRouteOfferId(route.getId());
+            notification.setRouteOriginName(route.getOriginStop() != null ? route.getOriginStop().getName() : "");
+            notification.setRouteDestinationName(route.getDestinationStop() != null ? route.getDestinationStop().getName() : "");
+            notification.setDistanceMeters(distanceMeters);
+
+            messagingTemplate.convertAndSend(
+                    "/topic/driver/" + route.getDriver().getId() + "/passenger-intents",
+                    notification
+            );
+        }
+    }
+
+    // Haversine: degrees → meters
+    private static int haversineMeters(double lat1, double lng1, double lat2, double lng2) {
+        final double R = 6_371_000;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLng = Math.toRadians(lng2 - lng1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        return (int) (R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    private int nearestDistanceToRoute(double lat, double lng, RouteOffer route) {
+        int best = haversineMeters(lat, lng, route.getOriginStop().getLatitude(), route.getOriginStop().getLongitude());
+        best = Math.min(best, haversineMeters(lat, lng, route.getDestinationStop().getLatitude(), route.getDestinationStop().getLongitude()));
+
+        if (route.getRoutePathJson() != null) {
+            try {
+                List<RouteGeometryPointDTO> path = objectMapper.readValue(
+                        route.getRoutePathJson(),
+                        new com.fasterxml.jackson.core.type.TypeReference<List<RouteGeometryPointDTO>>() {});
+                for (RouteGeometryPointDTO pt : path) {
+                    best = Math.min(best, haversineMeters(lat, lng, pt.getLatitude(), pt.getLongitude()));
+                }
+            } catch (Exception ignored) {}
+        }
+        return best;
+    }
+
+    private static final int PASSENGER_INTENT_NOTIFY_RADIUS_METERS = 2_000;
 
     @Transactional
     public List<RouteOfferResponseDTO> listRouteOffers(ContextType context,
@@ -330,7 +411,12 @@ public class TransportService {
         tripSession.setDriver(user);
         tripSession.setStatus(TripSessionStatus.STARTED);
         tripSession.setStartedAt(LocalDateTime.now());
-        return toTripSessionResponse(tripSessionRepository.save(tripSession));
+        TripSession saved = tripSessionRepository.save(tripSession);
+
+        // Havuzdaki yolcu niyetlerini bu rota ile eşleştir ve snap uygula
+        passengerIntentService.matchIntentsOnTripStart(saved);
+
+        return toTripSessionResponse(saved);
     }
 
     @Transactional
@@ -442,7 +528,17 @@ public class TransportService {
 
         return buildRouteCandidates(context, membership, originStop, destinationStop)
                 .stream()
-                .map(this::toRouteCandidateResponse)
+                .map(candidate -> {
+                    RouteCandidateResponseDTO dto = toRouteCandidateResponse(candidate);
+                    List<RouteGeometryPointDTO> path = (candidate.geometry() != null && candidate.geometry().routePath() != null)
+                            ? candidate.geometry().routePath() : List.of();
+                    dto.setNearbyIntentCount(passengerIntentService.countNearbyIntents(
+                            context,
+                            path,
+                            originStop.getLatitude(), originStop.getLongitude(),
+                            destinationStop.getLatitude(), destinationStop.getLongitude()));
+                    return dto;
+                })
                 .toList();
     }
 

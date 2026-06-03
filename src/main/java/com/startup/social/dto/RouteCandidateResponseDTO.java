@@ -19,4 +19,6 @@ public class RouteCandidateResponseDTO {
     private List<Long> coveredStopIds;
     private List<String> coveredStopNames;
     private String warning;
+    // How many OPEN passenger intents fall within this candidate's route corridor
+    private int nearbyIntentCount;
 }

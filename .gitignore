@@ -5,3 +5,12 @@ target/
 build/
 out/
 cmake-build-*/
+
+# Local environment files (secrets) — .env.example stays tracked
+.env
+.env.local
+frontend/.env
+frontend/.env.local
+
+# Runtime logs
+*.log
