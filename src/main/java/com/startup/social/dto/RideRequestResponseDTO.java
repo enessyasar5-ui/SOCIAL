@@ -18,6 +18,10 @@ public class RideRequestResponseDTO {
     private String passengerName;
     private String status;
     private String driverName;
+    private String driverPlateNumber;
+    private String driverVehicleType;
+    private String driverVehicleBrandModel;
+    private String driverVehicleColor;
     private Long originStopId;
     private String originStopName;
     private Double originLatitude;

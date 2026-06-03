@@ -38,6 +38,43 @@ public class User {
     @Column(nullable = false)
     private ContextType activeContext = ContextType.INDIVIDUAL;
 
+    // Yolcu ev/iş kısayolları (sürücü commute'undan bağımsız; sürücü olmayan kullanıcılar için)
+    @Column
+    private String homeAddress;
+
+    @Column
+    private String homePlaceId;
+
+    @Column
+    private Double homeLatitude;
+
+    @Column
+    private Double homeLongitude;
+
+    @Column
+    private Double homeSnappedLatitude;
+
+    @Column
+    private Double homeSnappedLongitude;
+
+    @Column
+    private String workAddress;
+
+    @Column
+    private String workPlaceId;
+
+    @Column
+    private Double workLatitude;
+
+    @Column
+    private Double workLongitude;
+
+    @Column
+    private Double workSnappedLatitude;
+
+    @Column
+    private Double workSnappedLongitude;
+
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Reservation> reservations = new ArrayList<>();
 

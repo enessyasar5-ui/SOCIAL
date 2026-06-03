@@ -21,4 +21,16 @@ public class MeResponseDTO {
     private int driverRewardPointBalance;
     private int driverRewardPointsPerPassenger;
     private String subscriptionStatus;
+    private String homeAddress;
+    private String homePlaceId;
+    private Double homeLatitude;
+    private Double homeLongitude;
+    private Double homeSnappedLatitude;
+    private Double homeSnappedLongitude;
+    private String workAddress;
+    private String workPlaceId;
+    private Double workLatitude;
+    private Double workLongitude;
+    private Double workSnappedLatitude;
+    private Double workSnappedLongitude;
 }

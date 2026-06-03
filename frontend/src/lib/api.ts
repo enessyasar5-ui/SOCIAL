@@ -101,6 +101,11 @@ export async function updateDriverCommuteLocations(payload: DriverCommuteLocatio
   return data;
 }
 
+export async function updatePassengerCommuteLocations(payload: DriverCommuteLocationPayload) {
+  const { data } = await api.patch<ProfileResponse>('/api/me/commute-locations', payload);
+  return data;
+}
+
 export async function updateContext(mode: AppMode) {
   const { data } = await api.patch<ProfileResponse>('/api/me/context', {
     activeContext: contextMap[mode],

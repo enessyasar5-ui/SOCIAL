@@ -1,5 +1,6 @@
 package com.startup.social.controller;
 
+import com.startup.social.dto.DriverCommuteLocationRequestDTO;
 import com.startup.social.dto.MeResponseDTO;
 import com.startup.social.dto.UpdateContextRequestDTO;
 import com.startup.social.service.UserService;
@@ -24,5 +25,10 @@ public class MeController {
     @PatchMapping("/context")
     public ResponseEntity<MeResponseDTO> updateContext(@RequestBody UpdateContextRequestDTO request) {
         return ResponseEntity.ok(userService.updateContext(request.getActiveContext()));
+    }
+
+    @PatchMapping("/commute-locations")
+    public ResponseEntity<MeResponseDTO> updateCommuteLocations(@RequestBody DriverCommuteLocationRequestDTO request) {
+        return ResponseEntity.ok(userService.updateCommuteLocations(request));
     }
 }

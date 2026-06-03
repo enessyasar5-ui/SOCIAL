@@ -516,13 +516,11 @@ export function DriverActiveTripScreen({
                     </div>
                     <span className="shrink-0 text-[11px] text-[var(--altmetin)]">{activeStops.length} durak</span>
                   </div>
-                  <button type="button" onClick={onNavigate} className="mt-3 w-full rounded-[14px] bg-[var(--corp-accent)] py-3 text-sm font-bold text-white">🧭 Navigasyona aktar</button>
                 </div>
               ) : (
                 <div className="mt-2 rounded-[16px] border border-[var(--kenar)] bg-[var(--zemin)] p-4 text-center">
                   <p className="text-sm text-[var(--altmetin)]">Henüz talep yok</p>
                   <p className="mt-0.5 text-[11px] text-[var(--altmetin)]/70">Rotandan geçen yolcular burada görünecek</p>
-                  <button type="button" onClick={onNavigate} className="mt-3 w-full rounded-[14px] bg-[var(--corp-accent)] py-3 text-sm font-bold text-white">🧭 Navigasyona aktar</button>
                 </div>
               )}
             </section>
@@ -589,9 +587,9 @@ export function DriverActiveTripScreen({
             </div>
 
             <button type="button" onClick={onNavigate} className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-[16px] bg-[var(--corp-accent)] py-3.5 text-sm font-bold text-white">
-              🧭 Navigasyona aktar
+              🧭 Google Maps'te yol tarifini aç
             </button>
-            <p className="mt-1 text-center text-[10px] text-[var(--altmetin)]">Google Maps · CarPlay · Android Auto</p>
+            <p className="mt-1 text-center text-[10px] text-[var(--altmetin)]">Rotayı duraklarla birlikte Google Maps'te açar</p>
 
             <button type="button" disabled={endingTrip} onClick={onEndTrip} className="mt-2.5 w-full rounded-[16px] border border-red-300 bg-red-50 py-3 text-sm font-semibold text-red-700 disabled:opacity-45">
               {endingTrip ? 'Bitiriliyor…' : 'Sürüşü bitir'}

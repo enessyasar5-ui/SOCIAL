@@ -1104,6 +1104,11 @@ public class TransportService {
         matchRequest.setDestinationLongitude(request.getDestinationLongitude());
         matchRequest.setRequestedSeats(requestedSeats);
 
+        // Talep oluştururken de arama (matchRoutes) ile AYNI yürüme eşiğini kullan;
+        // aksi halde geniş yarıçapla bulunan eşleşme dar varsayılanla PICKUP_TOO_FAR olur.
+        int maxPickupWalkMeters = normalizeMaxWalkMeters(request.getMaxPickupWalkMeters(), DEFAULT_MAX_PICKUP_WALK_METERS);
+        int maxDestinationWalkMeters = normalizeMaxWalkMeters(request.getMaxDestinationWalkMeters(), DEFAULT_MAX_DESTINATION_WALK_METERS);
+
         RoadSnapResult pickupSnap = roadSnapService.snapToNearestRoad(
                 request.getPickupLatitude(),
                 request.getPickupLongitude()
@@ -1120,8 +1125,8 @@ public class TransportService {
                 pickupSnap,
                 destinationSnap,
                 requestedSeats,
-                DEFAULT_MAX_PICKUP_WALK_METERS,
-                DEFAULT_MAX_DESTINATION_WALK_METERS
+                maxPickupWalkMeters,
+                maxDestinationWalkMeters
         );
     }
 
@@ -1838,6 +1843,14 @@ public class TransportService {
         dto.setPassengerName(rideRequest.getPassenger().getFullName());
         dto.setStatus(rideRequest.getStatus().name());
         dto.setDriverName(routeOffer.getDriver().getFullName());
+        findDriverProfile(routeOffer.getDriver().getId())
+                .map(DriverProfile::getVehicleProfile)
+                .ifPresent(vehicle -> {
+                    dto.setDriverPlateNumber(vehicle.getPlateNumber());
+                    dto.setDriverVehicleType(vehicle.getVehicleType());
+                    dto.setDriverVehicleBrandModel(vehicle.getBrandModel());
+                    dto.setDriverVehicleColor(vehicle.getColor());
+                });
         dto.setOriginStopId(rideRequest.getOriginStop().getId());
         dto.setOriginStopName(rideRequest.getOriginStop().getName());
         dto.setOriginLatitude(rideRequest.getOriginStop().getLatitude());

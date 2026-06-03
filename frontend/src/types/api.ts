@@ -34,6 +34,18 @@ export interface ProfileResponse {
   driverRewardPointBalance: number;
   driverRewardPointsPerPassenger: number;
   subscriptionStatus: string;
+  homeAddress?: string;
+  homePlaceId?: string;
+  homeLatitude?: number;
+  homeLongitude?: number;
+  homeSnappedLatitude?: number;
+  homeSnappedLongitude?: number;
+  workAddress?: string;
+  workPlaceId?: string;
+  workLatitude?: number;
+  workLongitude?: number;
+  workSnappedLatitude?: number;
+  workSnappedLongitude?: number;
 }
 
 export interface DriverProfileResponse {
@@ -351,6 +363,8 @@ export interface RideRequestCreatePayload {
   destinationLongitude?: number;
   pickupName?: string;
   destinationName?: string;
+  maxPickupWalkMeters?: number;
+  maxDestinationWalkMeters?: number;
 }
 
 export type RideRequestScope = 'driver' | 'passenger';
@@ -364,6 +378,10 @@ export interface RideRequestResponse {
   status: string;
   driverId?: number;
   driverName: string;
+  driverPlateNumber?: string | null;
+  driverVehicleType?: string | null;
+  driverVehicleBrandModel?: string | null;
+  driverVehicleColor?: string | null;
   passengerId?: number;
   passengerName: string;
   routeOriginStopId: number;

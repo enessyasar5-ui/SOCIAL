@@ -336,6 +336,8 @@ public class SocialApplication {
         vehicleProfile.setPlateNumber(plateNumber);
         vehicleProfile.setSeatCount(seatCount);
         vehicleProfile.setVehicleType("Sedan");
+        vehicleProfile.setBrandModel("Toyota Corolla");
+        vehicleProfile.setColor("Beyaz");
         vehicleProfile.setInsurancePolicyNumber("POLICY-2026-001");
         vehicleProfileRepository.save(vehicleProfile);
     }

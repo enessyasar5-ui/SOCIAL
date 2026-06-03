@@ -30,5 +30,11 @@ public class VehicleProfile {
     private String vehicleType;
 
     @Column
+    private String brandModel;
+
+    @Column
+    private String color;
+
+    @Column
     private String insurancePolicyNumber;
 }

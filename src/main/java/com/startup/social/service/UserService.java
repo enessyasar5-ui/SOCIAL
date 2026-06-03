@@ -1,5 +1,6 @@
 package com.startup.social.service;
 
+import com.startup.social.dto.DriverCommuteLocationRequestDTO;
 import com.startup.social.dto.MeResponseDTO;
 import com.startup.social.dto.UserResponseDTO;
 import com.startup.social.entity.CompanyMembership;
@@ -28,15 +29,18 @@ public class UserService {
     private final CompanyMembershipRepository companyMembershipRepository;
     private final DriverProfileRepository driverProfileRepository;
     private final SubscriptionRepository subscriptionRepository;
+    private final RoadSnapService roadSnapService;
 
     public UserService(UserRepository userRepository,
                        CompanyMembershipRepository companyMembershipRepository,
                        DriverProfileRepository driverProfileRepository,
-                       SubscriptionRepository subscriptionRepository) {
+                       SubscriptionRepository subscriptionRepository,
+                       RoadSnapService roadSnapService) {
         this.userRepository = userRepository;
         this.companyMembershipRepository = companyMembershipRepository;
         this.driverProfileRepository = driverProfileRepository;
         this.subscriptionRepository = subscriptionRepository;
+        this.roadSnapService = roadSnapService;
     }
 
     public UserResponseDTO save(User user) {
@@ -89,6 +93,54 @@ public class UserService {
         return convertToMeDTO(user);
     }
 
+    @Transactional
+    public MeResponseDTO updateCommuteLocations(DriverCommuteLocationRequestDTO request) {
+        User user = getCurrentUser();
+
+        if (request.getHomeLatitude() != null && request.getHomeLongitude() != null) {
+            validateCoordinate(request.getHomeLatitude(), request.getHomeLongitude(), "home");
+            RoadSnapResult snappedHome = roadSnapService.snapToNearestRoad(request.getHomeLatitude(), request.getHomeLongitude());
+            user.setHomeAddress(safeAddress(request.getHomeAddress(), "Ev"));
+            user.setHomePlaceId(trimToNull(request.getHomePlaceId()));
+            user.setHomeLatitude(request.getHomeLatitude());
+            user.setHomeLongitude(request.getHomeLongitude());
+            user.setHomeSnappedLatitude(snappedHome.latitude());
+            user.setHomeSnappedLongitude(snappedHome.longitude());
+        }
+
+        if (request.getWorkLatitude() != null && request.getWorkLongitude() != null) {
+            validateCoordinate(request.getWorkLatitude(), request.getWorkLongitude(), "work");
+            RoadSnapResult snappedWork = roadSnapService.snapToNearestRoad(request.getWorkLatitude(), request.getWorkLongitude());
+            user.setWorkAddress(safeAddress(request.getWorkAddress(), "Is"));
+            user.setWorkPlaceId(trimToNull(request.getWorkPlaceId()));
+            user.setWorkLatitude(request.getWorkLatitude());
+            user.setWorkLongitude(request.getWorkLongitude());
+            user.setWorkSnappedLatitude(snappedWork.latitude());
+            user.setWorkSnappedLongitude(snappedWork.longitude());
+        }
+
+        return convertToMeDTO(userRepository.save(user));
+    }
+
+    private void validateCoordinate(double latitude, double longitude, String label) {
+        if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+            throw new IllegalArgumentException("Invalid " + label + " coordinate");
+        }
+    }
+
+    private String safeAddress(String address, String fallback) {
+        String trimmedAddress = trimToNull(address);
+        return trimmedAddress != null ? trimmedAddress : fallback;
+    }
+
+    private String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
     private UserResponseDTO convertToDTO(User user) {
         UserResponseDTO dto = new UserResponseDTO();
         dto.setId(user.getId());
@@ -137,6 +189,19 @@ public class UserService {
                 .findFirstByUserIdAndStatusOrderByEndDateDesc(user.getId(), "ACTIVE")
                 .filter(subscription -> subscription.getEndDate().isAfter(java.time.LocalDateTime.now()));
         dto.setSubscriptionStatus(activeSubscription.map(Subscription::getStatus).orElse("INACTIVE"));
+
+        dto.setHomeAddress(user.getHomeAddress());
+        dto.setHomePlaceId(user.getHomePlaceId());
+        dto.setHomeLatitude(user.getHomeLatitude());
+        dto.setHomeLongitude(user.getHomeLongitude());
+        dto.setHomeSnappedLatitude(user.getHomeSnappedLatitude());
+        dto.setHomeSnappedLongitude(user.getHomeSnappedLongitude());
+        dto.setWorkAddress(user.getWorkAddress());
+        dto.setWorkPlaceId(user.getWorkPlaceId());
+        dto.setWorkLatitude(user.getWorkLatitude());
+        dto.setWorkLongitude(user.getWorkLongitude());
+        dto.setWorkSnappedLatitude(user.getWorkSnappedLatitude());
+        dto.setWorkSnappedLongitude(user.getWorkSnappedLongitude());
         return dto;
     }
 }

@@ -16,4 +16,6 @@ public class RideRequestCreateRequestDTO {
     private String pickupName;
     private String destinationName;
     private int requestedSeats;
+    private Integer maxPickupWalkMeters;
+    private Integer maxDestinationWalkMeters;
 }

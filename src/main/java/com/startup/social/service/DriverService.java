@@ -59,6 +59,8 @@ public class DriverService {
         vehicleProfile.setPlateNumber(request.getPlateNumber());
         vehicleProfile.setSeatCount(request.getSeatCount());
         vehicleProfile.setVehicleType(request.getVehicleType());
+        vehicleProfile.setBrandModel(request.getBrandModel());
+        vehicleProfile.setColor(request.getColor());
         vehicleProfile.setInsurancePolicyNumber(request.getInsurancePolicyNumber());
         vehicleProfileRepository.save(vehicleProfile);
 
@@ -156,6 +158,8 @@ public class DriverService {
             dto.setPlateNumber(profile.getVehicleProfile().getPlateNumber());
             dto.setSeatCount(profile.getVehicleProfile().getSeatCount());
             dto.setVehicleType(profile.getVehicleProfile().getVehicleType());
+            dto.setBrandModel(profile.getVehicleProfile().getBrandModel());
+            dto.setColor(profile.getVehicleProfile().getColor());
             dto.setInsurancePolicyNumber(profile.getVehicleProfile().getInsurancePolicyNumber());
         }
         return dto;

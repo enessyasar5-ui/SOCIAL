@@ -19,6 +19,8 @@ public class DriverProfileResponseDTO {
     private String plateNumber;
     private int seatCount;
     private String vehicleType;
+    private String brandModel;
+    private String color;
     private String insurancePolicyNumber;
     private String approvalNotes;
     private String homeAddress;
