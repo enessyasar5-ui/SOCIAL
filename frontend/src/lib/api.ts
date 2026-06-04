@@ -39,9 +39,10 @@ const contextMap: Record<AppMode, 'INDIVIDUAL' | 'COMPANY'> = {
 };
 
 function resolveDefaultApiBaseUrl() {
+  // Aynı origin'den geç (Vite dev proxy /api → backend 8080). Böylece localhost, LAN IP
+  // ve Cloudflare tünel domaini ayrımı olmadan çalışır; :8080'i ayrıca açmaya gerek kalmaz.
   if (typeof window !== 'undefined') {
-    const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
-    return `${protocol}//${window.location.hostname}:8080`;
+    return window.location.origin;
   }
 
   return 'http://localhost:8080';

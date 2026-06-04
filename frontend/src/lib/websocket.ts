@@ -7,7 +7,8 @@ let stompClient: Client | null = null;
 function getBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE_URL as string | undefined;
   if (configured) return configured;
-  return `${window.location.protocol}//${window.location.hostname}:8080`;
+  // Aynı origin → SockJS '/ws' Vite proxy üstünden backend'e gider (tek tünel yeter).
+  return window.location.origin;
 }
 
 export function getStompClient(): Client {

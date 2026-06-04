@@ -26,8 +26,16 @@ export function AuthPage() {
       setToken(data.token);
       navigate('/profile', { replace: true });
     },
-    onError: () => {
-      setMessage('Giris basarisiz. Bilgileri kontrol et.');
+    onError: (error) => {
+      const e = error as { response?: { status?: number }; code?: string };
+      if (!e.response) {
+        // Sunucudan yanit yok = aglara erisilemiyor / timeout (sifre sorunu degil).
+        setMessage('Sunucuya ulasilamadi. Internet baglantisini kontrol et.');
+      } else if (e.response.status === 401 || e.response.status === 403) {
+        setMessage('Giris basarisiz. E-posta veya sifre hatali.');
+      } else {
+        setMessage(`Giris basarisiz (sunucu hatasi ${e.response.status ?? '?'}).`);
+      }
     },
   });
 
@@ -116,6 +124,10 @@ export function AuthPage() {
             className={inputClass}
             placeholder="Email"
             type="email"
+            inputMode="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             value={form.email}
             onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
           />
@@ -135,9 +147,9 @@ export function AuthPage() {
           className="h-[42px] w-full rounded-[14px] bg-[var(--kiremit)] text-sm font-semibold text-white"
           onClick={() =>
             isRegister
-              ? registerMutation.mutate(form)
+              ? registerMutation.mutate({ ...form, email: form.email.trim().toLowerCase() })
               : loginMutation.mutate({
-                  email: form.email,
+                  email: form.email.trim().toLowerCase(),
                   password: form.password,
                 })
           }
