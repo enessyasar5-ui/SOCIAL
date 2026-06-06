@@ -2648,12 +2648,16 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
 
   const commuteLocationMutation = useMutation({
     mutationFn: updatePassengerCommuteLocations,
-    onSuccess: async (updatedProfile) => {
-      // Sürücüyle AYNI davranış: sadece kayıtlı ev/iş adresini güncelle.
-      // (Eskiden burada handlePinChange ile canlı haritadaki arama pini oynatılıyordu →
-      //  "adresi düzenledim ama harita pini sürükleniyor" hissi. Kaldırıldı.)
+    onSuccess: async (updatedProfile, variables) => {
       useAppStore.getState().setProfile(updatedProfile);
       await queryClient.invalidateQueries({ queryKey: ['profile'] });
+      // Butondan düzenleyip kaydedince canlı harita YANSITSIN: aktif pini (Biniş/Hedef)
+      // yeni kaydedilen konuma taşı. (Kullanıcı isteği: düzenleme butondan → harita güncellensin.)
+      const lat = variables.homeLatitude ?? variables.workLatitude;
+      const lng = variables.homeLongitude ?? variables.workLongitude;
+      if (lat != null && lng != null) {
+        handlePinChange(activePin, { latitude: lat, longitude: lng });
+      }
       setPickerTarget(null);
       setMessage(`Konum kaydedildi: ${updatedProfile.homeAddress ?? updatedProfile.workAddress ?? ''}`.trim());
     },
