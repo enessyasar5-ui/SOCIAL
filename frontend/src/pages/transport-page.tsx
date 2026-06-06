@@ -1635,20 +1635,19 @@ function PassengerDragMap({
           drawWalk(pickup, snappedPickup);
           drawWalk(snappedDropoff, destination);
         } else {
-          // ── Arama modu: sürüklenebilir B/H pinleri (rota yok) ──
+          // ── Arama modu: B/H pinleri SALT-GÖSTERİM (rota yok) ──
+          // Konum düzenleme YALNIZ "Ev/İş konumunu düzenle" butonları + picker'dan yapılır.
+          // Canlı haritanın kendisinden sürükle-bırak/tıkla ile düzenleme KAPALI (kullanıcı isteği).
           pickupMarkerRef.current = new googleMaps.Marker({
-            map, draggable: true, position: googlePoint(pickup),
+            map, draggable: false, position: googlePoint(pickup),
             label: { text: 'B', color: '#ffffff', fontWeight: '700' }, title: 'Biniş',
             icon: { path: googleMaps.SymbolPath.CIRCLE, fillColor: activePin === 'pickup' ? '#D96C4A' : '#AFA79C', fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 3, scale: activePin === 'pickup' ? 15 : 12 },
           });
           destinationMarkerRef.current = new googleMaps.Marker({
-            map, draggable: true, position: googlePoint(destination),
+            map, draggable: false, position: googlePoint(destination),
             label: { text: 'H', color: '#ffffff', fontWeight: '700' }, title: 'Hedef',
             icon: { path: googleMaps.SymbolPath.CIRCLE, fillColor: activePin === 'destination' ? '#7A8B76' : '#AFA79C', fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 3, scale: activePin === 'destination' ? 15 : 12 },
           });
-          pickupDragListener = pickupMarkerRef.current.addListener('dragend', (event: any) => { if (event.latLng) onChange('pickup', googleLatLngToPoint(event.latLng)); });
-          destinationDragListener = destinationMarkerRef.current.addListener('dragend', (event: any) => { if (event.latLng) onChange('destination', googleLatLngToPoint(event.latLng)); });
-          mapClickListener = map.addListener('click', (event: any) => { if (event.latLng) onChange(activePin, googleLatLngToPoint(event.latLng)); });
           bounds.extend(googlePoint(pickup));
           bounds.extend(googlePoint(destination));
         }
