@@ -12,21 +12,22 @@ interface BottomSheetProps {
 }
 
 const STATES: SheetState[] = ['full', 'half', 'peek']; // index aşağı doğru artar
-const TOP_GAP = 56; // full'da tutamağın üstte kalan boşluğu
+const TOP_GAP = 56;        // full'da tutamağın üstte kalan boşluğu
+const DRAG_THRESHOLD = 6;  // bu kadar px hareketten önce sürükleme başlatma (tap'ler butona geçsin)
 
-type DragMode = 'pending' | 'sheet' | 'scroll';
+// Sürükleme kararı: henüz belli değil (tap olabilir) / paneli oynat
+type DragMode = 'pending' | 'sheet';
 
-export function BottomSheet({ children, initial = 'peek', peekHeight = 160, state: controlledState, onStateChange }: BottomSheetProps) {
+export function BottomSheet({ children, initial = 'peek', state: controlledState, onStateChange }: BottomSheetProps) {
   const [internalState, setInternalState] = useState<SheetState>(controlledState ?? initial);
   const state = controlledState ?? internalState;
+
   const setState = (next: SheetState) => {
     if (controlledState === undefined) setInternalState(next);
     onStateChange?.(next);
   };
 
-  // Sheet, kapsayıcı (PHONE: `top-0 bottom-[52px]`, overflow-hidden) içinde yaşıyor.
-  // Konumları pencereye değil GERÇEK kapsayıcı yüksekliğine göre hesapla, yoksa panel
-  // yanlış oturup ortada takılır. Kapsayıcıyı ResizeObserver ile ölç.
+  // Kapsayıcı yüksekliğini ölç (PHONE container `top-0 bottom-[52px]` olabilir).
   const rootRef = useRef<HTMLDivElement>(null);
   const [containerH, setContainerH] = useState(0);
   useEffect(() => {
@@ -40,85 +41,110 @@ export function BottomSheet({ children, initial = 'peek', peekHeight = 160, stat
   }, []);
   const H = containerH || (typeof window !== 'undefined' ? window.innerHeight - 52 : 760);
 
+  // Tutamağın gerçek yüksekliğini ölç → peek'te tam olarak onu göster.
+  const handleRef = useRef<HTMLDivElement>(null);
+  const [handleH, setHandleH] = useState(56);
+  useEffect(() => {
+    const el = handleRef.current;
+    if (!el) return;
+    const update = () => setHandleH(el.offsetHeight || 56);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // ─── Duraklar (translateY px, 0 = en üst) ───
+  // peek = panel TAMAMEN aşağı iner; sadece tutamaç şeridi görünür kalır.
+  // Sıralama her viewport'ta garanti: full (56) < half (0.5H) < peek (H - tutamaç).
   const anchors: Record<SheetState, number> = {
     full: TOP_GAP,
-    half: H * 0.5,
-    peek: Math.max(TOP_GAP, H - peekHeight),
+    half: Math.round(H * 0.5),
+    peek: H - handleH,
   };
 
   const contentRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ y: number; base: number; mode: DragMode; fromHandle: boolean; pointerId: number } | null>(null);
-  const [dragTranslate, setDragTranslate] = useState<number | null>(null);
 
+  // Sürükleme bilgisi — React state DEĞİL, ref (her frame güncel + closure sorunu yok)
+  const drag = useRef<{
+    startY: number;
+    base: number;
+    mode: DragMode;
+    fromHandle: boolean;
+    draggable: boolean;   // bu dokunuştan panel sürüklenebilir mi (full'da içerik kayar → false)
+    currentTranslate: number;
+  } | null>(null);
+
+  const [dragTranslate, setDragTranslate] = useState<number | null>(null);
   const dragging = dragTranslate !== null;
   const translate = dragTranslate ?? anchors[state];
 
-  function beginSheetDrag(el: HTMLElement, pointerId: number, clientY: number) {
-    if (!drag.current) return;
-    drag.current.mode = 'sheet';
-    drag.current.y = clientY; // buradan ölç → sıçrama olmasın
-    drag.current.base = anchors[state];
-    setDragTranslate(anchors[state]);
-    try { el.setPointerCapture(pointerId); } catch { /* yoksay */ }
-  }
+  // ─── Pointer Handlers ───
+  // KRİTİK: pointerdown'da pointer'ı YAKALAMA ve dragTranslate'i SET ETME. Önce hareket
+  // bekle (DRAG_THRESHOLD). Böylece içerikteki butonlara dokunma (tap) yutulmaz → click çalışır.
 
   function onPointerDown(e: React.PointerEvent) {
     if (e.button != null && e.button !== 0) return;
     const fromHandle = !!(e.target as HTMLElement).closest('[data-sheet-handle]');
-    console.log('[SHEET] down state=', state, 'target=', (e.target as HTMLElement).tagName, (e.target as HTMLElement).className?.toString().slice(0, 40), 'fromHandle=', fromHandle);
-    drag.current = { y: e.clientY, base: anchors[state], mode: fromHandle ? 'sheet' : 'pending', fromHandle, pointerId: e.pointerId };
-    if (fromHandle) {
-      setDragTranslate(anchors[state]);
-      try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* yoksay */ }
-    }
+    // Full'da içerik native kayar → paneli sadece tutamaçtan sürükle.
+    const draggable = fromHandle || state !== 'full';
+    drag.current = {
+      startY: e.clientY,
+      base: anchors[state],
+      mode: 'pending',
+      fromHandle,
+      draggable,
+      currentTranslate: anchors[state],
+    };
   }
 
   function onPointerMove(e: React.PointerEvent) {
     const d = drag.current;
     if (!d) return;
-    const dy = e.clientY - d.y;
+
+    const dy = e.clientY - d.startY;
 
     if (d.mode === 'pending') {
-      if (Math.abs(dy) < 6) return; // küçük titreme: henüz karar verme
-      const atTop = (contentRef.current?.scrollTop ?? 0) <= 0;
-      // Aşağı + içerik en üstte → paneli indir. Yukarı + panel tam açık değil → paneli aç.
-      // Diğer hallerde içerik kendi kaysın.
-      if ((dy > 0 && atTop) || (dy < 0 && state !== 'full')) {
-        beginSheetDrag(e.currentTarget as HTMLElement, e.pointerId, e.clientY);
-      } else {
-        d.mode = 'scroll';
-        return;
-      }
+      if (!d.draggable) return;                    // full içerik → bırak native kaysın
+      if (Math.abs(dy) < DRAG_THRESHOLD) return;   // henüz hareket yok → tap olabilir, bekle
+      // Gerçek sürükleme başladı: artık yakala. startY'yi sıfırla → sıçrama olmasın.
+      d.mode = 'sheet';
+      d.base = anchors[state];
+      d.startY = e.clientY;
+      d.currentTranslate = d.base;
+      setDragTranslate(d.base);
+      try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* */ }
+      return;
     }
 
     if (d.mode !== 'sheet') return;
 
-    let t = d.base + (e.clientY - d.y);
-    if (t < anchors.full) t = anchors.full + (t - anchors.full) / 4; // lastikli direnç
+    let t = d.base + (e.clientY - d.startY);
+    // Üst/alt sınırlarda lastikli direnç
+    if (t < anchors.full) t = anchors.full + (t - anchors.full) / 4;
     if (t > anchors.peek) t = anchors.peek + (t - anchors.peek) / 4;
+
+    d.currentTranslate = t;
     setDragTranslate(t);
   }
 
   function endDrag() {
     const d = drag.current;
     drag.current = null;
-    if (!d) return;
+    if (!d) { setDragTranslate(null); return; }
 
+    // Hareket etmedi (tap)
     if (d.mode !== 'sheet') {
-      setDragTranslate(null);
-      return;
-    }
-
-    const t = dragTranslate ?? d.base;
-    const delta = t - d.base; // + aşağı, - yukarı
-
-    // Tutamağa DOKUNMA (sürükleme yok) → aç/kapa. (İçeriğe dokunma sheet'i oynatmaz.)
-    if (Math.abs(delta) < 8) {
+      // Tutamağa dokunma → aç/kapa kestirmesi. İçeriğe dokunma → hiçbir şey (click geçsin).
       if (d.fromHandle) setState(state === 'peek' ? 'half' : 'peek');
       setDragTranslate(null);
       return;
     }
 
+    const t = d.currentTranslate;
+    const delta = t - d.base; // + aşağı, - yukarı
+
+    // En yakın durağı bul
     const startIdx = STATES.indexOf(state);
     let nearestIdx = startIdx;
     let bestDist = Infinity;
@@ -127,15 +153,23 @@ export function BottomSheet({ children, initial = 'peek', peekHeight = 160, stat
       if (dist < bestDist) { bestDist = dist; nearestIdx = i; }
     });
 
-    // Yöne göre EN AZ bir kademe hareket garanti; çok çekildiyse atlamalı en yakına.
-    const targetIdx = Math.min(
-      STATES.length - 1,
-      Math.max(0, delta > 0 ? Math.max(nearestIdx, startIdx + 1) : Math.min(nearestIdx, startIdx - 1)),
-    );
+    // Belirgin bir sürüklemede yöne göre en az bir kademe hareket garanti
+    let targetIdx: number;
+    if (Math.abs(delta) > 40) {
+      targetIdx = delta > 0
+        ? Math.max(nearestIdx, startIdx + 1)   // aşağı: en az bir in
+        : Math.min(nearestIdx, startIdx - 1);  // yukarı: en az bir çık
+      targetIdx = Math.min(STATES.length - 1, Math.max(0, targetIdx));
+    } else {
+      targetIdx = nearestIdx;
+    }
 
     setState(STATES[targetIdx]);
     setDragTranslate(null);
   }
+
+  // Full'da içerik kayabilir (touchAction pan-y); diğer duraklarda tüm panel sürüklenir.
+  const contentTouch = state === 'full' ? 'pan-y' : 'none';
 
   return (
     <div
@@ -153,8 +187,10 @@ export function BottomSheet({ children, initial = 'peek', peekHeight = 160, stat
       onPointerCancel={endDrag}
     >
       <div
+        ref={handleRef}
         data-sheet-handle
         className="flex shrink-0 touch-none select-none items-center justify-center pb-2 pt-3"
+        style={{ touchAction: 'none' }}
       >
         <span className="h-1.5 w-12 rounded-full bg-[var(--kenar)]" />
       </div>
@@ -163,8 +199,7 @@ export function BottomSheet({ children, initial = 'peek', peekHeight = 160, stat
         className="flex-1 overflow-y-auto px-4 pb-4"
         style={{
           overscrollBehavior: 'contain',
-          // peek/half'ta panel her yerinden sürüklenir (içerik kaymaz); full'da içerik kayar.
-          touchAction: state === 'full' ? 'pan-y' : 'none',
+          touchAction: contentTouch,
         }}
       >
         {children}

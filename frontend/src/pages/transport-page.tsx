@@ -137,7 +137,8 @@ function driverCommuteLocation(profile: DriverProfileResponse | undefined | null
   const latitude = snappedLatitude ?? (target === 'home' ? profile.homeLatitude : profile.workLatitude);
   const longitude = snappedLongitude ?? (target === 'home' ? profile.homeLongitude : profile.workLongitude);
 
-  if (latitude === undefined || longitude === undefined) {
+  // == null → hem undefined hem JSON null'ı yakalar (backend ayarsız alanı null döndürür)
+  if (latitude == null || longitude == null) {
     return null;
   }
 
@@ -162,7 +163,8 @@ function passengerCommuteLocation(profile: ProfileResponse | undefined | null, t
   const latitude = snappedLatitude ?? (target === 'home' ? profile.homeLatitude : profile.workLatitude);
   const longitude = snappedLongitude ?? (target === 'home' ? profile.homeLongitude : profile.workLongitude);
 
-  if (latitude === undefined || longitude === undefined) {
+  // == null → hem undefined hem JSON null'ı yakalar (backend ayarsız alanı null döndürür)
+  if (latitude == null || longitude == null) {
     return null;
   }
 
@@ -332,6 +334,37 @@ function projectRoutePoint(point: RouteGeometryPoint, bounds: ReturnType<typeof 
     x: ((point.longitude - bounds.minLongitude) / (bounds.maxLongitude - bounds.minLongitude)) * 100,
     y: ((bounds.maxLatitude - point.latitude) / (bounds.maxLatitude - bounds.minLatitude)) * 100,
   };
+}
+
+/** Yol dizisinde verilen noktaya en yakın indeks (basit karesel mesafe). */
+function nearestIndexOnPath(path: Array<{ latitude: number; longitude: number }>, target: { latitude: number; longitude: number }): number {
+  let best = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < path.length; i++) {
+    const dLat = path[i].latitude - target.latitude;
+    const dLng = path[i].longitude - target.longitude;
+    const dist = dLat * dLat + dLng * dLng;
+    if (dist < bestDist) { bestDist = dist; best = i; }
+  }
+  return best;
+}
+
+/**
+ * Sürücünün tam rotasını yolcunun YALNIZ kendi ayağına kırp: biniş→iniş dilimi.
+ * Sürücü konum gizliliği — yolcu, biniş durağından öncesini (sürücünün nereden geldiğini) görmez.
+ */
+function cropRouteBetween<T extends { latitude: number; longitude: number }>(
+  path: T[],
+  from: { latitude: number; longitude: number },
+  to: { latitude: number; longitude: number },
+): Array<{ latitude: number; longitude: number }> {
+  if (path.length < 2) return [from, to];
+  let i = nearestIndexOnPath(path, from);
+  let j = nearestIndexOnPath(path, to);
+  if (i > j) { const t = i; i = j; j = t; } // rota yönünü koru
+  const slice = path.slice(i, j + 1);
+  // Uçları tam biniş/iniş noktalarına sabitle (temiz başlangıç/bitiş)
+  return [from, ...slice, to];
 }
 
 function routePolyline(points: RouteGeometryPoint[]) {
@@ -1552,8 +1585,12 @@ function PassengerDragMap({
           const snappedPickup: LatLng = { latitude: match!.pickupLatitude as number, longitude: match!.pickupLongitude as number };
           const snappedDropoff: LatLng = { latitude: match!.dropoffLatitude as number, longitude: match!.dropoffLongitude as number };
 
-          // Araba rotası — sürücünün rota geometrisi (düz, turuncu)
-          const routePath = match?.routePath ?? [];
+          // Araba rotası — GİZLİLİK: yolcu sürücünün tüm rotasını değil, yalnız kendi
+          // ayağını görür (biniş→iniş dilimi). Biniş öncesi (sürücünün geldiği yer) gizlenir.
+          const fullPath = match?.routePath ?? [];
+          const routePath = fullPath.length > 1
+            ? cropRouteBetween(fullPath, snappedPickup, snappedDropoff)
+            : [snappedPickup, snappedDropoff];
           if (routePath.length > 1) {
             routePath.forEach((point) => bounds.extend(googlePoint(point)));
             routePolylineRef.current = new googleMaps.Polyline({
@@ -2034,8 +2071,10 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
   const routes = routesQuery.data ?? [];
   const driverProfile = driverProfileQuery.data ?? null;
   const driverId = driverProfile?.id ?? null;
-  const homeLocation = driverCommuteLocation(driverProfile, 'home');
-  const workLocation = driverCommuteLocation(driverProfile, 'work');
+  // Ev/iş TEK kaynaktan: yolcu profili (/api/me). Sürücü "Eve/İşe Git" kısayolları
+  // da bu kayıtlı veriyi kullanır → ayrı sürücü adresi tutulmaz, tek yerden yönetilir.
+  const homeLocation = passengerCommuteLocation(profile, 'home');
+  const workLocation = passengerCommuteLocation(profile, 'work');
   const commuteReady = Boolean(homeLocation && workLocation);
   const activeRoute = routes.find((route) => route.activeForPassengers);
   const selectedRoute = routes.find((route) => route.id === selectedRouteId)
@@ -2206,11 +2245,13 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
   });
 
   const commuteLocationMutation = useMutation({
-    mutationFn: updateDriverCommuteLocations,
-    onSuccess: async () => {
+    // Tek kaynak: yolcu profili (/api/me). Sürücü tarafı da aynı kaydı günceller.
+    mutationFn: updatePassengerCommuteLocations,
+    onSuccess: async (updatedProfile) => {
+      useAppStore.getState().setProfile(updatedProfile);
       setPickerTarget(null);
       setMessage('Ev/is konumu kaydedildi.');
-      await queryClient.invalidateQueries({ queryKey: ['drivers', 'me'] });
+      await queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
     onError: () => {
       setMessage('Konum kaydedilemedi.');
@@ -2264,6 +2305,11 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
         setDriverState('stops');
       }
       await queryClient.invalidateQueries({ queryKey: ['transport'] });
+    },
+    onError: (err: unknown, variables) => {
+      const detail = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      const fiil = variables.status === 'APPROVED' ? 'onaylanamadı' : variables.status === 'REJECTED' ? 'reddedilemedi' : 'güncellenemedi';
+      setMessage(`Talep ${fiil}${detail ? `: ${detail}` : '.'}`);
     },
   });
   const seatsMutation = useMutation({
@@ -2873,11 +2919,11 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                 </div>
                 <div className="mt-3 space-y-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--kiremit)] text-[11px] font-bold text-white">B</span>
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--kiremit)] text-[13px] leading-none" title="Biniş">📍</span>
                     <p className="truncate text-sm font-semibold text-[var(--baslik)]">{acceptedRequest.originStopName}</p>
                   </div>
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--adacayi)] text-[11px] font-bold text-white">H</span>
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--adacayi)] text-[13px] leading-none" title="Hedef">🏁</span>
                     <p className="truncate text-sm font-semibold text-[var(--baslik)]">{acceptedRequest.destinationStopName}</p>
                   </div>
                 </div>
