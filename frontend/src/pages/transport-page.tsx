@@ -1845,12 +1845,16 @@ function DriverCommuteLocationPicker({
   );
   const [status, setStatus] = useState('Haritada pin surukle veya adres ara.');
 
+  // selectedLocation'ı YALNIZ düzenlenen hedef (target) değişince/picker açılınca senkronla.
+  // `initialLocation` her render'da yeni nesne (parent sık re-render) — onu deps'e koyarsak
+  // kullanıcının haritada seçtiği konum her render'da eski kayıtlı değere SIFIRLANIR (bug).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     setSelectedLocation(initialLocation ?? {
       ...defaultCommutePickerCenter,
       address: target === 'home' ? 'Ev konumu' : 'Is konumu',
     });
-  }, [initialLocation, target]);
+  }, [target]);
 
   useEffect(() => {
     let cancelled = false;
@@ -2645,15 +2649,12 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
 
   const commuteLocationMutation = useMutation({
     mutationFn: updatePassengerCommuteLocations,
-    onSuccess: async (updatedProfile, variables) => {
+    onSuccess: async (updatedProfile) => {
+      // Sürücüyle AYNI davranış: sadece kayıtlı ev/iş adresini güncelle.
+      // (Eskiden burada handlePinChange ile canlı haritadaki arama pini oynatılıyordu →
+      //  "adresi düzenledim ama harita pini sürükleniyor" hissi. Kaldırıldı.)
       useAppStore.getState().setProfile(updatedProfile);
       await queryClient.invalidateQueries({ queryKey: ['profile'] });
-      // Yeni kaydedilen konumu canlı haritada göster: aktif pini oraya taşı
-      const lat = variables.homeLatitude ?? variables.workLatitude;
-      const lng = variables.homeLongitude ?? variables.workLongitude;
-      if (lat != null && lng != null) {
-        handlePinChange(activePin, { latitude: lat, longitude: lng });
-      }
       setPickerTarget(null);
       setMessage(`Konum kaydedildi: ${updatedProfile.homeAddress ?? updatedProfile.workAddress ?? ''}`.trim());
     },
