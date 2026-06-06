@@ -470,7 +470,27 @@ public class TransportService {
 
         activeTrip.setStatus(TripSessionStatus.ENDED);
         activeTrip.setEndedAt(LocalDateTime.now());
-        return toTripSessionResponse(tripSessionRepository.save(activeTrip));
+        TripSession savedTrip = tripSessionRepository.save(activeTrip);
+
+        // Sürüş bitince bu rotanın AÇIK taleplerini kapat — yoksa sonraki sürüşe taşınır:
+        // eski APPROVED talepler kalırsa duraklar bozulur, koltuk dolu görünür, yeni
+        // sürüş/talep "kapalı" olur. APPROVED → COMPLETED (puan), PENDING → CANCELLED.
+        List<RideRequest> openRequests = rideRequestRepository.findAllByRouteOfferId(routeOffer.getId()).stream()
+                .filter(r -> EnumSet.of(RideRequestStatus.PENDING, RideRequestStatus.APPROVED).contains(r.getStatus()))
+                .toList();
+        for (RideRequest r : openRequests) {
+            if (r.getStatus() == RideRequestStatus.APPROVED) {
+                r.setStatus(RideRequestStatus.COMPLETED);
+                driverPointService.awardPointsForCompletedRide(r);
+            } else {
+                r.setStatus(RideRequestStatus.CANCELLED);
+            }
+        }
+        if (!openRequests.isEmpty()) {
+            rideRequestRepository.saveAll(openRequests);
+        }
+
+        return toTripSessionResponse(savedTrip);
     }
 
     @Transactional(readOnly = true)
