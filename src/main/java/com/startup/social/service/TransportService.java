@@ -1533,9 +1533,11 @@ public class TransportService {
             return routeOffer;
         }
 
-        List<RideRequest> approvedRequests = rideRequestRepository.findAllByRouteOfferId(routeOffer.getId())
+        // @EntityGraph'sız sorgu + DB seviyesinde APPROVED filtresi → createRouteOffer
+        // route'u reuse edip aynı session'da query atınca oluşan Hibernate hydration NPE'sini önler.
+        List<RideRequest> approvedRequests = rideRequestRepository
+                .findAllByRouteOfferIdAndStatus(routeOffer.getId(), RideRequestStatus.APPROVED)
                 .stream()
-                .filter(request -> request.getStatus() == RideRequestStatus.APPROVED)
                 .sorted(Comparator
                         .comparing((RideRequest request) -> nullableMeters(request.getPickupRouteOffsetMeters()))
                         .thenComparing(RideRequest::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
