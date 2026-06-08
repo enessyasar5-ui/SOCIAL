@@ -1,43 +1,63 @@
 package com.startup.social.service;
 
 import com.startup.social.dto.EventCreateRequestDTO;
+import com.startup.social.dto.EventPackageDTO;
 import com.startup.social.dto.EventResponseDTO;
+import com.startup.social.dto.EventStageDTO;
 import com.startup.social.entity.Company;
 import com.startup.social.entity.CompanyMembership;
 import com.startup.social.entity.ContextType;
 import com.startup.social.entity.Event;
+import com.startup.social.entity.EventPackage;
 import com.startup.social.entity.EventPaymentMode;
+import com.startup.social.entity.EventStage;
+import com.startup.social.entity.EventType;
 import com.startup.social.entity.EventVisibility;
+import com.startup.social.entity.ReservationStatus;
 import com.startup.social.entity.User;
 import com.startup.social.entity.Venue;
 import com.startup.social.repository.CompanyMembershipRepository;
 import com.startup.social.repository.CompanyRepository;
 import com.startup.social.repository.EventRepository;
+import com.startup.social.repository.ReservationRepository;
 import com.startup.social.repository.VenueRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
 public class EventService {
 
+    /** "Yer kaplayan" rezervasyon statüleri — doluluk bunlardan sayılır (ReservationService ile aynı). */
+    private static final Set<ReservationStatus> ACTIVE_RESERVATION_STATUSES = EnumSet.of(
+            ReservationStatus.PENDING,
+            ReservationStatus.APPROVED,
+            ReservationStatus.AWAITING_PAYMENT,
+            ReservationStatus.CONFIRMED
+    );
+
     private final EventRepository eventRepository;
     private final VenueRepository venueRepository;
     private final CompanyRepository companyRepository;
     private final CompanyMembershipRepository companyMembershipRepository;
+    private final ReservationRepository reservationRepository;
 
     public EventService(EventRepository eventRepository,
                         VenueRepository venueRepository,
                         CompanyRepository companyRepository,
-                        CompanyMembershipRepository companyMembershipRepository) {
+                        CompanyMembershipRepository companyMembershipRepository,
+                        ReservationRepository reservationRepository) {
         this.eventRepository = eventRepository;
         this.venueRepository = venueRepository;
         this.companyRepository = companyRepository;
         this.companyMembershipRepository = companyMembershipRepository;
+        this.reservationRepository = reservationRepository;
     }
 
     @Transactional
@@ -72,6 +92,7 @@ public class EventService {
         return convertToDTO(savedEvent);
     }
 
+    @Transactional(readOnly = true)
     public EventResponseDTO findById(Long id, User user) {
         Event event = eventRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Event not found with id: " + id));
@@ -130,6 +151,44 @@ public class EventService {
         dto.setContext(event.getContext().name());
         dto.setVisibility(event.getVisibility().name());
         dto.setPaymentMode(event.getPaymentMode().name());
+        dto.setType((event.getType() != null ? event.getType() : EventType.OTHER).name());
+
+        int reservedCount = (int) reservationRepository.findAllByEventId(event.getId()).stream()
+                .filter(reservation -> ACTIVE_RESERVATION_STATUSES.contains(reservation.getStatus()))
+                .count();
+        dto.setReservedCount(reservedCount);
+        dto.setRemainingCapacity(Math.max(event.getCapacity() - reservedCount, 0));
+
+        dto.setPackages(event.getPackages().stream()
+                .map(EventService::toPackageDTO)
+                .collect(Collectors.toList()));
+
+        dto.setChainLabel(event.getChainLabel());
+        dto.setStages(event.getStages().stream()
+                .map(EventService::toStageDTO)
+                .collect(Collectors.toList()));
+        return dto;
+    }
+
+    private static EventPackageDTO toPackageDTO(EventPackage eventPackage) {
+        EventPackageDTO dto = new EventPackageDTO();
+        dto.setId(eventPackage.getId());
+        dto.setName(eventPackage.getName());
+        dto.setDescription(eventPackage.getDescription());
+        dto.setPrice(eventPackage.getPrice());
+        dto.setRecommended(eventPackage.isRecommended());
+        return dto;
+    }
+
+    private static EventStageDTO toStageDTO(EventStage stage) {
+        EventStageDTO dto = new EventStageDTO();
+        dto.setId(String.valueOf(stage.getId()));
+        dto.setTitle(stage.getTitle());
+        dto.setVenue(stage.getVenue());
+        dto.setNote(stage.getNote());
+        dto.setTransfer(stage.getTransfer());
+        dto.setStartTime(stage.getStartTime() != null ? stage.getStartTime().toString() : null);
+        dto.setEndTime(stage.getEndTime() != null ? stage.getEndTime().toString() : null);
         return dto;
     }
 }

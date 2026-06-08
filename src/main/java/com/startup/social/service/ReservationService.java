@@ -4,6 +4,7 @@ import com.startup.social.dto.ReservationResponseDTO;
 import com.startup.social.entity.CompanyMembership;
 import com.startup.social.entity.ContextType;
 import com.startup.social.entity.Event;
+import com.startup.social.entity.EventPackage;
 import com.startup.social.entity.EventPaymentMode;
 import com.startup.social.entity.Reservation;
 import com.startup.social.entity.ReservationStatus;
@@ -35,8 +36,11 @@ public class ReservationService {
         this.companyMembershipRepository = companyMembershipRepository;
     }
 
+    /** Aracıyla gelip yolcu taşıyacak katılımcıya uygulanan indirim oranı (en az 3 katılımcı taahhüdü karşılığı). */
+    private static final BigDecimal DRIVER_DISCOUNT_RATE = new BigDecimal("0.50");
+
     @Transactional
-    public ReservationResponseDTO makeReservation(User user, Long eventId) {
+    public ReservationResponseDTO makeReservation(User user, Long eventId, Long packageId, boolean arrivalByCar) {
         Event event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new IllegalArgumentException("Event not found with id: " + eventId));
 
@@ -72,17 +76,47 @@ public class ReservationService {
             throw new IllegalStateException("User already has an active reservation for this event");
         }
 
+        boolean userPaid = event.getPaymentMode() == EventPaymentMode.USER_PAID;
+
+        // Paket çözümü: etkinliğin paketi varsa ve kullanıcı ödüyorsa paket seçimi zorunlu.
+        // Paket fiyatı tutarı belirler; paket yoksa eski davranış (prepaidAmount) korunur.
+        EventPackage selectedPackage = null;
+        if (packageId != null) {
+            selectedPackage = event.getPackages().stream()
+                    .filter(pkg -> pkg.getId().equals(packageId))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Package not found for this event with id: " + packageId));
+        } else if (userPaid && !event.getPackages().isEmpty()) {
+            throw new IllegalStateException("A package must be selected for this event");
+        }
+
+        BigDecimal amountToPay;
+        if (!userPaid) {
+            amountToPay = BigDecimal.ZERO;
+        } else if (selectedPackage != null) {
+            amountToPay = selectedPackage.getPrice();
+        } else {
+            amountToPay = event.getPrepaidAmount();
+        }
+
+        // Araçla katılım teşviki: ücretli etkinlikte seçilen paketin %50'si.
+        if (arrivalByCar && userPaid) {
+            amountToPay = amountToPay.multiply(DRIVER_DISCOUNT_RATE)
+                    .setScale(2, java.math.RoundingMode.HALF_UP);
+        }
+
         Reservation reservation = new Reservation();
         reservation.setUser(user);
         reservation.setEvent(event);
-        reservation.setStatus(event.getPaymentMode() == EventPaymentMode.USER_PAID
+        reservation.setSelectedPackage(selectedPackage);
+        reservation.setArrivalByCar(arrivalByCar);
+        reservation.setStatus(userPaid
                 ? ReservationStatus.AWAITING_PAYMENT
                 : ReservationStatus.CONFIRMED);
         reservation.setCreatedAt(LocalDateTime.now());
         reservation.setUpdatedAt(LocalDateTime.now());
-        reservation.setAmountToPay(event.getPaymentMode() == EventPaymentMode.USER_PAID
-                ? event.getPrepaidAmount()
-                : BigDecimal.ZERO);
+        reservation.setAmountToPay(amountToPay);
 
         Reservation savedReservation = reservationRepository.save(reservation);
         return convertToDTO(savedReservation);
@@ -118,6 +152,11 @@ public class ReservationService {
                 : "Platform");
         dto.setPaymentRequired(reservation.getStatus() == ReservationStatus.AWAITING_PAYMENT);
         dto.setAmountToPay(reservation.getAmountToPay());
+        dto.setArrivalByCar(reservation.isArrivalByCar());
+        if (reservation.getSelectedPackage() != null) {
+            dto.setPackageId(reservation.getSelectedPackage().getId());
+            dto.setPackageName(reservation.getSelectedPackage().getName());
+        }
         return dto;
     }
 

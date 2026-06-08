@@ -48,6 +48,20 @@ public class Event {
     @Column(nullable = false)
     private EventPaymentMode paymentMode = EventPaymentMode.USER_PAID;
 
+    // nullable: ddl-auto=update mevcut satırlara NOT NULL kolon eklerken patlamasın;
+    // eski/boş kayıtlar seed backfill ile OTHER'a çekilir, okurken null -> OTHER muamelesi.
+    @Enumerated(EnumType.STRING)
+    @Column(length = 32)
+    private EventType type = EventType.OTHER;
+
+    /** Zincir etkinlik etiketi (ör. "Bornova → Küçükpark"); null ise tekil etkinlik. */
+    @Column
+    private String chainLabel;
+
+    @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("sortOrder ASC, id ASC")
+    private List<EventStage> stages = new ArrayList<>();
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "venue_id")
     private Venue venue;
@@ -58,6 +72,10 @@ public class Event {
 
     @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Reservation> reservations = new ArrayList<>();
+
+    @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("sortOrder ASC, id ASC")
+    private List<EventPackage> packages = new ArrayList<>();
 
     @OneToMany(mappedBy = "event")
     private List<VirtualStop> virtualStops = new ArrayList<>();

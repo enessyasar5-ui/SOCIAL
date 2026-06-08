@@ -15,4 +15,7 @@ public class ReservationResponseDTO {
     private String venueName;
     private boolean paymentRequired;
     private java.math.BigDecimal amountToPay;
+    private Long packageId;
+    private String packageName;
+    private boolean arrivalByCar;
 }

@@ -21,8 +21,11 @@ public class ReservationController {
     }
 
     @PostMapping("/events/{eventId}")
-    public ResponseEntity<ReservationResponseDTO> makeReservation(@PathVariable Long eventId) {
-        return ResponseEntity.ok(reservationService.makeReservation(userService.getCurrentUser(), eventId));
+    public ResponseEntity<ReservationResponseDTO> makeReservation(
+            @PathVariable Long eventId,
+            @RequestParam(required = false) Long packageId,
+            @RequestParam(required = false, defaultValue = "false") boolean byCar) {
+        return ResponseEntity.ok(reservationService.makeReservation(userService.getCurrentUser(), eventId, packageId, byCar));
     }
 
     @GetMapping

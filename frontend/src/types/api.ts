@@ -99,6 +99,14 @@ export interface EventStage {
   transfer?: string;
 }
 
+export interface EventPackage {
+  id: number;
+  name: string;
+  description?: string;
+  price: number;
+  recommended: boolean;
+}
+
 export interface EventResponse {
   id: number;
   title: string;
@@ -114,6 +122,10 @@ export interface EventResponse {
   context: 'INDIVIDUAL' | 'COMPANY';
   visibility: string;
   paymentMode: string;
+  type?: string;
+  reservedCount?: number;
+  remainingCapacity?: number;
+  packages?: EventPackage[];
   highlight?: string;
   chainLabel?: string;
   stages?: EventStage[];
@@ -136,6 +148,9 @@ export interface ReservationResponse {
   venueName: string;
   paymentRequired: boolean;
   amountToPay: number;
+  packageId?: number;
+  packageName?: string;
+  arrivalByCar?: boolean;
 }
 
 export interface VirtualStopResponse {

@@ -6,7 +6,10 @@ import com.startup.social.entity.ContextType;
 import com.startup.social.entity.DriverApplicationStatus;
 import com.startup.social.entity.DriverProfile;
 import com.startup.social.entity.Event;
+import com.startup.social.entity.EventPackage;
 import com.startup.social.entity.EventPaymentMode;
+import com.startup.social.entity.EventStage;
+import com.startup.social.entity.EventType;
 import com.startup.social.entity.EventVisibility;
 import com.startup.social.entity.RideRequest;
 import com.startup.social.entity.RideRequestStatus;
@@ -145,6 +148,7 @@ public class SocialApplication {
 
             ensureMembership(companyMembershipRepository, demoUser, company, "Urun", "Uzman");
             ensureEvents(eventRepository, venue, company);
+            ensureIndividualCatalog(eventRepository, venue);
             ensureStops(virtualStopRepository, company, eventRepository);
             ensureActiveSubscription(subscriptionRepository, demoUser, weeklyPlan);
 
@@ -403,6 +407,197 @@ public class SocialApplication {
         companyEvent.setVisibility(EventVisibility.COMPANY);
         companyEvent.setPaymentMode(EventPaymentMode.COMPANY_SPONSORED);
         eventRepository.save(companyEvent);
+    }
+
+    /**
+     * Bireysel (USER_PAID) etkinlik kataloğunu ve etkinliğe özel paketleri idempotent kurar.
+     * Başlığa göre kontrol eder; mevcut DB sıfırlanmadan da paket/etkinlik ekler.
+     */
+    private static void ensureIndividualCatalog(EventRepository eventRepository, Venue venue) {
+        // Mevcut "After Office Networking" varsa paketsizse paket + tür ekle.
+        eventRepository.findAll().stream()
+                .filter(event -> "After Office Networking".equals(event.getTitle()))
+                .filter(event -> event.getPackages().isEmpty())
+                .findFirst()
+                .ifPresent(event -> {
+                    addPackage(event, "Standart", "Etkinlik girişi ve ikram.", "350.00", false, 0);
+                    addPackage(event, "Premium", "Öncelikli giriş, ikram ve ağırlama masası.", "500.00", true, 1);
+                    event.setType(EventType.NETWORKING);
+                    eventRepository.save(event);
+                });
+
+        // --- Tekil etkinlikler ---
+        ensureCatalogEvent(eventRepository, venue,
+                "Kordon Günbatımı Konseri", EventType.CONCERT,
+                "Alsancak Kordon'da günbatımı eşliğinde açık hava akustik konser.",
+                3, 20, 0, 200, "250.00",
+                new String[][]{
+                        {"Genel Giriş", "Ayakta genel alan.", "250.00", "false"},
+                        {"Sahne Önü", "Sahneye yakın öncelikli alan.", "450.00", "true"},
+                        {"VIP Masa", "Oturmalı VIP masa + ikram.", "900.00", "false"},
+                },
+                null, null);
+
+        ensureCatalogEvent(eventRepository, venue,
+                "Bostanlı Kahve Buluşması", EventType.CAFE,
+                "Bostanlı sahilde küçük gruplu tanışma ve kahve buluşması.",
+                2, 10, 30, 30, "90.00",
+                new String[][]{
+                        {"Tek Kahve", "Bir sıcak içecek dahil.", "90.00", "false"},
+                        {"Kahve + Tatlı", "Sıcak içecek ve günün tatlısı.", "150.00", "true"},
+                },
+                null, null);
+
+        ensureCatalogEvent(eventRepository, venue,
+                "Alsancak Açık Mikrofon", EventType.NETWORKING,
+                "Kısa sahne performansları ve tanışma masalarıyla açık mikrofon gecesi.",
+                1, 20, 15, 60, "90.00",
+                new String[][]{
+                        {"İzleyici", "Etkinlik girişi.", "90.00", "false"},
+                        {"Sahne + İzleyici", "Sahne sırası ve giriş.", "150.00", "true"},
+                },
+                null, null);
+
+        // --- Zincir etkinlikler (çok aşamalı) ---
+        // stage satırı: {başlık, mekân, not, başlangıçDakOfset, bitişDakOfset, geçiş?}
+        ensureCatalogEvent(eventRepository, venue,
+                "Cars & Coffee Çiğli", EventType.OTHER,
+                "Çiğli'de toplanma, kısa sahil sürüşü ve kafe kapanışıyla biten araç buluşması.",
+                4, 19, 0, 80, "150.00",
+                new String[][]{
+                        {"Genel Katılım", "Etkinlik girişi ve kafe.", "150.00", "true"},
+                        {"Araçlı Katılım", "Konvoy + ayrılmış otopark + kafe.", "200.00", "false"},
+                },
+                "Çiğli → Bostanlı → Mavişehir",
+                new String[][]{
+                        {"Toplanma ve araç dizilimi", "Çiğli Ataşehir Otoparkı", "Araçlar hizalanır, ekipler tanışır.", "0", "35", null},
+                        {"Sahil turu", "Bostanlı Sahil Hattı", "Konvoy halinde kısa sahil sürüşü.", "50", "85", "Konvoyla geçiş"},
+                        {"Kafe buluşması", "Mavişehir Kafe", "Sürüş sonrası sohbet ve kapanış.", "100", "180", null},
+                });
+
+        ensureCatalogEvent(eventRepository, venue,
+                "Halısaha + Kafe Akşamı", EventType.SPORTS,
+                "Bornova halısaha maçıyla başlayan, maç çıkışında kafe sohbetiyle devam eden zincir etkinlik.",
+                2, 20, 0, 24, "120.00",
+                new String[][]{
+                        {"İzleyici + Kafe", "Maçı izle, kafede buluş.", "120.00", "false"},
+                        {"Oyuncu", "Sahada oyna + kafe.", "220.00", "true"},
+                },
+                "Bornova → Küçükpark",
+                new String[][]{
+                        {"Halısaha maçı", "Bornova Halısaha", "Takımlar kurulur ve maç oynanır.", "0", "65", null},
+                        {"Maç çıkışı kafe", "Küçükpark Kafe", "Maç sonrası içecek ve sohbet.", "80", "150", "Yürüyüş / araçla geçiş"},
+                });
+
+        ensureCatalogEvent(eventRepository, venue,
+                "Sahil Yoga + Brunch", EventType.WORKSHOP,
+                "Bostanlı sahilde sabah yogası, ardından loft kafede birlikte brunch.",
+                5, 9, 0, 25, "140.00",
+                new String[][]{
+                        {"Sadece Yoga", "Yoga seansı.", "140.00", "false"},
+                        {"Yoga + Brunch", "Yoga seansı ve brunch masası.", "260.00", "true"},
+                },
+                "Bostanlı sahil → Loft kafe",
+                new String[][]{
+                        {"Sahil yogası", "Bostanlı Sahil", "Eğitmen eşliğinde sabah seansı.", "0", "60", null},
+                        {"Brunch masası", "Bostanlı Loft", "Seans sonrası ortak brunch.", "75", "150", "Kısa yürüyüş"},
+                });
+
+        // Eski/türü boş kayıtları doldur (başlık ipucuyla; geri kalan OTHER).
+        backfillEventTypes(eventRepository);
+    }
+
+    private static void backfillEventTypes(EventRepository eventRepository) {
+        List<Event> toFix = eventRepository.findAll().stream()
+                .filter(event -> event.getType() == null)
+                .toList();
+        for (Event event : toFix) {
+            String title = event.getTitle() == null ? "" : event.getTitle().toLowerCase(java.util.Locale.ROOT);
+            EventType type;
+            if (title.contains("seminer") || title.contains("mimari")) {
+                type = EventType.SEMINAR;
+            } else if (title.contains("konser")) {
+                type = EventType.CONCERT;
+            } else if (title.contains("kahve") || title.contains("kafe")) {
+                type = EventType.CAFE;
+            } else if (title.contains("townhall") || title.contains("network")) {
+                type = EventType.NETWORKING;
+            } else if (title.contains("atölye") || title.contains("workshop")) {
+                type = EventType.WORKSHOP;
+            } else {
+                type = EventType.OTHER;
+            }
+            event.setType(type);
+        }
+        if (!toFix.isEmpty()) {
+            eventRepository.saveAll(toFix);
+        }
+    }
+
+    private static void ensureCatalogEvent(EventRepository eventRepository, Venue venue,
+                                           String title, EventType type, String description,
+                                           int daysAhead, int hour, int minute,
+                                           int capacity, String prepaidAmount,
+                                           String[][] packages,
+                                           String chainLabel, String[][] stages) {
+        boolean exists = eventRepository.findAll().stream()
+                .anyMatch(event -> title.equals(event.getTitle()));
+        if (exists) {
+            return;
+        }
+
+        Event event = new Event();
+        event.setTitle(title);
+        event.setType(type);
+        event.setDescription(description);
+        event.setEventDate(LocalDateTime.now().plusDays(daysAhead).withHour(hour).withMinute(minute).withSecond(0).withNano(0));
+        event.setCapacity(capacity);
+        event.setPrepaidAmount(new BigDecimal(prepaidAmount));
+        event.setVenue(venue);
+        event.setContext(ContextType.INDIVIDUAL);
+        event.setVisibility(EventVisibility.PUBLIC);
+        event.setPaymentMode(EventPaymentMode.USER_PAID);
+        event.setChainLabel(chainLabel);
+
+        for (int i = 0; i < packages.length; i++) {
+            String[] pkg = packages[i];
+            addPackage(event, pkg[0], pkg[1], pkg[2], Boolean.parseBoolean(pkg[3]), i);
+        }
+        if (stages != null) {
+            for (int i = 0; i < stages.length; i++) {
+                String[] s = stages[i];
+                String transfer = s.length > 5 ? s[5] : null;
+                addStage(event, s[0], s[1], s[2], transfer,
+                        Integer.parseInt(s[3]), Integer.parseInt(s[4]), i);
+            }
+        }
+        eventRepository.save(event);
+    }
+
+    private static void addStage(Event event, String title, String venue, String note, String transfer,
+                                 int startOffsetMin, int endOffsetMin, int sortOrder) {
+        EventStage stage = new EventStage();
+        stage.setEvent(event);
+        stage.setTitle(title);
+        stage.setVenue(venue);
+        stage.setNote(note);
+        stage.setTransfer(transfer);
+        stage.setStartTime(event.getEventDate().plusMinutes(startOffsetMin));
+        stage.setEndTime(endOffsetMin >= 0 ? event.getEventDate().plusMinutes(endOffsetMin) : null);
+        stage.setSortOrder(sortOrder);
+        event.getStages().add(stage);
+    }
+
+    private static void addPackage(Event event, String name, String description,
+                                   String price, boolean recommended, int sortOrder) {
+        EventPackage pkg = new EventPackage();
+        pkg.setEvent(event);
+        pkg.setName(name);
+        pkg.setDescription(description);
+        pkg.setPrice(new BigDecimal(price));
+        pkg.setRecommended(recommended);
+        pkg.setSortOrder(sortOrder);
+        event.getPackages().add(pkg);
     }
 
     private static void ensureStops(VirtualStopRepository virtualStopRepository,

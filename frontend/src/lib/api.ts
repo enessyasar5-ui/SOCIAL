@@ -136,8 +136,13 @@ export async function fetchReservations() {
   return data;
 }
 
-export async function createReservation(eventId: number) {
-  const { data } = await api.post<ReservationResponse>(`/api/reservations/events/${eventId}`);
+export async function createReservation(eventId: number, packageId?: number, byCar?: boolean) {
+  const params: Record<string, string | number | boolean> = {};
+  if (packageId != null) params.packageId = packageId;
+  if (byCar) params.byCar = true;
+  const { data } = await api.post<ReservationResponse>(`/api/reservations/events/${eventId}`, null, {
+    params: Object.keys(params).length ? params : undefined,
+  });
   return data;
 }
 

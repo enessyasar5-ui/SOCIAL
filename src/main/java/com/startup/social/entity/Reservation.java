@@ -40,6 +40,14 @@ public class Reservation {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal amountToPay;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "event_package_id")
+    private EventPackage selectedPackage;
+
+    /** Katılımcı kendi aracıyla gelip yolcu taşımayı taahhüt etti mi (en az 3 katılımcı → %50 indirim). */
+    @Column(nullable = false)
+    private boolean arrivalByCar = false;
+
     @OneToOne(mappedBy = "reservation", cascade = CascadeType.ALL, orphanRemoval = true)
     private PaymentTransaction paymentTransaction;
 
