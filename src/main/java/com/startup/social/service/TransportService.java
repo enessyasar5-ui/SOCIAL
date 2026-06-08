@@ -762,6 +762,7 @@ public class TransportService {
         RideRequest rideRequest = rideRequestRepository.findById(rideRequestId)
                 .orElseThrow(() -> new IllegalArgumentException("Ride request not found with id: " + rideRequestId));
 
+        RideRequestStatus previousStatus = rideRequest.getStatus();
         boolean isDriver = rideRequest.getRouteOffer().getDriver().getId().equals(user.getId());
         boolean isPassenger = rideRequest.getPassenger().getId().equals(user.getId());
 
@@ -797,7 +798,15 @@ public class TransportService {
 
         rideRequest.setStatus(nextStatus);
         RideRequest savedRideRequest = rideRequestRepository.save(rideRequest);
-        if (EnumSet.of(RideRequestStatus.APPROVED, RideRequestStatus.CANCELLED, RideRequestStatus.COMPLETED).contains(nextStatus)) {
+        // Geometriyi yalnızca rotanın waypoint kümesi gerçekten değişebildiğinde yeniden çiz.
+        // PENDING bir talebi iptal/red etmek waypoint'leri etkilemez (PENDING zaten waypoint değil);
+        // gereksiz recompute, az önce geçerli olan yolcu pickup'ını rotadan uzaklaştırıp
+        // "iptal edince tekrar talep oluşturulamıyor" durumuna yol açıyordu.
+        boolean stopSetMayChange = nextStatus == RideRequestStatus.APPROVED
+                || nextStatus == RideRequestStatus.COMPLETED
+                || (EnumSet.of(RideRequestStatus.CANCELLED, RideRequestStatus.REJECTED).contains(nextStatus)
+                        && previousStatus == RideRequestStatus.APPROVED);
+        if (stopSetMayChange) {
             refreshRouteGeometryWithApprovedStops(savedRideRequest.getRouteOffer(), true);
         }
 

@@ -2806,15 +2806,26 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
     setConfirmMatch(null);
   }
 
-  // Ev/iş kısayolu: aktif pini (biniş/hedef) kayıtlı konuma taşır, sonra eşleştirir
-  function handleUseShortcut(target: DriverCommuteTarget) {
-    const location = target === 'home' ? homeLocation : workLocation;
-    if (!location) {
-      setPickerTarget(target);
+  // Yön ön-ayarı: biniş + hedefi BİRLİKTE set eder (sürücüdeki gibi senkronize).
+  // "İşe git" = Ev → İş, "Eve git" = İş → Ev. Tek pin oynatma yok → B noktası tutarlı.
+  function handleTripPreset(direction: DriverCommuteDirection) {
+    const toWork = direction === 'toWork';
+    const origin = toWork ? homeLocation : workLocation;
+    const dest = toWork ? workLocation : homeLocation;
+    if (!origin || !dest) {
+      // Eksik konum varsa onu eklet (ev yoksa ev, yoksa iş)
+      setPickerTarget(!homeLocation ? 'home' : 'work');
+      setMessage('Önce ev ve iş konumunu ekle.');
       return;
     }
-    const point = { latitude: location.latitude, longitude: location.longitude };
-    handlePinChange(activePin, point);
+    setPickup({ latitude: origin.latitude, longitude: origin.longitude });
+    setSavedVirtualStop(null);
+    localStorage.removeItem('savedVirtualStop');
+    setDestination({ latitude: dest.latitude, longitude: dest.longitude });
+    setActivePin('pickup');
+    setSelectedRouteOfferId(null);
+    setConfirmMatch(null);
+    setMessage(`${toWork ? 'İşe' : 'Eve'} gidiş: biniş ve hedef ayarlandı. "Sürücüleri bul"a bas.`);
   }
 
   function handleSaveCommuteLocation(target: DriverCommuteTarget, location: DriverCommuteLocation) {
@@ -3016,26 +3027,26 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
             {!acceptedRequest && !confirmMatch && (
               <section>
                 <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--altmetin)]">
-                  {activePin === 'pickup' ? 'Biniş için kısayol' : 'Hedef için kısayol'}
+                  Nereye gidiyorsun?
                 </p>
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    onClick={() => handleUseShortcut('home')}
-                    className="flex flex-col gap-0.5 rounded-[16px] bg-[var(--adacayi)] px-4 py-3 text-left text-white active:scale-[0.98]"
+                    onClick={() => handleTripPreset('toWork')}
+                    className="flex flex-col gap-0.5 rounded-[16px] bg-[var(--kiremit)] px-4 py-3 text-left text-white active:scale-[0.98]"
                   >
-                    <span className="text-xl">🏠</span>
-                    <span className="text-sm font-bold">Ev</span>
-                    <span className="line-clamp-1 text-[11px] text-white/80">{homeLocation?.address ?? 'Konum ekle'}</span>
+                    <span className="text-xl">🏠→💼</span>
+                    <span className="text-sm font-bold">İşe git</span>
+                    <span className="line-clamp-1 text-[11px] text-white/80">{homeLocation?.address ?? 'Ev?'} → {workLocation?.address ?? 'İş?'}</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleUseShortcut('work')}
-                    className="flex flex-col gap-0.5 rounded-[16px] bg-[var(--kiremit)] px-4 py-3 text-left text-white active:scale-[0.98]"
+                    onClick={() => handleTripPreset('toHome')}
+                    className="flex flex-col gap-0.5 rounded-[16px] bg-[var(--adacayi)] px-4 py-3 text-left text-white active:scale-[0.98]"
                   >
-                    <span className="text-xl">💼</span>
-                    <span className="text-sm font-bold">İş</span>
-                    <span className="line-clamp-1 text-[11px] text-white/80">{workLocation?.address ?? 'Konum ekle'}</span>
+                    <span className="text-xl">💼→🏠</span>
+                    <span className="text-sm font-bold">Eve git</span>
+                    <span className="line-clamp-1 text-[11px] text-white/80">{workLocation?.address ?? 'İş?'} → {homeLocation?.address ?? 'Ev?'}</span>
                   </button>
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2">
