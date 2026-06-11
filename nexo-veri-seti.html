@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexo — Veri Seti</title>
+<style>
+  :root{
+    --ink:#0E1526; --ink-2:#19223A;
+    --bg:#F4F6F9; --card:#FFFFFF; --line:#E5E8EF;
+    --text:#131A2A; --muted:#69728A; --muted-2:#9AA2B5;
+    --primary:#5145E5; --primary-soft:#ECEBFE;
+    --positive:#0E9F6E; --positive-soft:#E3F6EE;
+    --warn:#D97706; --warn-soft:#FBEEDC;
+    --gold:#E8A317;
+    --route:#0FB5C9; --route-soft:#E0F7FA;
+    --radius:14px; --radius-sm:9px;
+    --mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Code","Roboto Mono",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --shadow:0 1px 2px rgba(14,21,38,.04),0 4px 14px rgba(14,21,38,.05);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:var(--sans); color:var(--text); background:var(--bg); font-size:14px; line-height:1.45; -webkit-font-smoothing:antialiased}
+  .num{font-family:var(--mono); font-variant-numeric:tabular-nums; letter-spacing:-.02em}
+
+  /* ---------- header ---------- */
+  .hdr{background:var(--ink); color:#fff; padding:0 0 0}
+  .hdr-in{max-width:1180px; margin:0 auto; padding:18px 24px 0; display:flex; flex-direction:column; gap:14px}
+  .hdr-row{display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap}
+  .brand{display:flex; align-items:center; gap:11px}
+  .brand .name{font-weight:700; font-size:19px; letter-spacing:-.01em}
+  .brand .name span{color:var(--route)}
+  .brand .divider{width:1px; height:22px; background:rgba(255,255,255,.18)}
+  .brand .page{font-size:14.5px; font-weight:600; color:#C7CEDC}
+  .hdr-tools{display:flex; align-items:center; gap:10px}
+  .selectbox{
+    appearance:none; background:var(--ink-2) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239AA2B5' stroke-width='3'><path d='M6 9l6 6 6-6'/></svg>") no-repeat right 12px center;
+    border:1px solid rgba(255,255,255,.12); border-radius:var(--radius-sm); padding:9px 34px 9px 12px; font:inherit; color:#E7EAF2; cursor:pointer; font-size:13px;
+  }
+  .org{display:flex; align-items:center; gap:9px}
+  .org .av{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,var(--primary),var(--route));display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:12.5px}
+  .org b{font-size:13px; font-weight:600}
+
+  /* ---------- tabs (segmented) ---------- */
+  .tabs{display:flex; gap:4px; padding:5px; background:var(--ink-2); border-radius:12px 12px 0 0; width:max-content; max-width:100%; overflow-x:auto}
+  .tabs button{
+    display:flex; align-items:center; gap:9px; border:0; background:transparent; color:#AEB6C8;
+    font:inherit; font-weight:600; font-size:13.5px; padding:11px 20px; border-radius:9px; cursor:pointer; transition:.15s; white-space:nowrap;
+  }
+  .tabs button svg{flex:0 0 auto; opacity:.85}
+  .tabs button:hover{color:#fff; background:rgba(255,255,255,.06)}
+  .tabs button.active{background:var(--bg); color:var(--text)}
+  .tabs button.active svg{opacity:1; stroke:var(--primary)}
+
+  /* ---------- content ---------- */
+  .wrap{max-width:1180px; margin:0 auto; padding:22px 24px 46px}
+  .view{display:none}
+  .view.active{display:block}
+  .view-top{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; flex-wrap:wrap}
+  .badge-note{display:inline-flex; align-items:center; gap:7px; font-size:12px; color:var(--muted); background:var(--card); border:1px solid var(--line); border-radius:999px; padding:5px 12px}
+  .badge-note .dot{width:7px;height:7px;border-radius:50%;background:var(--warn)}
+  .btn{display:inline-flex; align-items:center; gap:8px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; font-weight:600; font-size:13px; padding:9px 14px; border-radius:var(--radius-sm); cursor:pointer; transition:.15s}
+  .btn:hover{border-color:#cfd4e0; background:#fafbfd}
+  .btn-primary{background:var(--primary); border-color:var(--primary); color:#fff}
+  .btn-primary:hover{background:#4339cf; border-color:#4339cf}
+  .btn-sm{padding:7px 11px; font-size:12.5px}
+
+  /* ---------- ana menü: hero ---------- */
+  .hero{margin-bottom:18px}
+  .hero h1{margin:0; font-size:22px; font-weight:700; letter-spacing:-.01em}
+  .hero p{margin:4px 0 0; color:var(--muted); font-size:13.5px}
+
+  /* mini KPI satırı */
+  .minis{display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:18px}
+  .mini{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; box-shadow:var(--shadow)}
+  .mini .label{color:var(--muted); font-size:12px; font-weight:600}
+  .mini .val{font-size:23px; font-weight:700; margin-top:4px; line-height:1.1}
+  .mini .delta{margin-top:6px}
+  .delta{display:inline-flex; align-items:center; gap:3px; font-size:11.5px; font-weight:700; padding:2px 7px; border-radius:999px}
+  .delta.up{color:var(--positive); background:var(--positive-soft)}
+
+  /* kategori özet kartları */
+  .cats{display:grid; grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); gap:16px}
+  .cat{
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden;
+    box-shadow:var(--shadow); cursor:pointer; transition:transform .15s, box-shadow .15s, border-color .15s;
+    display:flex; flex-direction:column; text-align:left; font:inherit; color:var(--text); padding:0;
+  }
+  .cat:hover{transform:translateY(-2px); box-shadow:0 6px 22px rgba(14,21,38,.10); border-color:#cfd4e0}
+  .cat .band{height:4px}
+  .cat.ulasim .band{background:var(--route)}
+  .cat.etkinlik .band{background:var(--primary)}
+  .cat .body{padding:18px 20px 16px; display:flex; flex-direction:column; gap:14px; flex:1}
+  .cat .head{display:flex; align-items:center; gap:12px}
+  .cat .ic{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center}
+  .cat.ulasim .ic{background:var(--route-soft); color:var(--route)}
+  .cat.etkinlik .ic{background:var(--primary-soft); color:var(--primary)}
+  .cat .head h2{margin:0; font-size:16.5px; font-weight:700}
+  .cat .head p{margin:2px 0 0; color:var(--muted); font-size:12.5px}
+  .cat .stats{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
+  .cat .stat{background:var(--bg); border-radius:10px; padding:10px 12px}
+  .cat .stat .v{font-size:17px; font-weight:700; line-height:1.15}
+  .cat .stat .l{color:var(--muted); font-size:11px; margin-top:2px}
+  .cat .hl{display:flex; align-items:center; gap:9px; font-size:12.5px; color:var(--muted); background:#fafbfd; border:1px dashed var(--line); border-radius:10px; padding:9px 12px}
+  .cat .hl b{color:var(--text); font-weight:600}
+  .cat .go{
+    margin-top:auto; display:flex; align-items:center; justify-content:space-between;
+    font-weight:700; font-size:13.5px; padding-top:4px;
+  }
+  .cat.ulasim .go{color:var(--route)}
+  .cat.etkinlik .go{color:var(--primary)}
+
+  /* departman ligi */
+  .league{display:flex; flex-direction:column}
+  .lg-row{display:grid; grid-template-columns:44px 1fr 110px 90px 90px minmax(140px,200px); gap:12px; align-items:center; padding:12px 18px; border-bottom:1px solid var(--line); font-size:13px}
+  .lg-row:last-child{border-bottom:0}
+  .lg-row.head{padding:9px 18px; font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; background:#fafbfd}
+  .lg-rank{text-align:center}
+  .lg-rank .rk{display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; background:var(--bg); color:var(--muted); font-weight:700; font-size:12.5px}
+  .lg-rank .rk.top{background:var(--primary); color:#fff}
+  .lg-dep{display:flex; align-items:center; gap:10px; min-width:0}
+  .lg-dep .dav{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:#fff;flex:0 0 auto}
+  .lg-dep b{font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .lg-dep small{display:block; color:var(--muted-2); font-size:11px; font-weight:400}
+  .lg-num{text-align:right}
+  .lg-score{display:flex; align-items:center; gap:9px}
+  .lg-score .track{flex:1; height:8px; background:var(--bg); border-radius:99px; overflow:hidden}
+  .lg-score .fill{height:100%; border-radius:99px; background:linear-gradient(90deg,var(--primary),var(--route))}
+  .lg-score .v{font-family:var(--mono); font-weight:700; font-size:13px; width:34px; text-align:right}
+  .lg-up{color:var(--positive); font-weight:700; font-size:11.5px}
+  .lg-down{color:var(--warn); font-weight:700; font-size:11.5px}
+  @media (max-width:760px){
+    .lg-row{grid-template-columns:36px 1fr 90px; }
+    .lg-row .hide-m{display:none}
+  }
+
+  /* sürdürülebilirlik şeridi */
+  .panel{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); margin-top:16px; overflow:hidden; box-shadow:var(--shadow)}
+  .panel .ph{display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--line)}
+  .panel .ph h2{margin:0; font-size:14.5px; font-weight:700}
+  .panel .ph .hint{color:var(--muted); font-size:12px}
+  .sdg{display:grid; grid-template-columns:repeat(5,1fr)}
+  .sdg .cell{padding:15px 18px; border-right:1px solid var(--line)}
+  .sdg .cell:last-child{border-right:0}
+  .sdg .tag{font-size:11px; font-weight:700; color:var(--primary); background:var(--primary-soft); display:inline-block; padding:2px 8px; border-radius:6px}
+  .sdg .big{font-size:19px; font-weight:700; margin-top:8px}
+  .sdg .desc{color:var(--muted); font-size:11.5px; margin-top:3px}
+
+  /* ---------- KPI kartları (detay sekmeleri) ---------- */
+  .kpis{display:grid; grid-template-columns:repeat(auto-fit,minmax(195px,1fr)); gap:13px}
+  .kpi{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:15px 16px 12px; display:flex; flex-direction:column; gap:8px; box-shadow:var(--shadow)}
+  .kpi .head{display:flex; justify-content:space-between; align-items:flex-start}
+  .kpi .label{color:var(--muted); font-size:12.5px; font-weight:600}
+  .kpi .val{font-size:25px; font-weight:700; line-height:1.05}
+  .kpi .foot{display:flex; align-items:center; gap:8px; margin-top:auto}
+  .kpi .sub{color:var(--muted-2); font-size:11.5px}
+  .spark{display:block}
+
+  /* ---------- tablo ---------- */
+  .tbl-wrap{margin-top:16px; background:var(--card); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; box-shadow:var(--shadow)}
+  .tbl-head{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px; border-bottom:1px solid var(--line); flex-wrap:wrap}
+  .tbl-head h2{margin:0; font-size:14.5px; font-weight:700}
+  .tbl-head .left{display:flex; align-items:center; gap:10px}
+  .tbl-head .cnt{color:var(--muted); font-size:12px; font-weight:600; background:var(--bg); padding:3px 9px; border-radius:999px}
+  .tbl-head .right{display:flex; align-items:center; gap:9px}
+  .search{position:relative}
+  .search input{border:1px solid var(--line); border-radius:var(--radius-sm); padding:8px 12px 8px 32px; font:inherit; font-size:13px; width:210px; max-width:42vw; background:var(--bg)}
+  .search svg{position:absolute; left:10px; top:50%; transform:translateY(-50%); opacity:.5}
+  .tscroll{overflow-x:auto}
+  table{border-collapse:collapse; width:100%; min-width:720px}
+  thead th{text-align:left; font-size:11.5px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; padding:11px 16px; border-bottom:1px solid var(--line); white-space:nowrap; cursor:pointer; user-select:none; background:#fafbfd}
+  thead th.numcol{text-align:right}
+  thead th .arr{opacity:0; margin-left:5px; font-size:10px}
+  thead th.sorted .arr{opacity:1}
+  thead th:hover{color:var(--text)}
+  tbody td{padding:12px 16px; border-bottom:1px solid var(--line); font-size:13px; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:0}
+  tbody td.numcol{text-align:right}
+  tbody tr.clickable{cursor:pointer}
+  tbody tr.clickable:hover{background:#fafbff}
+  .pill{display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:600; padding:3px 9px; border-radius:999px}
+  .pill.ok{color:var(--positive); background:var(--positive-soft)}
+  .pill.off{color:var(--muted); background:var(--bg)}
+  .pill.plan{color:var(--primary); background:var(--primary-soft)}
+  .pill .d{width:6px;height:6px;border-radius:50%;background:currentColor}
+  .pbar{display:flex; align-items:center; gap:10px; min-width:150px}
+  .pbar .track{flex:1; height:7px; background:var(--bg); border-radius:99px; overflow:hidden; min-width:70px}
+  .pbar .fill{height:100%; border-radius:99px; background:var(--primary)}
+  .pbar .fill.low{background:var(--warn)}
+  .pbar .pct{font-family:var(--mono); font-variant-numeric:tabular-nums; font-size:12.5px; font-weight:600; width:42px; text-align:right}
+  .rate{color:var(--gold); font-weight:700}
+  .rate .v{color:var(--text); font-family:var(--mono); font-variant-numeric:tabular-nums; margin-left:4px}
+  .rate.none{color:var(--muted-2)}
+  tr.detail td{padding:0; background:#fafbff}
+  .att{padding:14px 18px 18px}
+  .att h4{margin:0 0 4px; font-size:12.5px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.03em}
+  .att .chips{display:flex; flex-wrap:wrap; gap:7px; margin-top:10px}
+  .chip{display:inline-flex; align-items:center; gap:7px; font-size:12.5px; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:5px 11px 5px 6px}
+  .chip .ini{width:22px;height:22px;border-radius:50%;background:var(--primary-soft); color:var(--primary); font-size:10.5px; font-weight:700; display:flex; align-items:center; justify-content:center}
+  .att .none{color:var(--muted); font-size:12.5px; margin-top:6px}
+  .empty{padding:28px 18px; text-align:center; color:var(--muted); font-size:13px}
+
+  /* geri linki (detay sekmelerinde) */
+  .back{display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-size:12.5px; font-weight:600; background:none; border:0; cursor:pointer; padding:0; font-family:inherit; margin-bottom:12px}
+  .back:hover{color:var(--primary)}
+
+  footer{max-width:1180px; margin:0 auto; padding:6px 24px 34px; color:var(--muted-2); font-size:12px}
+  :focus-visible{outline:2px solid var(--primary); outline-offset:2px; border-radius:4px}
+
+  @media (max-width:760px){
+    .hdr-in,.wrap{padding-left:14px; padding-right:14px}
+    .tabs button{padding:10px 14px}
+    .sdg{grid-template-columns:repeat(2,1fr)}
+    .sdg .cell{border-right:0; border-bottom:1px solid var(--line)}
+    .cat .stats{grid-template-columns:repeat(3,1fr)}
+  }
+  @media (max-width:560px){
+    .selectbox{display:none}
+    .cat .stats{grid-template-columns:1fr 1fr}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- HEADER + SEKMELER -->
+<header class="hdr">
+  <div class="hdr-in">
+    <div class="hdr-row">
+      <div class="brand">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="6" cy="12" r="2.5" stroke="#0FB5C9" stroke-width="2"/>
+          <circle cx="18" cy="12" r="2.5" fill="#0FB5C9"/>
+          <path d="M8.5 12h7" stroke="#0FB5C9" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span class="name">Nex<span>o</span></span>
+        <span class="divider"></span>
+        <span class="page">Veri Seti</span>
+      </div>
+      <div class="hdr-tools">
+        <select class="selectbox" aria-label="Dönem">
+          <option>Bu ay (Haziran 2026)</option>
+          <option>Geçen ay (Mayıs 2026)</option>
+          <option>Son 3 ay</option>
+          <option>Bu yıl</option>
+        </select>
+        <div class="org"><span class="av">AH</span><b>Arkas Holland BV</b></div>
+      </div>
+    </div>
+    <nav class="tabs" id="nav" aria-label="Bölümler">
+      <button class="active" data-view="genel" aria-current="page">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        Ana Menü
+      </button>
+      <button data-view="ulasim">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 16l1.5-5A2 2 0 018.4 9.5h7.2a2 2 0 011.9 1.5L19 16"/><path d="M4 16h16v3H4z"/><circle cx="7.5" cy="19" r="1.3"/><circle cx="16.5" cy="19" r="1.3"/></svg>
+        Ulaşım
+      </button>
+      <button data-view="etkinlik">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg>
+        Etkinlikler
+      </button>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ===== ANA MENÜ ===== -->
+  <section class="view active" id="view-genel">
+    <div class="view-top">
+      <div class="hero">
+        <h1>Veri Seti — Genel Bakış</h1>
+        <p>Şirketinizin Nexo kullanımının özeti. Detay için bir kategoriye girin.</p>
+      </div>
+      <button class="btn btn-primary btn-sm" data-export="genel"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>Excel'e Aktar</button>
+    </div>
+
+    <div class="minis" id="miniGrid"></div>
+
+    <div class="cats">
+      <!-- Ulaşım özeti -->
+      <button class="cat ulasim" data-goto="ulasim" aria-label="Ulaşım detayına git">
+        <span class="band"></span>
+        <span class="body">
+          <span class="head">
+            <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 16l1.5-5A2 2 0 018.4 9.5h7.2a2 2 0 011.9 1.5L19 16"/><path d="M4 16h16v3H4z"/><circle cx="7.5" cy="19" r="1.3"/><circle cx="16.5" cy="19" r="1.3"/></svg></span>
+            <span><h2>Ulaşım</h2><p>Güzergah eşleştirme, abonelik ve tasarruf</p></span>
+          </span>
+          <span class="stats">
+            <span class="stat"><span class="v num">3.125</span><span class="l">paylaşılan yolculuk</span></span>
+            <span class="stat"><span class="v num">248</span><span class="l">aktif sürücü</span></span>
+            <span class="stat"><span class="v num">₺125B</span><span class="l">aylık tasarruf</span></span>
+          </span>
+          <span class="hl">🏆 En yoğun güzergah: <b>Çiğli → Alsancak</b> · ₺2.100/ay</span>
+          <span class="go">Detaya git <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        </span>
+      </button>
+
+      <!-- Etkinlik özeti -->
+      <button class="cat etkinlik" data-goto="etkinlik" aria-label="Etkinlikler detayına git">
+        <span class="band"></span>
+        <span class="body">
+          <span class="head">
+            <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg></span>
+            <span><h2>Etkinlikler</h2><p>Katılım oranları, puanlar ve katılımcılar</p></span>
+          </span>
+          <span class="stats">
+            <span class="stat"><span class="v num">5</span><span class="l">etkinlik</span></span>
+            <span class="stat"><span class="v num">%73</span><span class="l">ort. katılım</span></span>
+            <span class="stat"><span class="v num">★ 4,5</span><span class="l">ort. puan</span></span>
+          </span>
+          <span class="hl">📅 Sıradaki: <b>Yaz Pikniği</b> · 21.06.2026 · 200 davetli</span>
+          <span class="go">Detaya git <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        </span>
+      </button>
+    </div>
+
+    <div class="panel">
+      <div class="ph"><h2>Departman Performans Endeksi</h2><span class="hint">katılım, yolculuk ve CO₂ bazlı aylık değerlendirme</span></div>
+      <div class="league" id="leagueGrid"></div>
+    </div>
+
+    <div class="panel">
+      <div class="ph"><h2>Sürdürülebilirlik etkisi</h2><span class="hint">ölçülebilir katkı · örnek</span></div>
+      <div class="sdg" id="sdgGrid"></div>
+    </div>
+
+    <p style="margin-top:14px"><span class="badge-note"><span class="dot"></span> Bu paneldeki tüm veriler örnek / projeksiyon amaçlıdır</span></p>
+  </section>
+
+  <!-- ===== ULAŞIM ===== -->
+  <section class="view" id="view-ulasim">
+    <button class="back" data-goto="genel"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>Ana menüye dön</button>
+    <div class="view-top">
+      <div class="hero"><h1>Ulaşım</h1><p>Güzergah eşleştirme, abonelik ve tasarruf</p></div>
+      <span class="badge-note"><span class="dot"></span> Örnek veri</span>
+    </div>
+    <div class="kpis" id="kpiUlasim"></div>
+
+    <div class="tbl-wrap">
+      <div class="tbl-head">
+        <div class="left"><h2>Aktif güzergahlar</h2><span class="cnt" id="ulasimCnt"></span></div>
+        <div class="right">
+          <div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input id="ulasimSearch" placeholder="Güzergah veya sürücü ara"></div>
+          <button class="btn btn-primary btn-sm" data-export="ulasim"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>Excel'e Aktar</button>
+        </div>
+      </div>
+      <div class="tscroll"><table id="ulasimTable"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- ===== ETKİNLİKLER ===== -->
+  <section class="view" id="view-etkinlik">
+    <button class="back" data-goto="genel"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>Ana menüye dön</button>
+    <div class="view-top">
+      <div class="hero"><h1>Etkinlikler</h1><p>Katılım oranları, puanlar ve katılımcı kayıtları</p></div>
+      <span class="badge-note"><span class="dot"></span> Örnek veri · satıra tıklayın, katılımcılar açılır</span>
+    </div>
+    <div class="kpis" id="kpiEtkinlik"></div>
+
+    <div class="tbl-wrap">
+      <div class="tbl-head">
+        <div class="left"><h2>Etkinlikler</h2><span class="cnt" id="etkinlikCnt"></span></div>
+        <div class="right">
+          <div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input id="etkinlikSearch" placeholder="Etkinlik ara"></div>
+          <button class="btn btn-primary btn-sm" data-export="etkinlik"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>Excel'e Aktar</button>
+        </div>
+      </div>
+      <div class="tscroll"><table id="etkinlikTable"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+</div>
+
+<footer>Nexo Veri Seti · tasarım önizlemesi (mockup). Sayılar gerçek veri değildir.</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  var fmtInt = function(n){ return new Intl.NumberFormat('tr-TR').format(n); };
+  var fmtTL = function(n){ return '₺' + fmtInt(n); };
+  var dec = function(n){ return String(n).replace('.', ','); };
+  function initials(name){
+    var p = name.trim().split(/\s+/);
+    return ((p[0]||'')[0] || '') + ((p[p.length-1]||'')[0] || '');
+  }
+  function sparkline(data, color){
+    var w=84,h=26,max=Math.max.apply(null,data),min=Math.min.apply(null,data),rng=(max-min)||1;
+    var pts=data.map(function(v,i){var x=(i/(data.length-1))*w; var y=h-((v-min)/rng)*(h-4)-2; return x.toFixed(1)+','+y.toFixed(1);}).join(' ');
+    var last=pts.split(' ').pop().split(',');
+    return '<svg class="spark" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" fill="none">'+
+      '<polyline points="'+pts+'" stroke="'+color+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'+
+      '<circle cx="'+last[0]+'" cy="'+last[1]+'" r="2.5" fill="'+color+'"/></svg>';
+  }
+  function exportCSV(filename, headers, rows){
+    var sep=';';
+    var esc=function(v){ v=(v==null?'':String(v)); return (v.indexOf(sep)>-1||v.indexOf('"')>-1||v.indexOf('\n')>-1)?'"'+v.replace(/"/g,'""')+'"':v; };
+    var lines=[headers.map(esc).join(sep)];
+    rows.forEach(function(r){ lines.push(r.map(esc).join(sep)); });
+    var csv='﻿'+lines.join('\r\n');
+    var blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+    var url=URL.createObjectURL(blob), a=document.createElement('a');
+    a.href=url; a.download=filename; document.body.appendChild(a); a.click();
+    document.body.removeChild(a); setTimeout(function(){URL.revokeObjectURL(url);},800);
+  }
+
+  /* ---------------- data (örnek) ---------------- */
+  var MINIS=[
+    {label:'Aktif kullanıcı', val:'1.820', delta:'+12%'},
+    {label:'Paylaşılan yolculuk', val:'3.125', delta:'+8%'},
+    {label:'Aylık şirket tasarrufu', val:'₺125.000', delta:'+9%'},
+    {label:'Karbon tasarrufu', val:'8,4 ton', delta:'+6%'},
+    {label:'Çalışan katılımı', val:'%70', delta:'+15%'}
+  ];
+  var KPIS=[
+    {label:'Aktif kullanıcı', val:'1.820', sub:"2.450 çalışanın %74'ü"},
+    {label:'Paylaşılan yolculuk', val:'3.125', sub:'bu ay'},
+    {label:'Aktif rota aboneliği', val:'612', sub:'haftalık + aylık'},
+    {label:'Aylık şirket tasarrufu', val:'₺125.000', sub:'ulaşım giderinde'},
+    {label:'Karbon tasarrufu', val:'8,4 ton', sub:'CO₂ · bu ay'},
+    {label:'Çalışan katılımı', val:'%70', sub:'etkinlik + ulaşım'}
+  ];
+  var SDG=[
+    {tag:'SKA 11', big:'3.200', desc:'paylaşılan yolculuk'},
+    {tag:'SKA 13', big:'8,4 ton', desc:'CO₂ azaltımı'},
+    {tag:'SKA 8', big:'+%15', desc:'çalışan bağlılığı'},
+    {tag:'SKA 12', big:'+%30', desc:'daha verimli araç'},
+    {tag:'SKA 17', big:'50', desc:'anlaşmalı işletme'}
+  ];
+  var KPI_ULASIM=[
+    {label:'Paylaşılan yolculuk', val:'3.125', sub:'bu ay', delta:'+8%', spark:[2400,2610,2740,2810,2950,3040,3125]},
+    {label:'Aktif sürücü', val:'248', sub:'koltuk paylaşan', delta:'+7%', spark:[198,210,221,229,236,242,248]},
+    {label:'Ort. çalışan tasarrufu', val:'₺120', sub:'yolculuk başına', delta:'+3%', spark:[104,108,111,114,116,118,120]},
+    {label:'Araç verimliliği', val:'+%30', sub:'1 araç → ~4 kişi', delta:'+4%', spark:[18,21,23,25,27,29,30]}
+  ];
+  var KPI_ETK=[
+    {label:'Toplam etkinlik', val:'5', sub:'bu dönem', delta:'+2', spark:[1,2,2,3,4,4,5]},
+    {label:'Ortalama katılım', val:'%73', sub:'davet edilene oranla', delta:'+9%', spark:[58,62,64,67,69,71,73]},
+    {label:'Ortalama puan', val:'4,5', sub:'5 üzerinden', delta:'+0,2', spark:[4.1,4.2,4.3,4.3,4.4,4.4,4.5]},
+    {label:'En yüksek katılım', val:'%85', sub:'Teknoloji Söyleşisi', delta:'', spark:[70,74,77,80,82,84,85]}
+  ];
+
+  /* departman ligi — puan: katılım %50 + yolculuk %30 + CO₂ %20 (örnek) */
+  var DEPTS=[
+    {ad:'Operasyon',            kisi:420, katilim:82, yolculuk:780, co2:2.1, puan:94, trend:0,  renk:'#5145E5'},
+    {ad:'Lojistik & Filo',      kisi:510, katilim:78, yolculuk:840, co2:2.4, puan:91, trend:1,  renk:'#0FB5C9'},
+    {ad:'Satış & Pazarlama',    kisi:260, katilim:74, yolculuk:430, co2:1.2, puan:83, trend:-1, renk:'#E8A317'},
+    {ad:'Bilgi Teknolojileri',  kisi:180, katilim:71, yolculuk:310, co2:0.9, puan:77, trend:1,  renk:'#0E9F6E'},
+    {ad:'Finans',               kisi:150, katilim:64, yolculuk:240, co2:0.7, puan:68, trend:0,  renk:'#D97706'},
+    {ad:'İnsan Kaynakları',     kisi:90,  katilim:69, yolculuk:160, co2:0.5, puan:65, trend:-1, renk:'#9AA2B5'}
+  ];
+
+  var ULASIM=[
+    {guzergah:'Bornova → Alsancak', surucu:'M. Demir', yolcu:3, abonelik:'Aylık', hafta:5, tasarruf:1860, co2:225, durum:'Aktif'},
+    {guzergah:'Çiğli → Alsancak', surucu:'E. Şahin', yolcu:3, abonelik:'Aylık', hafta:5, tasarruf:2100, co2:255, durum:'Aktif'},
+    {guzergah:'Buca → Gaziemir', surucu:'S. Kaya', yolcu:4, abonelik:'Aylık', hafta:4, tasarruf:1920, co2:240, durum:'Aktif'},
+    {guzergah:'Karşıyaka → Konak', surucu:'A. Yılmaz', yolcu:2, abonelik:'Haftalık', hafta:5, tasarruf:1240, co2:150, durum:'Aktif'},
+    {guzergah:'Bornova → Karşıyaka', surucu:'K. Çelik', yolcu:3, abonelik:'Aylık', hafta:5, tasarruf:1740, co2:210, durum:'Aktif'},
+    {guzergah:'Narlıdere → Konak', surucu:'D. Arslan', yolcu:2, abonelik:'Aylık', hafta:4, tasarruf:1320, co2:160, durum:'Aktif'},
+    {guzergah:'Gaziemir → Konak', surucu:'B. Aydın', yolcu:2, abonelik:'Haftalık', hafta:3, tasarruf:744, co2:90, durum:'Pasif'}
+  ];
+
+  var POOL=['Ahmet Yıldız','Zeynep Kaya','Mert Demir','Elif Şahin','Can Aydın','Selin Arslan','Burak Çelik','Derya Koç','Emre Yılmaz','Aslı Doğan','Kerem Aksoy','Buse Erdoğan','Onur Polat','Gizem Aslan','Tolga Bakır','Ece Yalçın','Barış Güneş','Naz Öztürk','Cem Korkmaz','Pelin Acar'];
+  function attendees(n){ var a=[]; for(var i=0;i<n;i++){ a.push(POOL[i%POOL.length]); } return a; }
+  var ETK=[
+    {ad:'Teknoloji Söyleşisi', tarih:'2026-06-03', mekan:'Ofis · Toplantı A', davet:150, katilan:128, durum:'Tamamlandı', puan:4.6},
+    {ad:'Aylık Tanışma Kahvaltısı', tarih:'2026-05-12', mekan:'Alsancak Cafe', davet:120, katilan:96, durum:'Tamamlandı', puan:4.4},
+    {ad:'Sinema Gecesi', tarih:'2026-05-28', mekan:'Optimum AVM', davet:60, katilan:39, durum:'Tamamlandı', puan:4.1},
+    {ad:'Bowling Turnuvası', tarih:'2026-05-20', mekan:'Forum Bornova', davet:80, katilan:42, durum:'Tamamlandı', puan:4.7},
+    {ad:'Yaz Pikniği', tarih:'2026-06-21', mekan:'Sasalı Doğal Yaşam', davet:200, katilan:0, durum:'Planlandı', puan:0}
+  ];
+  ETK.forEach(function(e){ e.pct = e.davet ? Math.round(e.katilan/e.davet*100) : 0; e.list = attendees(e.katilan); });
+
+  /* ---------------- render ---------------- */
+  function renderMinis(){
+    document.getElementById('miniGrid').innerHTML=MINIS.map(function(m){
+      return '<div class="mini"><div class="label">'+m.label+'</div><div class="val num">'+m.val+'</div><div><span class="delta up">▲ '+m.delta+'</span></div></div>';
+    }).join('');
+  }
+  function kpiCard(k){
+    return '<div class="kpi"><div class="head"><span class="label">'+k.label+'</span>'+sparkline(k.spark,'#5145E5')+'</div>'+
+      '<div class="val num">'+k.val+'</div>'+
+      '<div class="foot">'+(k.delta?'<span class="delta up">▲ '+k.delta+'</span>':'')+'<span class="sub">'+k.sub+'</span></div></div>';
+  }
+  function renderKPIs(id,list){ document.getElementById(id).innerHTML=list.map(kpiCard).join(''); }
+  function depInitials(s){ return s.split(/[\s&]+/).filter(Boolean).slice(0,2).map(function(w){return w[0];}).join('').toLocaleUpperCase('tr'); }
+  function renderLeague(){
+    var head='<div class="lg-row head"><span class="lg-rank">Sıra</span><span>Departman</span>'+
+      '<span class="lg-num hide-m">Katılım</span><span class="lg-num hide-m">Yolculuk</span><span class="lg-num hide-m">CO₂ (ton)</span><span>Endeks</span></div>';
+    var rows=DEPTS.slice().sort(function(a,b){return b.puan-a.puan;}).map(function(d,i){
+      var rank='<span class="rk'+(i===0?' top':'')+'">'+(i+1)+'</span>';
+      var tr=d.trend>0?'<span class="lg-up">▲ artış</span>':(d.trend<0?'<span class="lg-down">▼ düşüş</span>':'— değişim yok');
+      return '<div class="lg-row">'+
+        '<span class="lg-rank">'+rank+'</span>'+
+        '<span class="lg-dep"><span class="dav" style="background:'+d.renk+'">'+depInitials(d.ad)+'</span><span style="min-width:0"><b>'+d.ad+'</b><small>'+d.kisi+' çalışan · '+tr+'</small></span></span>'+
+        '<span class="lg-num num hide-m">%'+d.katilim+'</span>'+
+        '<span class="lg-num num hide-m">'+fmtInt(d.yolculuk)+'</span>'+
+        '<span class="lg-num num hide-m">'+dec(d.co2)+'</span>'+
+        '<span class="lg-score"><span class="track"><span class="fill" style="width:'+d.puan+'%"></span></span><span class="v">'+d.puan+'</span></span>'+
+      '</div>';
+    }).join('');
+    document.getElementById('leagueGrid').innerHTML=head+rows;
+  }
+
+  function renderSDG(){
+    document.getElementById('sdgGrid').innerHTML=SDG.map(function(s){
+      return '<div class="cell"><span class="tag">'+s.tag+'</span><div class="big num">'+s.big+'</div><div class="desc">'+s.desc+'</div></div>';
+    }).join('');
+  }
+
+  /* ---------------- sortable table engine ---------------- */
+  function makeTable(opts){
+    var table=document.getElementById(opts.tableId);
+    var thead=table.querySelector('thead'), tbody=table.querySelector('tbody');
+    var state={sort:opts.defaultSort||null, dir:opts.defaultDir||-1, q:''};
+
+    function header(){
+      thead.innerHTML='<tr>'+opts.cols.map(function(c){
+        var sorted=state.sort===c.key?' sorted':'';
+        var arr=state.sort===c.key?(state.dir>0?'▲':'▼'):'';
+        return '<th class="'+(c.num?'numcol':'')+sorted+'" data-key="'+c.key+'">'+c.label+'<span class="arr">'+arr+'</span></th>';
+      }).join('')+(opts.expandable?'<th></th>':'')+'</tr>';
+      Array.prototype.forEach.call(thead.querySelectorAll('th[data-key]'),function(th){
+        th.addEventListener('click',function(){
+          var k=th.getAttribute('data-key');
+          if(state.sort===k){state.dir*=-1;} else {state.sort=k; state.dir=-1;}
+          draw();
+        });
+      });
+    }
+    function rows(){
+      var d=opts.data.slice();
+      if(state.q){ var q=state.q.toLocaleLowerCase('tr'); d=d.filter(function(r){ return opts.filter(r).toLocaleLowerCase('tr').indexOf(q)>-1; }); }
+      if(state.sort){ d.sort(function(a,b){ var x=a[state.sort],y=b[state.sort];
+        if(typeof x==='number'){return (x-y)*state.dir;}
+        return String(x).localeCompare(String(y),'tr')*state.dir; }); }
+      return d;
+    }
+    function chevron(){ return '<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA2B5" stroke-width="2" style="transition:transform .15s;vertical-align:middle"><path d="M6 9l6 6 6-6"/></svg>'; }
+    function draw(){
+      header();
+      var d=rows();
+      if(opts.count) opts.count.textContent=d.length+' kayıt';
+      if(!d.length){ tbody.innerHTML='<tr><td colspan="20"><div class="empty">Eşleşen kayıt yok.</div></td></tr>'; return; }
+      tbody.innerHTML=d.map(function(r,i){
+        var tds=opts.cols.map(function(c){ return '<td class="'+(c.num?'numcol ':'')+(c.mono?'num':'')+'">'+c.render(r)+'</td>'; }).join('');
+        var main='<tr class="'+(opts.expandable?'clickable':'')+'" data-i="'+i+'">'+tds+(opts.expandable?'<td class="numcol">'+chevron()+'</td>':'')+'</tr>';
+        var det=opts.expandable?'<tr class="detail" data-det="'+i+'" hidden><td colspan="20">'+opts.detail(r)+'</td></tr>':'';
+        return main+det;
+      }).join('');
+      if(opts.expandable){
+        Array.prototype.forEach.call(tbody.querySelectorAll('tr.clickable'),function(tr){
+          tr.addEventListener('click',function(){
+            var det=tbody.querySelector('tr[data-det="'+tr.getAttribute('data-i')+'"]');
+            if(det){ det.hidden=!det.hidden; var ch=tr.querySelector('.chev'); if(ch) ch.style.transform=det.hidden?'rotate(0deg)':'rotate(180deg)'; }
+          });
+        });
+      }
+    }
+    if(opts.search){ opts.search.addEventListener('input',function(){ state.q=this.value; draw(); }); }
+    draw();
+    return {current:rows};
+  }
+
+  /* ---------------- tables ---------------- */
+  var pill=function(durum){
+    if(durum==='Aktif'||durum==='Tamamlandı') return '<span class="pill ok"><span class="d"></span>'+durum+'</span>';
+    if(durum==='Planlandı') return '<span class="pill plan"><span class="d"></span>'+durum+'</span>';
+    return '<span class="pill off"><span class="d"></span>'+durum+'</span>';
+  };
+
+  var ulasimTbl=makeTable({
+    tableId:'ulasimTable', data:ULASIM, defaultSort:'tasarruf', defaultDir:-1,
+    count:document.getElementById('ulasimCnt'), search:document.getElementById('ulasimSearch'),
+    filter:function(r){return r.guzergah+' '+r.surucu;},
+    cols:[
+      {key:'guzergah',label:'Güzergah',render:function(r){return '<b style="font-weight:600">'+r.guzergah+'</b>';}},
+      {key:'surucu',label:'Sürücü',render:function(r){return r.surucu;}},
+      {key:'yolcu',label:'Yolcu',num:true,mono:true,render:function(r){return r.yolcu;}},
+      {key:'abonelik',label:'Abonelik',render:function(r){return r.abonelik;}},
+      {key:'hafta',label:'Yolc./hafta',num:true,mono:true,render:function(r){return r.hafta;}},
+      {key:'tasarruf',label:'Tasarruf',num:true,mono:true,render:function(r){return fmtTL(r.tasarruf);}},
+      {key:'co2',label:'CO₂ (kg)',num:true,mono:true,render:function(r){return fmtInt(r.co2);}},
+      {key:'durum',label:'Durum',render:function(r){return pill(r.durum);}}
+    ]
+  });
+
+  var etkinlikTbl=makeTable({
+    tableId:'etkinlikTable', data:ETK, defaultSort:'tarih', defaultDir:-1, expandable:true,
+    count:document.getElementById('etkinlikCnt'), search:document.getElementById('etkinlikSearch'),
+    filter:function(r){return r.ad+' '+r.mekan;},
+    cols:[
+      {key:'ad',label:'Etkinlik',render:function(r){return '<b style="font-weight:600">'+r.ad+'</b>';}},
+      {key:'tarih',label:'Tarih',mono:true,render:function(r){return r.tarih.split('-').reverse().join('.');}},
+      {key:'mekan',label:'Mekan',render:function(r){return r.mekan;}},
+      {key:'davet',label:'Davet',num:true,mono:true,render:function(r){return fmtInt(r.davet);}},
+      {key:'katilan',label:'Katılan',num:true,mono:true,render:function(r){return fmtInt(r.katilan);}},
+      {key:'pct',label:'Katılım',render:function(r){
+        var low=r.pct<60?' low':'';
+        return '<div class="pbar"><span class="track"><span class="fill'+low+'" style="width:'+r.pct+'%"></span></span><span class="pct">%'+r.pct+'</span></div>';
+      }},
+      {key:'puan',label:'Puan',num:true,render:function(r){ return r.puan?('<span class="rate">★<span class="v">'+dec(r.puan)+'</span></span>'):'<span class="rate none">—</span>'; }},
+      {key:'durum',label:'Durum',render:function(r){return pill(r.durum);}}
+    ],
+    detail:function(r){
+      if(!r.katilan) return '<div class="att"><h4>Katılımcılar</h4><div class="none">Etkinlik henüz gerçekleşmedi — katılım kaydı yok.</div></div>';
+      var chips=r.list.map(function(n){return '<span class="chip"><span class="ini">'+initials(n)+'</span>'+n+'</span>';}).join('');
+      var shown=r.list.length, more = r.katilan>shown ? '<span class="chip" style="color:var(--muted)">+'+(r.katilan-shown)+' kişi</span>' : '';
+      return '<div class="att"><h4>Katılımcılar · '+r.katilan+' kişi (%'+r.pct+') · puan '+(r.puan?dec(r.puan):'—')+'</h4><div class="chips">'+chips+more+'</div></div>';
+    }
+  });
+
+  /* ---------------- nav ---------------- */
+  function show(v){
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs button'),function(b){
+      var on=b.getAttribute('data-view')===v; b.classList.toggle('active',on);
+      if(on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.view'),function(s){ s.classList.toggle('active', s.id==='view-'+v); });
+    window.scrollTo({top:0});
+  }
+  document.getElementById('nav').addEventListener('click',function(e){
+    var b=e.target.closest('button[data-view]'); if(b) show(b.getAttribute('data-view'));
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-goto]'),function(el){
+    el.addEventListener('click',function(){ show(el.getAttribute('data-goto')); });
+  });
+
+  /* ---------------- exports ---------------- */
+  function exportUlasim(d){
+    exportCSV('nexo-ulasim-2026-06.csv',
+      ['Güzergah','Sürücü','Yolcu','Abonelik','Yolculuk/hafta','Aylık tasarruf (₺)','CO₂ (kg)','Durum'],
+      d.map(function(r){return [r.guzergah,r.surucu,r.yolcu,r.abonelik,r.hafta,r.tasarruf,r.co2,r.durum];}));
+  }
+  function exportEtkinlik(d){
+    exportCSV('nexo-etkinlikler-2026-06.csv',
+      ['Etkinlik','Tarih','Mekan','Davet','Katılan','Katılım %','Puan','Durum','Katılımcılar'],
+      d.map(function(r){return [r.ad,r.tarih,r.mekan,r.davet,r.katilan,r.pct,(r.puan?dec(r.puan):'—'),r.durum,r.list.join(', ')];}));
+  }
+  function exportGenel(){
+    exportCSV('nexo-veri-seti-2026-06.csv',
+      ['Metrik','Değer'],
+      KPIS.map(function(k){return [k.label,k.val];})
+        .concat(DEPTS.map(function(d){return ['Departman Endeksi — '+d.ad, d.puan];}))
+        .concat(SDG.map(function(s){return [s.tag+' — '+s.desc, s.big];})));
+  }
+  document.querySelector('[data-export="genel"]').addEventListener('click',function(){exportGenel();});
+  document.querySelector('[data-export="ulasim"]').addEventListener('click',function(){exportUlasim(ulasimTbl.current());});
+  document.querySelector('[data-export="etkinlik"]').addEventListener('click',function(){exportEtkinlik(etkinlikTbl.current());});
+
+  /* ---------------- init ---------------- */
+  renderMinis();
+  renderLeague();
+  renderKPIs('kpiUlasim',KPI_ULASIM);
+  renderKPIs('kpiEtkinlik',KPI_ETK);
+  renderSDG();
+})();
+</script>
+</body>
+</html>
