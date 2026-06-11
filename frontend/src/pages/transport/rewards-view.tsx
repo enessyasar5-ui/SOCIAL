@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { POINT_BRAND, formatPoints } from '../../lib/points';
 import type { DriverProfileResponse } from '../../types/api';
 
 const REWARD_CATALOG = {
@@ -59,7 +60,7 @@ export function RewardsView({ driverProfile, onBack }: Props) {
       {/* Header */}
       <div className="flex items-center gap-3 bg-[var(--kart)] px-4 pb-3 pt-12 shadow-sm">
         <button onClick={onBack} className="text-sm text-[var(--altmetin)]">← Geri</button>
-        <p className="text-base font-semibold text-[var(--baslik)]">Puan & Ödüller</p>
+        <p className="text-base font-semibold text-[var(--baslik)]">{POINT_BRAND} & Ödüller</p>
       </div>
 
       {/* Points counter */}
@@ -67,7 +68,7 @@ export function RewardsView({ driverProfile, onBack }: Props) {
         <p className="text-5xl font-extrabold tabular-nums text-[var(--baslik)]">
           <AnimatedCounter target={points} />
         </p>
-        <p className="mt-1 text-sm text-[var(--altmetin)]">toplam puan</p>
+        <p className="mt-1 text-sm text-[var(--altmetin)]">toplam {POINT_BRAND}</p>
         <p className="mt-1 text-xs text-[var(--altmetin)]">
           Toplam kazanılan: {driverProfile?.totalRewardPointsEarned ?? 0} · Harcanan: {driverProfile?.totalRewardPointsSpent ?? 0}
         </p>
@@ -105,7 +106,7 @@ export function RewardsView({ driverProfile, onBack }: Props) {
                 {tab === 'fuel' ? '⛽' : tab === 'wash' ? '🚗' : '☕'}
               </div>
               <p className="mb-1 text-sm font-semibold text-[var(--baslik)]">{item.title}</p>
-              <p className="mb-3 text-xs text-[var(--altmetin)]">{item.points} puan</p>
+              <p className="mb-3 text-xs text-[var(--altmetin)]">{formatPoints(item.points)}</p>
               {canClaim ? (
                 <button
                   onClick={() => { haptic(); }}
@@ -114,7 +115,7 @@ export function RewardsView({ driverProfile, onBack }: Props) {
                   Talep Et
                 </button>
               ) : item.available ? (
-                <p className="text-xs text-[var(--altmetin)]">Eksik: {deficit} puan</p>
+                <p className="text-xs text-[var(--altmetin)]">Eksik: {formatPoints(deficit)}</p>
               ) : (
                 <p className="text-xs text-[var(--altmetin)]">Yakında</p>
               )}

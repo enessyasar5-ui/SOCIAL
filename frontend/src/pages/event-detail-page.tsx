@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { createReservation, fetchEventDetail } from '../lib/api';
+import { pointsFromTl } from '../lib/points';
 import { getEventImage } from '../mock/events';
 import type { EventResponse, ReservationResponse } from '../types/api';
 
@@ -169,7 +170,7 @@ export function EventDetailPage() {
         </div>
       </section>
 
-      {/* NEREDE + NASIL GİDERİM (ulaşım entegrasyonu) */}
+      {/* NEREDE */}
       <section className="rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-4">
         <div className="flex items-center gap-3">
           <span className="text-2xl">📍</span>
@@ -178,13 +179,6 @@ export function EventDetailPage() {
             <p className="text-xs text-[var(--altmetin)]">Etkinlik mekânı</p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate('/transport')}
-          className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-[12px] border border-[var(--adacayi)] bg-[rgba(122,139,118,0.1)] text-sm font-semibold text-[var(--adacayi)]"
-        >
-          🚗 Bu etkinliğe ulaşım planla
-        </button>
       </section>
 
       {/* GİREBİLİR MİYİM (gerçek doluluk) */}
@@ -210,12 +204,14 @@ export function EventDetailPage() {
         <p className="text-sm leading-relaxed text-[var(--altmetin)]">{event.description}</p>
       </section>
 
-      {/* Akış planı (zincir etkinlik aşamaları) */}
+      {/* Akış planı (etkinlik aşamaları; çok mekânlı zincirde "Zincir" rozeti) */}
       {event.stages?.length ? (
         <section className="space-y-3">
           <div className="flex items-center gap-2">
             <h2 className="text-[17px] font-semibold text-[var(--baslik)]">Akış planı</h2>
-            <span className="rounded-full bg-[var(--kiremit)] px-2.5 py-0.5 text-[10px] font-semibold text-white">Zincir</span>
+            {event.chainLabel ? (
+              <span className="rounded-full bg-[var(--kiremit)] px-2.5 py-0.5 text-[10px] font-semibold text-white">Zincir</span>
+            ) : null}
           </div>
           {event.chainLabel ? <p className="-mt-1 text-sm text-[var(--altmetin)]">{event.chainLabel}</p> : null}
 
@@ -304,6 +300,7 @@ export function EventDetailPage() {
                     <div className="text-right">
                       {byCar ? <span className="block text-[11px] text-[var(--altmetin)] line-through">{tl(pkg.price)}</span> : null}
                       <span className="text-sm font-semibold text-[var(--baslik)]">{tl(byCar ? pkg.price * CAR_DISCOUNT_RATE : pkg.price)}</span>
+                      <span className="block text-[11px] text-[var(--altmetin)]">{pointsFromTl(byCar ? pkg.price * CAR_DISCOUNT_RATE : pkg.price)}</span>
                     </div>
                     <span className={`h-5 w-5 rounded-full border-2 ${active ? 'border-[var(--kiremit)] bg-[var(--kiremit)]' : 'border-[var(--kenar)]'}`} />
                   </div>
@@ -341,7 +338,7 @@ export function EventDetailPage() {
               <p className="text-[var(--adacayi)]">🚗 Araçla katılım · %50 indirim uygulandı (en az {MIN_CARPOOL_PLEDGE} katılımcı taahhüdü)</p>
             ) : null}
             {result.paymentRequired ? (
-              <p>Ödenecek tutar: <span className="font-semibold text-[var(--baslik)]">{tl(result.amountToPay)}</span></p>
+              <p>Ödenecek tutar: <span className="font-semibold text-[var(--baslik)]">{tl(result.amountToPay)} / {pointsFromTl(result.amountToPay)}</span></p>
             ) : (
               <p>Durum: {result.status}</p>
             )}
@@ -373,6 +370,11 @@ export function EventDetailPage() {
                   {selectedPackage
                     ? tl(byCar ? selectedPackage.price * CAR_DISCOUNT_RATE : selectedPackage.price)
                     : `${tl(byCar ? fromPrice(event) * CAR_DISCOUNT_RATE : fromPrice(event))}'den`}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[var(--altmetin)]">
+                  {selectedPackage
+                    ? pointsFromTl(byCar ? selectedPackage.price * CAR_DISCOUNT_RATE : selectedPackage.price)
+                    : `${pointsFromTl(byCar ? fromPrice(event) * CAR_DISCOUNT_RATE : fromPrice(event))}'dan`}
                 </p>
               </div>
             ) : null}

@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useOutletContext } from 'react-router-dom';
-import { fetchReservations, updateContext } from '../lib/api';
-import { getMockTransportRoutes } from '../mock/transport';
+import { fetchEvents, fetchReservations, updateContext } from '../lib/api';
+import { POINT_BRAND } from '../lib/points';
 import { useAppStore } from '../store/app-store';
-import type { AppMode, ProfileResponse, RouteOfferResponse } from '../types/api';
+import type { AppMode, ProfileResponse } from '../types/api';
 import { SettingRow } from '../components/setting-row';
 import { StatCard } from '../components/stat-card';
 
@@ -31,6 +31,13 @@ export function ProfilePage() {
     queryFn: fetchReservations,
   });
 
+  // "Yaklaşan Etkinlik" kartı (kurumsal) için gerçek şirket etkinlikleri.
+  const companyEventsQuery = useQuery({
+    queryKey: ['events', 'corporate'],
+    queryFn: () => fetchEvents('corporate'),
+    enabled: mode === 'corporate',
+  });
+
   const modeMutation = useMutation({
     mutationFn: updateContext,
     onSuccess: (data, nextMode) => {
@@ -43,33 +50,41 @@ export function ProfilePage() {
 
   const stats = useMemo(() => {
     const reservations = reservationsQuery.data ?? [];
-    const routes = getMockTransportRoutes(mode);
-    const routeCount = routes.length;
-    const carbon = routes.reduce((total: number, route: RouteOfferResponse) => {
-      const distanceSignal =
-        Math.abs(route.destinationLatitude - route.originLatitude)
-        + Math.abs(route.destinationLongitude - route.originLongitude);
-      return total + Math.max(2.4, Number((distanceSignal * 120).toFixed(1)));
-    }, 0);
+    // Aktif rezervasyon = iptal/red/süresi dolmamış, hâlâ geçerli statüler. (Her iki modda gerçek.)
+    const activeReservationStatuses = ['PENDING', 'APPROVED', 'AWAITING_PAYMENT', 'CONFIRMED'];
+    const activeReservationCount = reservations.filter((r) => activeReservationStatuses.includes(r.status)).length;
+    const activeReservationCard = { label: 'Aktif Rezervasyon', value: String(activeReservationCount) };
+
+    if (mode === 'corporate') {
+      // Sürdürülebilirlik rozeti: geçici placeholder (kullanıcıya sabit, id'den türetilir).
+      const sustainabilityTiers = ['Bronz', 'Gümüş', 'Altın', 'Platin', 'Yeşil Lider'];
+      const sustainabilityBadge = sustainabilityTiers[profile.id % sustainabilityTiers.length];
+      // Yaklaşan etkinlik: GERÇEK — gelecek tarihli şirket etkinliklerinin sayısı.
+      const now = Date.now();
+      const upcomingCompanyEvents = (companyEventsQuery.data ?? [])
+        .filter((event) => new Date(event.eventDate).getTime() > now).length;
+      const co2Saved = 12 + (profile.id % 40); // placeholder kg
+      return [
+        { label: 'Sürdürülebilirlik', value: sustainabilityBadge, accent: 'brick' as const },
+        { label: 'Yaklaşan Etkinlik', value: String(upcomingCompanyEvents), accent: 'sage' as const },
+        activeReservationCard,
+        { label: 'CO2 Tasarrufu', value: `${co2Saved} kg`, accent: 'sage' as const },
+      ];
+    }
+
+    // Bireysel mod. Nexo Puan: sürücüde gerçek bakiye; yolcuda backend kazanımı yok → fake (dokunma kararı).
     const points = profile.driverRewardProgramEnabled
       ? profile.driverRewardPointBalance
       : 1240 + reservations.length * 180;
-    const personalAdvantage = Math.max(4, routeCount + reservations.length + 2);
-    const companyCarbon = carbon * 36 + reservations.length * 8;
-
+    const subscriptionDaysLeft = 10 + (profile.id % 16); // placeholder 10–25 gün
+    const userRating = (4.3 + (profile.id % 7) / 10).toFixed(1); // placeholder rating 4.3–4.9
     return [
-      {
-        label: profile.driverRewardProgramEnabled ? 'Driver Puan' : 'Puan',
-        value: `${points} P`,
-        accent: 'brick' as const,
-      },
-      mode === 'corporate'
-        ? { label: 'Toplam Karbon', value: `${companyCarbon.toFixed(0)} kg`, accent: 'sage' as const }
-        : { label: 'Avantaj', value: `${personalAdvantage} aktif`, accent: 'sage' as const },
-      { label: 'Rezervasyon', value: String(reservations.length) },
-      { label: 'Yolculuk', value: String(routeCount) },
+      { label: POINT_BRAND, value: `${points} P`, accent: 'brick' as const },
+      { label: 'Abonelik', value: `${subscriptionDaysLeft} gün`, accent: 'sage' as const },
+      activeReservationCard,
+      { label: 'Puan', value: userRating, accent: 'sage' as const },
     ];
-  }, [mode, profile.driverRewardPointBalance, profile.driverRewardProgramEnabled, reservationsQuery.data]);
+  }, [mode, profile.id, profile.driverRewardPointBalance, profile.driverRewardProgramEnabled, reservationsQuery.data, companyEventsQuery.data]);
 
   const roleLabel = profile.driverStatus === 'APPROVED' ? 'Surucu' : 'Yolcu';
 

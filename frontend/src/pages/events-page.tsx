@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { fetchEvents } from '../lib/api';
+import { pointsFromTl } from '../lib/points';
 import { getEventImage } from '../mock/events';
 import { useAppStore } from '../store/app-store';
 import type { EventResponse } from '../types/api';
@@ -51,8 +52,11 @@ function fromPrice(event: EventResponse) {
   return event.prepaidAmount;
 }
 
+// Fiyat etiketi: "90 TL / 50 Nexo Puan'dan" (puan karşılığı sabit kurla hesaplanır).
 function priceLabel(event: EventResponse) {
-  return isUserPaid(event) ? `${tl(fromPrice(event))}'den` : 'Şirket karşılar';
+  if (!isUserPaid(event)) return 'Şirket karşılar';
+  const price = fromPrice(event);
+  return `${tl(price)} / ${pointsFromTl(price)}'dan`;
 }
 
 function remainingOf(event: EventResponse) {
@@ -131,7 +135,7 @@ export function EventsPage() {
         />
 
         {/* Tür çipleri */}
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           <button
             type="button"
             onClick={() => setTypeFilter('all')}

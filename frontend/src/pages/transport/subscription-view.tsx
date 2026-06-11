@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { fetchSubscriptionPlans, initSubscriptionCheckout } from '../../lib/api';
+import { POINT_BRAND } from '../../lib/points';
 import type { SubscriptionPlanResponse } from '../../types/api';
 
 interface Props {
@@ -140,7 +141,7 @@ export function SubscriptionView({ onBack, onSubscribe }: Props) {
             <div className="flex flex-col gap-2">
               {[
                 '🚗 Öncelikli sürücü eşleştirme',
-                '⭐ %20 ekstra puan kazanımı',
+                `⭐ %20 ekstra ${POINT_BRAND} kazanımı`,
                 '📍 Kayıtlı rota kısayolları',
                 '🔔 Anlık kalkış bildirimleri',
               ].map((perk) => (

@@ -80,6 +80,8 @@ input {
   --altmetin: #C4CED9;
   --kart: #2A2723;
   --kenar: rgba(209, 204, 197, 0.24);
+  /* Koyu temada inset yüzey: karttan biraz daha koyu, açık yazıyla okunur. */
+  --zemin: #1F1C19;
 }
 
 .dark-mode {
@@ -87,4 +89,15 @@ input {
   --altmetin: #C4CED9;
   --kart: #2A2723;
   --kenar: rgba(209, 204, 197, 0.24);
+  --zemin: #1F1C19;
+}
+
+/* Yatay kaydırılan çip/şerit barlarında native scrollbar'ı gizle (mobil görünüm). */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

@@ -111,8 +111,8 @@ class SocialApplicationSeedDataTest {
 
         Company company = new Company();
         company.setId(11L);
-        company.setCode("KORDSA");
-        company.setName("Kordsa");
+        company.setCode("ARKASHOLDINGBV");
+        company.setName("Arkas Holding BV");
 
         Venue venue = new Venue();
         venue.setId(20L);
@@ -120,7 +120,7 @@ class SocialApplicationSeedDataTest {
 
         Event companyEvent = new Event();
         companyEvent.setId(30L);
-        companyEvent.setTitle("Kordsa Townhall");
+        companyEvent.setTitle("Arkas Holding BV Townhall");
         companyEvent.setContext(ContextType.COMPANY);
         companyEvent.setCompany(company);
 
@@ -134,51 +134,51 @@ class SocialApplicationSeedDataTest {
 
         User demoUser = new User();
         demoUser.setId(50L);
-        demoUser.setEmail("demo@kordsa.com");
+        demoUser.setEmail("demo@arkasholdingbv.com");
 
         User driverUser = new User();
         driverUser.setId(51L);
-        driverUser.setEmail("driver@kordsa.com");
+        driverUser.setEmail("driver@arkasholdingbv.com");
 
         User route800Driver = new User();
         route800Driver.setId(52L);
-        route800Driver.setEmail("driver800@kordsa.com");
+        route800Driver.setEmail("driver800@arkasholdingbv.com");
 
         User koprualtiPassenger = new User();
         koprualtiPassenger.setId(53L);
-        koprualtiPassenger.setEmail("yolcu.koprualti@kordsa.com");
+        koprualtiPassenger.setEmail("yolcu.koprualti@arkasholdingbv.com");
 
         User anadoluPassenger = new User();
         anadoluPassenger.setId(54L);
-        anadoluPassenger.setEmail("yolcu.anadolu@kordsa.com");
+        anadoluPassenger.setEmail("yolcu.anadolu@arkasholdingbv.com");
 
         User bornovaPassenger = new User();
         bornovaPassenger.setId(55L);
-        bornovaPassenger.setEmail("yolcu.bornova@kordsa.com");
+        bornovaPassenger.setEmail("yolcu.bornova@arkasholdingbv.com");
 
         User bayrakliPassenger = new User();
         bayrakliPassenger.setId(56L);
-        bayrakliPassenger.setEmail("yolcu.bayrakli@kordsa.com");
+        bayrakliPassenger.setEmail("yolcu.bayrakli@arkasholdingbv.com");
 
         Subscription activeSubscription = new Subscription();
         activeSubscription.setId(60L);
         Map<String, VirtualStop> savedStops = new HashMap<>();
 
-        when(companyRepository.findByCode("KORDSA")).thenReturn(Optional.of(company));
+        when(companyRepository.findByCode("ARKASHOLDINGBV")).thenReturn(Optional.of(company));
         when(venueRepository.count()).thenReturn(1L);
         when(venueRepository.findAll()).thenReturn(List.of(venue));
         when(subscriptionPlanRepository.findByName("Haftalik Ulasim")).thenReturn(Optional.of(weeklyPlan));
         when(subscriptionPlanRepository.findByName("Aylik Ulasim")).thenReturn(Optional.of(monthlyPlan));
-        when(userRepository.findByEmail("demo@kordsa.com")).thenReturn(Optional.of(demoUser));
-        when(userRepository.findByEmail("driver@kordsa.com")).thenReturn(Optional.of(driverUser));
-        when(userRepository.findByEmail("driver800@kordsa.com")).thenReturn(Optional.of(route800Driver));
-        when(userRepository.findByEmail("yolcu.koprualti@kordsa.com")).thenReturn(Optional.of(koprualtiPassenger));
-        when(userRepository.findByEmail("yolcu.anadolu@kordsa.com")).thenReturn(Optional.of(anadoluPassenger));
-        when(userRepository.findByEmail("yolcu.bornova@kordsa.com")).thenReturn(Optional.of(bornovaPassenger));
-        when(userRepository.findByEmail("yolcu.bayrakli@kordsa.com")).thenReturn(Optional.of(bayrakliPassenger));
-        when(userRepository.findByEmail("yolcu.cigli@kordsa.com")).thenReturn(Optional.empty());
-        when(userRepository.findByEmail("yolcu.ayyildiz@kordsa.com")).thenReturn(Optional.empty());
-        when(userRepository.findByEmail("yolcu.alaybey@kordsa.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmail("demo@arkasholdingbv.com")).thenReturn(Optional.of(demoUser));
+        when(userRepository.findByEmail("driver@arkasholdingbv.com")).thenReturn(Optional.of(driverUser));
+        when(userRepository.findByEmail("driver800@arkasholdingbv.com")).thenReturn(Optional.of(route800Driver));
+        when(userRepository.findByEmail("yolcu.koprualti@arkasholdingbv.com")).thenReturn(Optional.of(koprualtiPassenger));
+        when(userRepository.findByEmail("yolcu.anadolu@arkasholdingbv.com")).thenReturn(Optional.of(anadoluPassenger));
+        when(userRepository.findByEmail("yolcu.bornova@arkasholdingbv.com")).thenReturn(Optional.of(bornovaPassenger));
+        when(userRepository.findByEmail("yolcu.bayrakli@arkasholdingbv.com")).thenReturn(Optional.of(bayrakliPassenger));
+        when(userRepository.findByEmail("yolcu.cigli@arkasholdingbv.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmail("yolcu.ayyildiz@arkasholdingbv.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmail("yolcu.alaybey@arkasholdingbv.com")).thenReturn(Optional.empty());
         when(companyMembershipRepository.findFirstByUserIdAndActiveTrue(anyLong())).thenReturn(Optional.of(new com.startup.social.entity.CompanyMembership()));
         when(driverProfileRepository.findByUserId(driverUser.getId())).thenReturn(Optional.empty());
         when(driverProfileRepository.findByUserId(route800Driver.getId())).thenReturn(Optional.empty());
@@ -270,7 +270,7 @@ class SocialApplicationSeedDataTest {
                 .map(VirtualStop::getName)
                 .collect(Collectors.toList());
         assertTrue(seededStopNames.contains("Kadikoy Rihtim"));
-        assertTrue(seededStopNames.contains("Kordsa Genel Merkez"));
+        assertTrue(seededStopNames.contains("Arkas Holding BV Genel Merkez"));
         assertTrue(seededStopNames.contains("Ayyildiz"));
         assertTrue(seededStopNames.contains("Anadolu Caddesi Giris"));
         assertTrue(seededStopNames.contains("Turkcell Merkez"));

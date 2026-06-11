@@ -15,7 +15,7 @@ export function AuthPage() {
   const [form, setForm] = useState({
     fullName: '',
     phone: '',
-    email: 'demo@kordsa.com',
+    email: 'demo@arkasholdingbv.com',
     password: '123456',
   });
   const [message, setMessage] = useState<string | null>(null);

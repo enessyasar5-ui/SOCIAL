@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatPoints } from '../lib/points';
 import {
   acceptIntent,
   createIntent,
@@ -218,7 +219,7 @@ function minutesLabel(seconds?: number | null) {
 }
 
 function pointsLabel(points?: number | null) {
-  return `${points ?? 0} puan`;
+  return formatPoints(points ?? 0);
 }
 
 /** Türkçe araç rengi adını CSS rengine eşler (kabul kartındaki renk noktası için). */
@@ -2049,7 +2050,6 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
   ));
   const knownPendingRequestIdsRef = useRef<Set<number> | null>(null);
   const [tripSummary, setTripSummary] = useState<{ passengers: number; points: number; km: number } | null>(null);
-  const [handsFree, setHandsFree] = useState(false);
   const [tripSeats, setTripSeats] = useState<number | null>(null);
   const [intents, setIntents] = useState<DriverPassengerIntent[]>([]);
   const [sheetState, setSheetState] = useState<SheetState>('peek');
@@ -2291,7 +2291,6 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
       const points = passengers * rewardPoints;
       const km = Math.round((selectedRoute?.routeDistanceMeters ?? 0) / 100) / 10;
       setTripSummary({ passengers, points, km });
-      setHandsFree(false);
       await queryClient.invalidateQueries({ queryKey: ['transport'] });
     },
   });
@@ -2531,7 +2530,6 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
           intents={intents}
           rewardPoints={rewardPoints}
           seatCount={selectedRoute.availableSeats ?? effectiveSeats}
-          handsFree={handsFree}
           endingTrip={endMutation.isPending}
           statusLoading={statusMutation.isPending}
           seatSaving={seatsMutation.isPending}
@@ -2545,7 +2543,6 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
           onSeatChange={(n) => { if (selectedRoute) seatsMutation.mutate({ routeOfferId: selectedRoute.id, availableSeats: n }); }}
           onNavigate={handleGoogleOpen}
           onEndTrip={() => selectedRoute && endMutation.mutate(selectedRoute.id)}
-          onToggleHandsFree={() => setHandsFree((p) => !p)}
         />
       )}
 
@@ -2637,6 +2634,10 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
   const [pickerTarget, setPickerTarget] = useState<DriverCommuteTarget | null>(null);
   const [walkRadius, setWalkRadius] = useState<number>(600);
   const [confirmMatch, setConfirmMatch] = useState<RouteMatchResponse | null>(null);
+  // Talep gönderildikten sonra confirmMatch temizlenir; ama haritanın rotayı çizmeye
+  // devam etmesi için eşleşmenin geometrisini (routePath + snapped biniş/iniş) burada saklarız.
+  // Aksi halde talep onaylanıp sürüş başlayınca yolcu ekranında rota kaybolur.
+  const [requestedMatch, setRequestedMatch] = useState<RouteMatchResponse | null>(null);
   const [sheetState, setSheetState] = useState<SheetState>('peek');
 
   const passengerRequestsQuery = useQuery({
@@ -2803,6 +2804,7 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
       maxPickupWalkMeters: walkRadius,
       maxDestinationWalkMeters: walkRadius,
     });
+    setRequestedMatch(match); // geometriyi sakla → talep sonrası/sürüş sırasında harita rotayı korur
     setConfirmMatch(null);
   }
 
@@ -2874,6 +2876,16 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
   const otherRequests = passengerRequests.filter((r) => r.status === 'PENDING' && r.id !== acceptedRequest?.id);
   const searching = matchMutation.isPending || stopSuggestionMutation.isPending;
 
+  // Haritada rota gösterilecek eşleşme: önce "Rotayı göster" (confirmMatch), yoksa canlı bir
+  // talep (kabul edilmiş ya da bekleyen) varsa onun saklanan geometrisi. Böylece talep
+  // gönderildikten / sürüş başladıktan sonra da rota ekranda kalır. Talep bitince/iptal olunca
+  // canlı talep kalmaz → rota gizlenir (arama moduna döner).
+  const liveRequest = acceptedRequest ?? otherRequests[0] ?? null;
+  const routeForMap = confirmMatch
+    ?? (liveRequest && requestedMatch && requestedMatch.routeOfferId === liveRequest.routeOfferId
+      ? requestedMatch
+      : null);
+
   return (
     <>
       {/* Konum seçici overlay (ev/iş kaydı) — her zaman üstte */}
@@ -2894,10 +2906,10 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
             pickup={pickup}
             destination={destination}
             activePin={activePin}
-            match={confirmMatch}
+            match={routeForMap}
             driverLocation={driverLocation}
             fullScreen
-            showRoute={Boolean(confirmMatch)}
+            showRoute={Boolean(routeForMap)}
             onChange={handlePinChange}
           />
         </div>

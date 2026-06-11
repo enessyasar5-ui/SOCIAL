@@ -64,20 +64,20 @@ public class SocialApplication {
             "Cigli cevresinden toplayip Bornova kampuse ilerleyen yakin rota"
     );
     private static final Set<String> LEGACY_SCENARIO_PASSENGER_EMAILS = Set.of(
-            "yolcu.cigli@kordsa.com",
-            "yolcu.ayyildiz@kordsa.com",
-            "yolcu.alaybey@kordsa.com"
+            "yolcu.cigli@arkasholdingbv.com",
+            "yolcu.ayyildiz@arkasholdingbv.com",
+            "yolcu.alaybey@arkasholdingbv.com"
     );
     private static final Set<String> TRANSPORT_DEMO_USER_EMAILS = Set.of(
-            "driver@kordsa.com",
-            "driver800@kordsa.com",
-            "yolcu.cigli@kordsa.com",
-            "yolcu.ayyildiz@kordsa.com",
-            "yolcu.alaybey@kordsa.com",
-            "yolcu.bayrakli@kordsa.com",
-            "yolcu.koprualti@kordsa.com",
-            "yolcu.anadolu@kordsa.com",
-            "yolcu.bornova@kordsa.com"
+            "driver@arkasholdingbv.com",
+            "driver800@arkasholdingbv.com",
+            "yolcu.cigli@arkasholdingbv.com",
+            "yolcu.ayyildiz@arkasholdingbv.com",
+            "yolcu.alaybey@arkasholdingbv.com",
+            "yolcu.bayrakli@arkasholdingbv.com",
+            "yolcu.koprualti@arkasholdingbv.com",
+            "yolcu.anadolu@arkasholdingbv.com",
+            "yolcu.bornova@arkasholdingbv.com"
     );
     private static final String ROUTE_800_PATH_JSON = """
             [
@@ -121,10 +121,10 @@ public class SocialApplication {
                                PasswordEncoder passwordEncoder,
                                @Value("${app.seed.transport-demo.enabled:false}") boolean transportDemoSeedEnabled) {
         return args -> {
-            Company company = companyRepository.findByCode("KORDSA").orElseGet(() -> {
+            Company company = companyRepository.findByCode("ARKASHOLDINGBV").orElseGet(() -> {
                 Company newCompany = new Company();
-                newCompany.setName("Kordsa");
-                newCompany.setCode("KORDSA");
+                newCompany.setName("Arkas Holding BV");
+                newCompany.setCode("ARKASHOLDINGBV");
                 newCompany.setDescription("Employee social and transport ecosystem");
                 return companyRepository.save(newCompany);
             });
@@ -138,10 +138,10 @@ public class SocialApplication {
             subscriptionPlanRepository.findByName("Aylik Ulasim")
                     .orElseGet(() -> createPlan(subscriptionPlanRepository, "Aylik Ulasim", "MONTHLY", "499.99"));
 
-            User demoUser = userRepository.findByEmail("demo@kordsa.com")
+            User demoUser = userRepository.findByEmail("demo@arkasholdingbv.com")
                     .orElseGet(() -> userRepository.save(createUser(
                             "Demo Calisan",
-                            "demo@kordsa.com",
+                            "demo@arkasholdingbv.com",
                             "05550000001",
                             passwordEncoder.encode("123456")
                     )));
@@ -149,6 +149,7 @@ public class SocialApplication {
             ensureMembership(companyMembershipRepository, demoUser, company, "Urun", "Uzman");
             ensureEvents(eventRepository, venue, company);
             ensureIndividualCatalog(eventRepository, venue);
+            ensureCompanyCatalog(eventRepository, venue, company);
             ensureStops(virtualStopRepository, company, eventRepository);
             ensureActiveSubscription(subscriptionRepository, demoUser, weeklyPlan);
 
@@ -169,50 +170,50 @@ public class SocialApplication {
                     virtualStopRepository
             );
 
-            User driverUser = userRepository.findByEmail("driver@kordsa.com")
+            User driverUser = userRepository.findByEmail("driver@arkasholdingbv.com")
                     .orElseGet(() -> userRepository.save(createUser(
                             "Demo Surucu",
-                            "driver@kordsa.com",
+                            "driver@arkasholdingbv.com",
                             "05550000002",
                             passwordEncoder.encode("123456")
                     )));
 
-            User route800Driver = userRepository.findByEmail("driver800@kordsa.com")
+            User route800Driver = userRepository.findByEmail("driver800@arkasholdingbv.com")
                     .orElseGet(() -> userRepository.save(createUser(
                             "800 Hat Surucusu",
-                            "driver800@kordsa.com",
+                            "driver800@arkasholdingbv.com",
                             "05550000080",
                             passwordEncoder.encode("123456")
                     )));
 
-            User koprualtiPassenger = userRepository.findByEmail("yolcu.koprualti@kordsa.com")
+            User koprualtiPassenger = userRepository.findByEmail("yolcu.koprualti@arkasholdingbv.com")
                     .orElseGet(() -> userRepository.save(createUser(
                             "Koprualti Test Yolcusu",
-                            "yolcu.koprualti@kordsa.com",
+                            "yolcu.koprualti@arkasholdingbv.com",
                             "05550000081",
                             passwordEncoder.encode("123456")
                     )));
 
-            User anadoluPassenger = userRepository.findByEmail("yolcu.anadolu@kordsa.com")
+            User anadoluPassenger = userRepository.findByEmail("yolcu.anadolu@arkasholdingbv.com")
                     .orElseGet(() -> userRepository.save(createUser(
                             "Anadolu Test Yolcusu",
-                            "yolcu.anadolu@kordsa.com",
+                            "yolcu.anadolu@arkasholdingbv.com",
                             "05550000082",
                             passwordEncoder.encode("123456")
                     )));
 
-            User bornovaPassenger = userRepository.findByEmail("yolcu.bornova@kordsa.com")
+            User bornovaPassenger = userRepository.findByEmail("yolcu.bornova@arkasholdingbv.com")
                     .orElseGet(() -> userRepository.save(createUser(
                             "Bornova Test Yolcusu",
-                            "yolcu.bornova@kordsa.com",
+                            "yolcu.bornova@arkasholdingbv.com",
                             "05550000083",
                             passwordEncoder.encode("123456")
                     )));
 
-            User bayrakliPassenger = userRepository.findByEmail("yolcu.bayrakli@kordsa.com")
+            User bayrakliPassenger = userRepository.findByEmail("yolcu.bayrakli@arkasholdingbv.com")
                     .orElseGet(() -> userRepository.save(createUser(
                             "Bayrakli Test Yolcusu",
-                            "yolcu.bayrakli@kordsa.com",
+                            "yolcu.bayrakli@arkasholdingbv.com",
                             "05550000084",
                             passwordEncoder.encode("123456")
                     )));
@@ -397,7 +398,7 @@ public class SocialApplication {
         eventRepository.save(individualEvent);
 
         Event companyEvent = new Event();
-        companyEvent.setTitle("Kordsa Townhall");
+        companyEvent.setTitle("Arkas Holding BV Townhall");
         companyEvent.setDescription("Internal company townhall and networking session.");
         companyEvent.setEventDate(LocalDateTime.now().plusDays(2).withHour(18).withMinute(0));
         companyEvent.setCapacity(120);
@@ -534,7 +535,121 @@ public class SocialApplication {
         }
     }
 
+    /**
+     * Şirket (COMPANY) modu etkinlik kataloğu — şirkete bağlı, sponsorlu (ücretsiz) iç etkinlikler:
+     * seminerler, ekip buluşmaları, atölyeler, toplantılar ve çok aşamalı şirket günü.
+     * Başlığa göre idempotent; yalnız bu şirketin üyelerine görünür (EventService company filtresi).
+     */
+    private static void ensureCompanyCatalog(EventRepository eventRepository, Venue venue, Company company) {
+        // Her kurumsal etkinliğin bir "akış planı" (aşamalar) var; tek mekânlı olanlarda chainLabel yok.
+        ensureCompanyEvent(eventRepository, venue, company,
+                "Yapay Zeka & Üretkenlik Semineri", EventType.SEMINAR,
+                "Günlük işte yapay zeka araçlarıyla verimlilik: canlı demolar ve örnek senaryolar.",
+                3, 14, 0, 80, null,
+                new String[][]{
+                        {"Kayıt & karşılama", "Konferans Salonu", "Yaka kartı ve hoş geldin ikramı.", "0", "20", null},
+                        {"Sunum & canlı demo", "Konferans Salonu", "AI araçlarıyla iş akışı örnekleri.", "25", "80", null},
+                        {"Soru-cevap & kapanış", "Konferans Salonu", "Katılımcı soruları ve özet.", "85", "110", null},
+                });
+
+        ensureCompanyEvent(eventRepository, venue, company,
+                "Çeyrek Sonu Strateji Toplantısı", EventType.NETWORKING,
+                "Departman hedefleri, sonuçlar ve gelecek çeyrek planı; ardından ekip networking'i.",
+                6, 16, 30, 150, null,
+                new String[][]{
+                        {"Açılış & çeyrek sonuçları", "Ana Salon", "Yönetim açılışı ve KPI değerlendirmesi.", "0", "40", null},
+                        {"Departman sunumları", "Ana Salon", "Her departmandan kısa ilerleme sunumu.", "45", "105", null},
+                        {"Networking & ikram", "Fuaye", "Serbest sohbet ve atıştırmalık.", "110", "165", null},
+                });
+
+        ensureCompanyEvent(eventRepository, venue, company,
+                "Liderlik Gelişim Atölyesi", EventType.WORKSHOP,
+                "Takım liderleri için uygulamalı geri bildirim ve koçluk atölyesi (kontenjan sınırlı).",
+                8, 10, 0, 30, null,
+                new String[][]{
+                        {"Isınma & hedef belirleme", "Eğitim Odası", "Beklentiler ve gün planı.", "0", "30", null},
+                        {"Vaka çalışması", "Eğitim Odası", "Gruplarla liderlik senaryoları.", "35", "110", null},
+                        {"Geri bildirim & koçluk", "Eğitim Odası", "Bireysel geri bildirim turu.", "115", "165", null},
+                });
+
+        ensureCompanyEvent(eventRepository, venue, company,
+                "Departman Buluşması: Kahvaltı", EventType.CAFE,
+                "Departmanlar arası tanışma kahvaltısı ve serbest sohbet.",
+                2, 9, 0, 40, null,
+                new String[][]{
+                        {"Kahvaltı & tanışma", "Teras Kafe", "Açık büfe kahvaltı ve tanışma.", "0", "45", null},
+                        {"Masa rotasyonu", "Teras Kafe", "Departmanlar arası kısa sohbet turları.", "50", "90", null},
+                });
+
+        ensureCompanyEvent(eventRepository, venue, company,
+                "Yeni Başlayanlar Oryantasyonu", EventType.SEMINAR,
+                "Yeni çalışanlar için şirket, sistemler ve ekip tanışma oturumu.",
+                4, 10, 0, 25, null,
+                new String[][]{
+                        {"Karşılama & şirket tanıtımı", "Toplantı Odası A", "Vizyon, değerler ve organizasyon.", "0", "40", null},
+                        {"Sistem & araç eğitimi", "Toplantı Odası A", "İç sistemler ve uygulama kullanımı.", "45", "105", null},
+                        {"Ekip tanışması & ofis turu", "Ofis Katı", "Ekiplerle tanışma ve ofis gezisi.", "110", "160", "Kat geçişi"},
+                });
+
+        ensureCompanyEvent(eventRepository, venue, company,
+                "Mühendislik Demo Günü", EventType.WORKSHOP,
+                "Ekiplerin ürün ve POC demolarını paylaştığı teknik buluşma.",
+                7, 13, 30, 60, null,
+                new String[][]{
+                        {"Lightning talks", "İnovasyon Lab", "5 dakikalık hızlı teknik sunumlar.", "0", "45", null},
+                        {"Canlı demo oturumu", "İnovasyon Lab", "Ekiplerin ürün/POC demoları.", "50", "120", null},
+                        {"Tartışma & retro", "İnovasyon Lab", "Öğrenimler ve sonraki adımlar.", "125", "165", null},
+                });
+
+        ensureCompanyEvent(eventRepository, venue, company,
+                "Yıl Sonu Değerlendirme & Ödül Töreni", EventType.NETWORKING,
+                "Yılın değerlendirmesi, ekip ödülleri ve kutlama gecesi.",
+                10, 18, 0, 200, null,
+                new String[][]{
+                        {"Karşılama kokteyli", "Balo Salonu Fuaye", "Karşılama içeceği ve networking.", "0", "40", null},
+                        {"Yıl değerlendirmesi", "Balo Salonu", "Yıl boyu başarıların sunumu.", "45", "90", null},
+                        {"Ödül töreni", "Balo Salonu", "Yıl yıldızları ve takım ödülleri.", "95", "140", null},
+                        {"Kapanış & kutlama", "Balo Salonu", "Serbest program ve kutlama.", "145", "220", null},
+                });
+
+        // Çok mekânlı zincir kurumsal etkinlik (chainLabel ile "Zincir" rozeti)
+        ensureCompanyEvent(eventRepository, venue, company,
+                "İnovasyon Günü", EventType.OTHER,
+                "Gün boyu süren iç inovasyon etkinliği: açılış konuşması, paralel atölyeler ve kapanış kokteyli.",
+                12, 9, 30, 100, "Açılış → Atölyeler → Kokteyl",
+                new String[][]{
+                        {"Açılış konuşması", "Ana Salon", "Vizyon paylaşımı ve günün akışı.", "0", "60", null},
+                        {"Atölye oturumları", "Toplantı Katı", "Paralel ürün ve teknoloji atölyeleri.", "75", "240", "Kat geçişi"},
+                        {"Kapanış kokteyli", "Teras", "Ödüller ve networking kokteyli.", "260", "360", null},
+                });
+    }
+
+    /** Sponsorlu (ücretsiz, paketsiz) şirket etkinliği kısayolu. */
+    private static void ensureCompanyEvent(EventRepository eventRepository, Venue venue, Company company,
+                                           String title, EventType type, String description,
+                                           int daysAhead, int hour, int minute, int capacity,
+                                           String chainLabel, String[][] stages) {
+        ensureCatalogEvent(eventRepository, venue, company,
+                ContextType.COMPANY, EventVisibility.COMPANY, EventPaymentMode.COMPANY_SPONSORED,
+                title, type, description, daysAhead, hour, minute, capacity, "0.00",
+                new String[0][], chainLabel, stages);
+    }
+
     private static void ensureCatalogEvent(EventRepository eventRepository, Venue venue,
+                                           String title, EventType type, String description,
+                                           int daysAhead, int hour, int minute,
+                                           int capacity, String prepaidAmount,
+                                           String[][] packages,
+                                           String chainLabel, String[][] stages) {
+        // Bireysel katalog: herkese açık, kullanıcı ödemeli, şirketsiz.
+        ensureCatalogEvent(eventRepository, venue, null,
+                ContextType.INDIVIDUAL, EventVisibility.PUBLIC, EventPaymentMode.USER_PAID,
+                title, type, description, daysAhead, hour, minute, capacity, prepaidAmount,
+                packages, chainLabel, stages);
+    }
+
+    private static void ensureCatalogEvent(EventRepository eventRepository, Venue venue, Company company,
+                                           ContextType context, EventVisibility visibility, EventPaymentMode paymentMode,
                                            String title, EventType type, String description,
                                            int daysAhead, int hour, int minute,
                                            int capacity, String prepaidAmount,
@@ -554,9 +669,10 @@ public class SocialApplication {
         event.setCapacity(capacity);
         event.setPrepaidAmount(new BigDecimal(prepaidAmount));
         event.setVenue(venue);
-        event.setContext(ContextType.INDIVIDUAL);
-        event.setVisibility(EventVisibility.PUBLIC);
-        event.setPaymentMode(EventPaymentMode.USER_PAID);
+        event.setCompany(company);
+        event.setContext(context);
+        event.setVisibility(visibility);
+        event.setPaymentMode(paymentMode);
         event.setChainLabel(chainLabel);
 
         for (int i = 0; i < packages.length; i++) {
@@ -610,7 +726,7 @@ public class SocialApplication {
 
         upsertStop(virtualStopRepository, "Kadikoy Rihtim", StopType.PUBLIC, 40.9927, 29.0277, 200, null, null);
         upsertStop(virtualStopRepository, "Besiktas Iskele", StopType.PUBLIC, 41.0422, 29.0055, 200, null, null);
-        upsertStop(virtualStopRepository, "Kordsa Genel Merkez", StopType.COMPANY, 41.1106, 29.0192, 180, company, null);
+        upsertStop(virtualStopRepository, "Arkas Holding BV Genel Merkez", StopType.COMPANY, 41.1106, 29.0192, 180, company, null);
         upsertStop(virtualStopRepository, "Maslak Pickup", StopType.COMPANY, 41.1118, 29.0218, 180, company, null);
 
         upsertStop(virtualStopRepository, "Menemen Gar", StopType.PUBLIC, 38.6076, 27.0703, 200, null, null);

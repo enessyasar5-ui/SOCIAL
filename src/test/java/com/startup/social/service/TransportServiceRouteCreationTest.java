@@ -96,6 +96,9 @@ class TransportServiceRouteCreationTest {
     @Mock
     private ObjectMapper objectMapper;
 
+    @Mock
+    private PassengerIntentService passengerIntentService;
+
     @InjectMocks
     private TransportService transportService;
 

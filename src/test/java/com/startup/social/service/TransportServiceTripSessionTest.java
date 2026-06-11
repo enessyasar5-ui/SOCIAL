@@ -84,6 +84,9 @@ class TransportServiceTripSessionTest {
     @Mock
     private ObjectMapper objectMapper;
 
+    @Mock
+    private PassengerIntentService passengerIntentService;
+
     @InjectMocks
     private TransportService transportService;
 
@@ -107,6 +110,11 @@ class TransportServiceTripSessionTest {
             tripSession.setId(501L);
             return tripSession;
         });
+
+        // ensureRouteGeometry, mock'lu ObjectMapper yuzunden route path'i <2 gorup geometriyi
+        // yeniden hesaplatir; geometri servisi stub'lanmazsa applyRouteGeometry null'a girip NPE atar.
+        when(routeGeometryService.computeRoute(any(VirtualStop.class), any(VirtualStop.class), any()))
+                .thenReturn(new RouteGeometryResult("encoded-route", List.of(), 1_000, 120, "TEST"));
 
         TripSessionResponseDTO response = transportService.startTrip(driver, routeOffer.getId());
 
@@ -137,6 +145,9 @@ class TransportServiceTripSessionTest {
         when(routeOfferRepository.findAllByOrderByDepartureTimeAsc()).thenReturn(List.of(activeRoute, inactiveRoute));
         when(tripSessionRepository.findAllByRouteOffer_IdInAndStatus(List.of(41L, 42L), TripSessionStatus.STARTED))
                 .thenReturn(List.of(activeTrip));
+
+        when(routeGeometryService.computeRoute(any(VirtualStop.class), any(VirtualStop.class), any()))
+                .thenReturn(new RouteGeometryResult("encoded-route", List.of(), 1_000, 120, "TEST"));
 
         List<RouteOfferResponseDTO> response = transportService.listRouteOffers(
                 ContextType.INDIVIDUAL,
@@ -194,6 +205,9 @@ class TransportServiceTripSessionTest {
         when(routeOfferRepository.findAllByOrderByDepartureTimeAsc()).thenReturn(List.of(route));
         when(tripSessionRepository.findAllByRouteOffer_IdInAndStatus(List.of(41L), TripSessionStatus.STARTED))
                 .thenReturn(List.of());
+
+        when(routeGeometryService.computeRoute(any(VirtualStop.class), any(VirtualStop.class), any()))
+                .thenReturn(new RouteGeometryResult("encoded-route", List.of(), 1_000, 120, "TEST"));
 
         List<RouteOfferResponseDTO> response = transportService.listRouteOffers(
                 ContextType.INDIVIDUAL,

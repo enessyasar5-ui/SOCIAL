@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadGoogleMaps, googleMapsUrl } from '../../lib/google-maps';
+import { POINT_BRAND } from '../../lib/points';
 import { getStompClient } from '../../lib/websocket';
 import type { RideRequestResponse, RouteOfferResponse } from '../../types/api';
 
@@ -333,7 +334,7 @@ export function DriverActiveView({
                   <p className="text-xs text-[var(--altmetin)]">{pendingRequest.originStopName}</p>
                 </div>
                 <span className="shrink-0 rounded-full bg-[var(--kiremit)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--kiremit)]">
-                  +{pendingRequest.driverRewardPointsAwarded || 50} puan
+                  +{pendingRequest.driverRewardPointsAwarded || 50} {POINT_BRAND}
                 </span>
               </div>
               <div className="flex gap-2">

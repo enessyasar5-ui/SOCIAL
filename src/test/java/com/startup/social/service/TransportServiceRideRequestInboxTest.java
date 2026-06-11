@@ -144,7 +144,7 @@ class TransportServiceRideRequestInboxTest {
         User passenger = buildUser(34L, "Demo Yolcu");
 
         VirtualStop routeOrigin = buildStop(11L, "Maslak Pickup", 41.1118, 29.0218);
-        VirtualStop requestOrigin = buildStop(12L, "Kordsa Genel Merkez", 41.1106, 29.0192);
+        VirtualStop requestOrigin = buildStop(12L, "Arkas Holding BV Genel Merkez", 41.1106, 29.0192);
         VirtualStop requestDestination = buildStop(13L, "Townhall Salonu", 41.1098, 29.0189);
         VirtualStop routeDestination = buildStop(14L, "Townhall Salonu", 41.1098, 29.0189);
 
@@ -208,6 +208,10 @@ class TransportServiceRideRequestInboxTest {
         when(rideRequestRepository.findById(rideRequest.getId())).thenReturn(Optional.of(rideRequest));
         when(rideRequestRepository.save(any(RideRequest.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(driverProfileRepository.findByUserId(driver.getId())).thenReturn(Optional.of(driverProfile));
+        // APPROVED gecisi rotanin geometrisini yeniden hesaplatir (refreshRouteGeometryWithApprovedStops);
+        // geometri servisi stub'lanmazsa applyRouteGeometry null sonuca girip NPE atar.
+        when(routeGeometryService.computeRoute(any(VirtualStop.class), any(VirtualStop.class), any()))
+                .thenReturn(new RouteGeometryResult("encoded-route", List.of(), 1_000, 120, "TEST"));
 
         RideRequestResponseDTO response = transportService.updateRideRequestStatus(
                 driver,

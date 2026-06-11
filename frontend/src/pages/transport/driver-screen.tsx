@@ -6,6 +6,7 @@
  * Her şey ulaşım bölümünde kalır: kapsayıcı `bottom-[52px]` ile bottom-nav görünür.
  */
 import { useEffect, useState } from 'react';
+import { POINT_BRAND } from '../../lib/points';
 import type { ReactNode } from 'react';
 import { BottomSheet, type SheetState } from '../../components/bottom-sheet';
 import type {
@@ -340,7 +341,7 @@ export function DriverRouteSelectionScreen({
             {saving ? 'Başlatılıyor…' : `▶ Sürüşü Başlat · ${seatCount} koltuk`}
           </button>
           {rewardPoints > 0 && hasSelection && (
-            <p className="mt-2 text-center text-[11px] text-[var(--altmetin)]">Her yolcu için +{rewardPoints} puan kazanırsın</p>
+            <p className="mt-2 text-center text-[11px] text-[var(--altmetin)]">Her yolcu için +{rewardPoints} {POINT_BRAND} kazanırsın</p>
           )}
         </div>
       </div>
@@ -359,7 +360,6 @@ interface ActiveTripProps {
   intents: DriverPassengerIntent[];
   rewardPoints: number;
   seatCount: number;
-  handsFree: boolean;
   endingTrip: boolean;
   statusLoading: boolean;
   seatSaving?: boolean;
@@ -373,15 +373,14 @@ interface ActiveTripProps {
   onSeatChange?: (n: number) => void;
   onNavigate: () => void;
   onEndTrip: () => void;
-  onToggleHandsFree: () => void;
 }
 
 export function DriverActiveTripScreen({
   mapSlot, route, approvedRequests, pendingRequest, pendingCount, intents, rewardPoints,
-  seatCount, handsFree, endingTrip, statusLoading, seatSaving,
+  seatCount, endingTrip, statusLoading, seatSaving,
   sheetState, onSheetStateChange,
   onAccept, onReject, onCancelStop, onAcceptIntent, onDismissIntent, onSeatChange,
-  onNavigate, onEndTrip, onToggleHandsFree,
+  onNavigate, onEndTrip,
 }: ActiveTripProps) {
   const [passedStopIds, setPassedStopIds] = useState<Set<number>>(new Set());
   const [waitingStopId, setWaitingStopId] = useState<number | null>(null);
@@ -393,38 +392,6 @@ export function DriverActiveTripScreen({
   const nextStop = activeStops[0] ?? null;
   const nextStopNo = nextStop ? approvedRequests.findIndex((r) => r.id === nextStop.id) + 1 : 0;
   const extraPending = Math.max(0, (pendingCount ?? (effectivePending ? 1 : 0)) - 1);
-
-  // Eller Serbest modu — sürüş sırasında sade, büyük dokunma hedefleri
-  if (handsFree) {
-    return (
-      <div className={PHONE} style={{ zIndex: 10, background: '#111' }}>
-        <div className="flex h-full flex-col items-center justify-center gap-5 px-6">
-          <p className="text-xs uppercase tracking-widest text-white/50">Eller Serbest</p>
-          {activeStops[0] && (
-            <div className="w-full rounded-[20px] bg-white/10 p-5 text-center">
-              <p className="mb-1 text-xs text-white/50">Sonraki durak</p>
-              <p className="text-2xl font-bold text-white">{activeStops[0].originStopName}</p>
-              <p className="mt-1 text-sm text-white/50">{stopDistanceLabel(activeStops[0].pickupWalkMeters)}</p>
-            </div>
-          )}
-          {effectivePending && (
-            <div className="w-full rounded-[20px] border border-[var(--kiremit)]/50 bg-[rgba(217,108,74,0.15)] p-5">
-              <p className="text-xl font-bold text-white">{effectivePending.passengerName}</p>
-              <p className="mt-0.5 text-sm text-white/70">{effectivePending.originStopName}</p>
-              <p className="text-sm text-white/70">+{rewardPoints} puan</p>
-              <div className="mt-4 flex gap-3">
-                <button onClick={() => onAccept(effectivePending.id)} disabled={statusLoading} className="flex-1 rounded-[16px] bg-white py-4 text-base font-bold text-[var(--kiremit)]">Kabul</button>
-                <button onClick={() => onReject(effectivePending.id)} disabled={statusLoading} className="flex-1 rounded-[16px] border border-white/30 py-4 text-base font-semibold text-white">Reddet</button>
-              </div>
-            </div>
-          )}
-        </div>
-        <div className="absolute bottom-0 left-0 right-0 p-4">
-          <button onClick={onToggleHandsFree} className="w-full rounded-[16px] border border-white/20 py-3 text-sm font-medium text-white/60">Standart Görünüm</button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className={PHONE} style={{ zIndex: 10, background: 'var(--zemin)' }}>
@@ -442,7 +409,6 @@ export function DriverActiveTripScreen({
             <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${isFull ? 'bg-[var(--kiremit)] text-white' : 'border border-[var(--kenar)] bg-[var(--zemin)] text-[var(--baslik)]'}`}>
               🪑 {filledSeats}/{seatCount}
             </span>
-            <button onClick={onToggleHandsFree} className="rounded-full border border-[var(--kenar)] bg-[var(--zemin)] px-2.5 py-1 text-[11px] font-medium text-[var(--baslik)]">Eller serbest</button>
           </div>
         </div>
       </div>
@@ -465,7 +431,7 @@ export function DriverActiveTripScreen({
                     </div>
                     <div className="text-right">
                       <p className="text-lg font-bold text-[var(--adacayi)]">+{rewardPoints}</p>
-                      <p className="text-[10px] text-[var(--altmetin)]">puan</p>
+                      <p className="text-[10px] text-[var(--altmetin)]">{POINT_BRAND}</p>
                     </div>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
@@ -624,7 +590,7 @@ export function TripSummaryScreen({ passengers, points, km, onDone }: SummaryPro
             </div>
             <div className="rounded-[16px] bg-[var(--zemin)] p-3">
               <p className="text-lg font-bold text-[var(--adacayi)]">+{points}</p>
-              <p className="text-[10px] text-[var(--altmetin)]">Puan</p>
+              <p className="text-[10px] text-[var(--altmetin)]">{POINT_BRAND}</p>
             </div>
             <div className="rounded-[16px] bg-[var(--zemin)] p-3">
               <p className="text-lg font-bold text-[var(--baslik)]">{km}km</p>
