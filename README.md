@@ -82,8 +82,8 @@ The frontend will call `http://<your-computer-ip>:8080` automatically unless `VI
 
 Seeded on startup:
 
-- `demo@arkasholdingbv.com` / `123456`
-- `driver@arkasholdingbv.com` / `123456`
+- `demo@arkashollandbv.com` / `123456`
+- `driver@arkashollandbv.com` / `123456`
 
 ## Priority next steps
 

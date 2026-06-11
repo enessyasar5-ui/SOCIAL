@@ -64,20 +64,20 @@ public class SocialApplication {
             "Cigli cevresinden toplayip Bornova kampuse ilerleyen yakin rota"
     );
     private static final Set<String> LEGACY_SCENARIO_PASSENGER_EMAILS = Set.of(
-            "yolcu.cigli@arkasholdingbv.com",
-            "yolcu.ayyildiz@arkasholdingbv.com",
-            "yolcu.alaybey@arkasholdingbv.com"
+            "yolcu.cigli@arkashollandbv.com",
+            "yolcu.ayyildiz@arkashollandbv.com",
+            "yolcu.alaybey@arkashollandbv.com"
     );
     private static final Set<String> TRANSPORT_DEMO_USER_EMAILS = Set.of(
-            "driver@arkasholdingbv.com",
-            "driver800@arkasholdingbv.com",
-            "yolcu.cigli@arkasholdingbv.com",
-            "yolcu.ayyildiz@arkasholdingbv.com",
-            "yolcu.alaybey@arkasholdingbv.com",
-            "yolcu.bayrakli@arkasholdingbv.com",
-            "yolcu.koprualti@arkasholdingbv.com",
-            "yolcu.anadolu@arkasholdingbv.com",
-            "yolcu.bornova@arkasholdingbv.com"
+            "driver@arkashollandbv.com",
+            "driver800@arkashollandbv.com",
+            "yolcu.cigli@arkashollandbv.com",
+            "yolcu.ayyildiz@arkashollandbv.com",
+            "yolcu.alaybey@arkashollandbv.com",
+            "yolcu.bayrakli@arkashollandbv.com",
+            "yolcu.koprualti@arkashollandbv.com",
+            "yolcu.anadolu@arkashollandbv.com",
+            "yolcu.bornova@arkashollandbv.com"
     );
     private static final String ROUTE_800_PATH_JSON = """
             [
@@ -121,10 +121,10 @@ public class SocialApplication {
                                PasswordEncoder passwordEncoder,
                                @Value("${app.seed.transport-demo.enabled:false}") boolean transportDemoSeedEnabled) {
         return args -> {
-            Company company = companyRepository.findByCode("ARKASHOLDINGBV").orElseGet(() -> {
+            Company company = companyRepository.findByCode("ARKASHOLLANDBV").orElseGet(() -> {
                 Company newCompany = new Company();
-                newCompany.setName("Arkas Holding BV");
-                newCompany.setCode("ARKASHOLDINGBV");
+                newCompany.setName("Arkas Holland BV");
+                newCompany.setCode("ARKASHOLLANDBV");
                 newCompany.setDescription("Employee social and transport ecosystem");
                 return companyRepository.save(newCompany);
             });
@@ -138,10 +138,10 @@ public class SocialApplication {
             subscriptionPlanRepository.findByName("Aylik Ulasim")
                     .orElseGet(() -> createPlan(subscriptionPlanRepository, "Aylik Ulasim", "MONTHLY", "499.99"));
 
-            User demoUser = userRepository.findByEmail("demo@arkasholdingbv.com")
+            User demoUser = userRepository.findByEmail("demo@arkashollandbv.com")
                     .orElseGet(() -> userRepository.save(createUser(
                             "Demo Calisan",
-                            "demo@arkasholdingbv.com",
+                            "demo@arkashollandbv.com",
                             "05550000001",
                             passwordEncoder.encode("123456")
                     )));
@@ -170,50 +170,50 @@ public class SocialApplication {
                     virtualStopRepository
             );
 
-            User driverUser = userRepository.findByEmail("driver@arkasholdingbv.com")
+            User driverUser = userRepository.findByEmail("driver@arkashollandbv.com")
                     .orElseGet(() -> userRepository.save(createUser(
                             "Demo Surucu",
-                            "driver@arkasholdingbv.com",
+                            "driver@arkashollandbv.com",
                             "05550000002",
                             passwordEncoder.encode("123456")
                     )));
 
-            User route800Driver = userRepository.findByEmail("driver800@arkasholdingbv.com")
+            User route800Driver = userRepository.findByEmail("driver800@arkashollandbv.com")
                     .orElseGet(() -> userRepository.save(createUser(
                             "800 Hat Surucusu",
-                            "driver800@arkasholdingbv.com",
+                            "driver800@arkashollandbv.com",
                             "05550000080",
                             passwordEncoder.encode("123456")
                     )));
 
-            User koprualtiPassenger = userRepository.findByEmail("yolcu.koprualti@arkasholdingbv.com")
+            User koprualtiPassenger = userRepository.findByEmail("yolcu.koprualti@arkashollandbv.com")
                     .orElseGet(() -> userRepository.save(createUser(
                             "Koprualti Test Yolcusu",
-                            "yolcu.koprualti@arkasholdingbv.com",
+                            "yolcu.koprualti@arkashollandbv.com",
                             "05550000081",
                             passwordEncoder.encode("123456")
                     )));
 
-            User anadoluPassenger = userRepository.findByEmail("yolcu.anadolu@arkasholdingbv.com")
+            User anadoluPassenger = userRepository.findByEmail("yolcu.anadolu@arkashollandbv.com")
                     .orElseGet(() -> userRepository.save(createUser(
                             "Anadolu Test Yolcusu",
-                            "yolcu.anadolu@arkasholdingbv.com",
+                            "yolcu.anadolu@arkashollandbv.com",
                             "05550000082",
                             passwordEncoder.encode("123456")
                     )));
 
-            User bornovaPassenger = userRepository.findByEmail("yolcu.bornova@arkasholdingbv.com")
+            User bornovaPassenger = userRepository.findByEmail("yolcu.bornova@arkashollandbv.com")
                     .orElseGet(() -> userRepository.save(createUser(
                             "Bornova Test Yolcusu",
-                            "yolcu.bornova@arkasholdingbv.com",
+                            "yolcu.bornova@arkashollandbv.com",
                             "05550000083",
                             passwordEncoder.encode("123456")
                     )));
 
-            User bayrakliPassenger = userRepository.findByEmail("yolcu.bayrakli@arkasholdingbv.com")
+            User bayrakliPassenger = userRepository.findByEmail("yolcu.bayrakli@arkashollandbv.com")
                     .orElseGet(() -> userRepository.save(createUser(
                             "Bayrakli Test Yolcusu",
-                            "yolcu.bayrakli@arkasholdingbv.com",
+                            "yolcu.bayrakli@arkashollandbv.com",
                             "05550000084",
                             passwordEncoder.encode("123456")
                     )));
@@ -398,7 +398,7 @@ public class SocialApplication {
         eventRepository.save(individualEvent);
 
         Event companyEvent = new Event();
-        companyEvent.setTitle("Arkas Holding BV Townhall");
+        companyEvent.setTitle("Arkas Holland BV Townhall");
         companyEvent.setDescription("Internal company townhall and networking session.");
         companyEvent.setEventDate(LocalDateTime.now().plusDays(2).withHour(18).withMinute(0));
         companyEvent.setCapacity(120);
@@ -726,7 +726,7 @@ public class SocialApplication {
 
         upsertStop(virtualStopRepository, "Kadikoy Rihtim", StopType.PUBLIC, 40.9927, 29.0277, 200, null, null);
         upsertStop(virtualStopRepository, "Besiktas Iskele", StopType.PUBLIC, 41.0422, 29.0055, 200, null, null);
-        upsertStop(virtualStopRepository, "Arkas Holding BV Genel Merkez", StopType.COMPANY, 41.1106, 29.0192, 180, company, null);
+        upsertStop(virtualStopRepository, "Arkas Holland BV Genel Merkez", StopType.COMPANY, 41.1106, 29.0192, 180, company, null);
         upsertStop(virtualStopRepository, "Maslak Pickup", StopType.COMPANY, 41.1118, 29.0218, 180, company, null);
 
         upsertStop(virtualStopRepository, "Menemen Gar", StopType.PUBLIC, 38.6076, 27.0703, 200, null, null);

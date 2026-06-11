@@ -56,16 +56,15 @@ export function ProfilePage() {
     const activeReservationCard = { label: 'Aktif Rezervasyon', value: String(activeReservationCount) };
 
     if (mode === 'corporate') {
-      // Sürdürülebilirlik rozeti: geçici placeholder (kullanıcıya sabit, id'den türetilir).
-      const sustainabilityTiers = ['Bronz', 'Gümüş', 'Altın', 'Platin', 'Yeşil Lider'];
-      const sustainabilityBadge = sustainabilityTiers[profile.id % sustainabilityTiers.length];
+      // Şirket sıralaması (carpool/katılım liderlik tablosu): geçici placeholder, kullanıcıya sabit.
+      const companyRank = 1 + (profile.id % 12); // #1–#12
       // Yaklaşan etkinlik: GERÇEK — gelecek tarihli şirket etkinliklerinin sayısı.
       const now = Date.now();
       const upcomingCompanyEvents = (companyEventsQuery.data ?? [])
         .filter((event) => new Date(event.eventDate).getTime() > now).length;
       const co2Saved = 12 + (profile.id % 40); // placeholder kg
       return [
-        { label: 'Sürdürülebilirlik', value: sustainabilityBadge, accent: 'brick' as const },
+        { label: 'Sıralama', value: `#${companyRank}`, accent: 'brick' as const },
         { label: 'Yaklaşan Etkinlik', value: String(upcomingCompanyEvents), accent: 'sage' as const },
         activeReservationCard,
         { label: 'CO2 Tasarrufu', value: `${co2Saved} kg`, accent: 'sage' as const },
@@ -82,7 +81,7 @@ export function ProfilePage() {
       { label: POINT_BRAND, value: `${points} P`, accent: 'brick' as const },
       { label: 'Abonelik', value: `${subscriptionDaysLeft} gün`, accent: 'sage' as const },
       activeReservationCard,
-      { label: 'Puan', value: userRating, accent: 'sage' as const },
+      { label: 'Kullanıcı Puanı', value: userRating, accent: 'sage' as const },
     ];
   }, [mode, profile.id, profile.driverRewardPointBalance, profile.driverRewardProgramEnabled, reservationsQuery.data, companyEventsQuery.data]);
 

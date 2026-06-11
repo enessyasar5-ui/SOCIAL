@@ -51,7 +51,7 @@ public class AuthController {
         user.setActiveContext(ContextType.INDIVIDUAL);
         User savedUser = userRepository.save(user);
 
-        companyRepository.findByCode("ARKASHOLDINGBV").ifPresent(company -> {
+        companyRepository.findByCode("ARKASHOLLANDBV").ifPresent(company -> {
             if (companyMembershipRepository.findFirstByUserIdAndActiveTrue(savedUser.getId()).isEmpty()) {
                 CompanyMembership membership = new CompanyMembership();
                 membership.setUser(savedUser);
