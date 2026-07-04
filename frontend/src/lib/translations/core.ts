@@ -1,0 +1,63 @@
+// Çekirdek bileşenler + Profil + Auth metinleri (TR -> EN).
+export const CORE_EN: Record<string, string> = {
+  // bottom-nav
+  'Profil': 'Profile',
+  'Ulasim': 'Transport',
+  'Etkinlik': 'Events',
+
+  // app-shell
+  'Uygulama hazirlaniyor...': 'Preparing the app...',
+  'Backend baglantisi bekleniyor. Profil akisi acilinca sayfa kendini toparlayacak.':
+    'Waiting for the backend connection. The page will recover once the profile stream opens.',
+  '{sirket} kilitli': '{sirket} locked',
+  'Sirket': 'Corporate',
+
+  // profile-page
+  'Aktif Rezervasyon': 'Active Reservation',
+  'Sıralama': 'Ranking',
+  'Yaklaşan Etkinlik': 'Upcoming Event',
+  'CO2 Tasarrufu': 'CO2 Saved',
+  'Abonelik': 'Subscription',
+  '{gun} gün': '{gun} days',
+  'Kullanıcı Puanı': 'User Rating',
+  'Surucu': 'Driver',
+  'Yolcu': 'Passenger',
+  'Mod Secimi': 'Mode',
+  'Bireysel': 'Individual',
+  'Bildirimler': 'Notifications',
+  'Acik': 'On',
+  'Kapali': 'Off',
+  'Dil': 'Language',
+  'Turkce': 'Turkish',
+  'Ingilizce': 'English',
+  'Tema': 'Theme',
+  'Koyu': 'Dark',
+  'Cikis yap': 'Log out',
+
+  // auth-page
+  'Sunucuya ulasilamadi. Internet baglantisini kontrol et.':
+    'Could not reach the server. Check your internet connection.',
+  'Giris basarisiz. E-posta veya sifre hatali.':
+    'Login failed. Email or password is incorrect.',
+  'Giris basarisiz (sunucu hatasi {kod}).': 'Login failed (server error {kod}).',
+  'Kayit olusturuldu. Hesabina giris yapiliyor...':
+    'Account created. Signing you in...',
+  'Kayit tamamlanamadi. E-posta zaten kullaniliyor olabilir.':
+    'Registration could not be completed. The email may already be in use.',
+  'Hos geldin': 'Welcome',
+  'Devam etmek icin giris yap': 'Sign in to continue',
+  'Giris': 'Sign in',
+  'Kayit': 'Sign up',
+  'Ad Soyad': 'Full Name',
+  'Telefon': 'Phone',
+  'Sifre': 'Password',
+  'Hazirlaniyor...': 'Preparing...',
+  'Kayit ol': 'Sign up',
+  'Giris yap': 'Sign in',
+  'veya': 'or',
+  'Google ile giris butonu hazir. Baglanti sonra eklenebilir.':
+    'Google sign-in button is ready. The connection can be added later.',
+  'Google ile devam et': 'Continue with Google',
+  'Zaten hesabin var mi? Giris yap': 'Already have an account? Sign in',
+  'Hesabin yok mu? Kayit ol': "Don't have an account? Sign up",
+};
