@@ -14,3 +14,7 @@ frontend/.env.local
 
 # Runtime logs
 *.log
+
+# Test/debug ciktilari (ekran goruntusu, video, e2e durumu)
+artifacts/
+e2e-state.json
