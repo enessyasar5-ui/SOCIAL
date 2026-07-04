@@ -2,9 +2,11 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { fetchEvents } from '../lib/api';
+import { useT } from '../lib/i18n';
 import { pointsFromTl } from '../lib/points';
 import { getEventImage } from '../mock/events';
 import { useAppStore } from '../store/app-store';
+import type { TFunction } from '../lib/i18n';
 import type { EventResponse } from '../types/api';
 
 // Tür çipleri (Luma tarzı keşif). Yalnız veride bulunan türler gösterilir.
@@ -53,8 +55,8 @@ function fromPrice(event: EventResponse) {
 }
 
 // Fiyat etiketi: "90 TL / 50 Nexo Puan'dan" (puan karşılığı sabit kurla hesaplanır).
-function priceLabel(event: EventResponse) {
-  if (!isUserPaid(event)) return 'Şirket karşılar';
+function priceLabel(event: EventResponse, t: TFunction) {
+  if (!isUserPaid(event)) return t('Şirket karşılar');
   const price = fromPrice(event);
   return `${tl(price)} / ${pointsFromTl(price)}'dan`;
 }
@@ -70,17 +72,19 @@ function isLowStock(event: EventResponse) {
 }
 
 function ScarcityBadge({ event }: { event: EventResponse }) {
+  const t = useT();
   const remaining = remainingOf(event);
   if (remaining <= 0) {
-    return <span className="rounded-full bg-[var(--kiremit)] px-2.5 py-1 text-[11px] font-semibold text-white">Dolu</span>;
+    return <span className="rounded-full bg-[var(--kiremit)] px-2.5 py-1 text-[11px] font-semibold text-white">{t('Dolu')}</span>;
   }
   if (isLowStock(event)) {
-    return <span className="rounded-full bg-[var(--kiremit)] px-2.5 py-1 text-[11px] font-semibold text-white">Son {remaining} yer</span>;
+    return <span className="rounded-full bg-[var(--kiremit)] px-2.5 py-1 text-[11px] font-semibold text-white">{t('Son {remaining} yer', { remaining })}</span>;
   }
-  return <span className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-1 text-[11px] font-medium text-[var(--baslik)]">{remaining} yer</span>;
+  return <span className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-1 text-[11px] font-medium text-[var(--baslik)]">{t('{remaining} yer', { remaining })}</span>;
 }
 
 export function EventsPage() {
+  const t = useT();
   const navigate = useNavigate();
   const location = useLocation();
   const mode = useAppStore((state) => state.mode);
@@ -121,15 +125,15 @@ export function EventsPage() {
     <div className="space-y-5">
       <section className="space-y-3">
         <div className="space-y-1">
-          <h1 className="text-[24px] font-semibold text-[var(--baslik)]">Etkinlikler</h1>
+          <h1 className="text-[24px] font-semibold text-[var(--baslik)]">{t('Etkinlikler')}</h1>
           <p className="text-sm text-[var(--altmetin)]">
-            {mode === 'corporate' ? 'Şirket etkinlikleri ve ekip buluşmaları' : 'Konser, kafe ve buluşma akışları'}
+            {mode === 'corporate' ? t('Şirket etkinlikleri ve ekip buluşmaları') : t('Konser, kafe ve buluşma akışları')}
           </p>
         </div>
 
         <input
           className="h-[46px] w-full rounded-[14px] border border-[var(--kenar)] bg-[var(--kart)] px-4 text-base text-[var(--baslik)] outline-none placeholder:text-[var(--altmetin)]"
-          placeholder="Etkinlik, mekân veya ilçe ara…"
+          placeholder={t('Etkinlik, mekân veya ilçe ara…')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -143,7 +147,7 @@ export function EventsPage() {
               typeFilter === 'all' ? 'border-[var(--kiremit)] bg-[var(--kiremit)] text-white' : 'border-[var(--kenar)] bg-[var(--kart)] text-[var(--baslik)]'
             }`}
           >
-            Tümü
+            {t('Tümü')}
           </button>
           {availableTypes.map((type) => {
             const meta = typeMeta(type);
@@ -158,7 +162,7 @@ export function EventsPage() {
                 }`}
               >
                 <span>{meta.icon}</span>
-                {meta.label}
+                {t(meta.label)}
               </button>
             );
           })}
@@ -173,13 +177,13 @@ export function EventsPage() {
 
       {eventsQuery.isLoading ? (
         <div className="rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] px-4 py-8 text-center text-sm text-[var(--altmetin)]">
-          Etkinlikler yükleniyor…
+          {t('Etkinlikler yükleniyor…')}
         </div>
       ) : null}
 
       {eventsQuery.isError ? (
         <div className="rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] px-4 py-8 text-center text-sm text-[var(--altmetin)]">
-          Etkinlikler yüklenemedi.
+          {t('Etkinlikler yüklenemedi.')}
         </div>
       ) : null}
 
@@ -195,10 +199,10 @@ export function EventsPage() {
             <div className="absolute inset-0 bg-gradient-to-t from-[rgba(28,26,23,0.8)] to-transparent" />
             <div className="absolute left-4 right-4 top-4 flex items-start justify-between">
               <span className="flex items-center gap-1.5 rounded-full bg-[rgba(28,26,23,0.55)] px-3 py-1 text-xs text-white">
-                {typeMeta(featured.type).icon} {typeMeta(featured.type).label}
+                {typeMeta(featured.type).icon} {t(typeMeta(featured.type).label)}
               </span>
               <span className="rounded-full bg-[rgba(249,246,240,0.94)] px-3 py-1 text-xs font-semibold text-[var(--baslik)]">
-                {priceLabel(featured)}
+                {priceLabel(featured, t)}
               </span>
             </div>
             <div className="absolute bottom-3 left-4 right-4">
@@ -210,7 +214,7 @@ export function EventsPage() {
               <p className="font-medium">
                 {dayName(new Date(featured.eventDate))} · {timeLabel(new Date(featured.eventDate))}
               </p>
-              <p className="truncate text-[var(--altmetin)]">{featured.venueName ?? featured.companyName ?? 'Platform'}</p>
+              <p className="truncate text-[var(--altmetin)]">{featured.venueName ?? featured.companyName ?? t('Platform')}</p>
             </div>
             <ScarcityBadge event={featured} />
           </div>
@@ -220,13 +224,13 @@ export function EventsPage() {
       {/* Liste */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-[18px] font-semibold text-[var(--baslik)]">Yaklaşan etkinlikler</h2>
-          <span className="text-xs text-[var(--altmetin)]">{filtered.length} sonuç</span>
+          <h2 className="text-[18px] font-semibold text-[var(--baslik)]">{t('Yaklaşan etkinlikler')}</h2>
+          <span className="text-xs text-[var(--altmetin)]">{t('{count} sonuç', { count: filtered.length })}</span>
         </div>
 
         {!eventsQuery.isLoading && filtered.length === 0 ? (
           <div className="rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] px-4 py-8 text-center text-sm text-[var(--altmetin)]">
-            Bu seçim için uygun etkinlik yok.
+            {t('Bu seçim için uygun etkinlik yok.')}
           </div>
         ) : null}
 
@@ -253,17 +257,17 @@ export function EventsPage() {
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs">{typeMeta(event.type).icon}</span>
-                  <span className="text-[11px] text-[var(--altmetin)]">{typeMeta(event.type).label}</span>
+                  <span className="text-[11px] text-[var(--altmetin)]">{t(typeMeta(event.type).label)}</span>
                   {event.chainLabel ? (
-                    <span className="rounded-full bg-[rgba(217,108,74,0.12)] px-2 py-0.5 text-[10px] font-semibold text-[var(--kiremit)]">Zincir</span>
+                    <span className="rounded-full bg-[rgba(217,108,74,0.12)] px-2 py-0.5 text-[10px] font-semibold text-[var(--kiremit)]">{t('Zincir')}</span>
                   ) : null}
                 </div>
                 <h3 className="truncate text-[15px] font-semibold text-[var(--baslik)]">{event.title}</h3>
                 <p className="truncate text-xs text-[var(--altmetin)]">
-                  {timeLabel(date)} · {event.venueName ?? event.companyName ?? 'Platform'}
+                  {timeLabel(date)} · {event.venueName ?? event.companyName ?? t('Platform')}
                 </p>
                 <div className="flex items-center justify-between pt-0.5">
-                  <span className="text-sm font-semibold text-[var(--baslik)]">{priceLabel(event)}</span>
+                  <span className="text-sm font-semibold text-[var(--baslik)]">{priceLabel(event, t)}</span>
                   <ScarcityBadge event={event} />
                 </div>
               </div>

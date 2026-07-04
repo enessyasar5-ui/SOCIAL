@@ -259,7 +259,7 @@ public class SocialApplication {
 
     private static Venue createVenue() {
         Venue venue = new Venue();
-        venue.setName("After Office House");
+        venue.setName("Konferans Salonu");
         venue.setAddress("Maslak, Istanbul");
         venue.setContactEmail("hello@afteroffice.house");
         venue.setAcceptsDriverPoints(true);

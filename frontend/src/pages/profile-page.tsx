@@ -4,6 +4,7 @@ import { useNavigate, useOutletContext } from 'react-router-dom';
 import { fetchEvents, fetchReservations, updateContext } from '../lib/api';
 import { POINT_BRAND } from '../lib/points';
 import { useAppStore } from '../store/app-store';
+import { useT } from '../lib/i18n';
 import type { AppMode, ProfileResponse } from '../types/api';
 import { SettingRow } from '../components/setting-row';
 import { StatCard } from '../components/stat-card';
@@ -13,6 +14,7 @@ interface ShellContext {
 }
 
 export function ProfilePage() {
+  const t = useT();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { profile } = useOutletContext<ShellContext>();
@@ -53,7 +55,7 @@ export function ProfilePage() {
     // Aktif rezervasyon = iptal/red/süresi dolmamış, hâlâ geçerli statüler. (Her iki modda gerçek.)
     const activeReservationStatuses = ['PENDING', 'APPROVED', 'AWAITING_PAYMENT', 'CONFIRMED'];
     const activeReservationCount = reservations.filter((r) => activeReservationStatuses.includes(r.status)).length;
-    const activeReservationCard = { label: 'Aktif Rezervasyon', value: String(activeReservationCount) };
+    const activeReservationCard = { label: t('Aktif Rezervasyon'), value: String(activeReservationCount) };
 
     if (mode === 'corporate') {
       // Şirket sıralaması (carpool/katılım liderlik tablosu): geçici placeholder, kullanıcıya sabit.
@@ -64,10 +66,10 @@ export function ProfilePage() {
         .filter((event) => new Date(event.eventDate).getTime() > now).length;
       const co2Saved = 12 + (profile.id % 40); // placeholder kg
       return [
-        { label: 'Sıralama', value: `#${companyRank}`, accent: 'brick' as const },
-        { label: 'Yaklaşan Etkinlik', value: String(upcomingCompanyEvents), accent: 'sage' as const },
+        { label: t('Sıralama'), value: `#${companyRank}`, accent: 'brick' as const },
+        { label: t('Yaklaşan Etkinlik'), value: String(upcomingCompanyEvents), accent: 'sage' as const },
         activeReservationCard,
-        { label: 'CO2 Tasarrufu', value: `${co2Saved} kg`, accent: 'sage' as const },
+        { label: t('CO2 Tasarrufu'), value: `${co2Saved} kg`, accent: 'sage' as const },
       ];
     }
 
@@ -79,13 +81,13 @@ export function ProfilePage() {
     const userRating = (4.3 + (profile.id % 7) / 10).toFixed(1); // placeholder rating 4.3–4.9
     return [
       { label: POINT_BRAND, value: `${points} P`, accent: 'brick' as const },
-      { label: 'Abonelik', value: `${subscriptionDaysLeft} gün`, accent: 'sage' as const },
+      { label: t('Abonelik'), value: t('{gun} gün', { gun: subscriptionDaysLeft }), accent: 'sage' as const },
       activeReservationCard,
-      { label: 'Kullanıcı Puanı', value: userRating, accent: 'sage' as const },
+      { label: t('Kullanıcı Puanı'), value: userRating, accent: 'sage' as const },
     ];
-  }, [mode, profile.id, profile.driverRewardPointBalance, profile.driverRewardProgramEnabled, reservationsQuery.data, companyEventsQuery.data]);
+  }, [t, mode, profile.id, profile.driverRewardPointBalance, profile.driverRewardProgramEnabled, reservationsQuery.data, companyEventsQuery.data]);
 
-  const roleLabel = profile.driverStatus === 'APPROVED' ? 'Surucu' : 'Yolcu';
+  const roleLabel = profile.driverStatus === 'APPROVED' ? t('Surucu') : t('Yolcu');
 
   function handleModeChange(nextMode: AppMode) {
     modeMutation.mutate(nextMode);
@@ -101,7 +103,7 @@ export function ProfilePage() {
     <div className="space-y-5">
       <section className="space-y-4">
         <div className="space-y-1">
-          <h1 className="text-[24px] font-semibold text-[var(--baslik)]">Profil</h1>
+          <h1 className="text-[24px] font-semibold text-[var(--baslik)]">{t('Profil')}</h1>
         </div>
 
         <div className="flex items-center gap-3">
@@ -122,8 +124,8 @@ export function ProfilePage() {
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-[var(--baslik)]">Mod Secimi</span>
-            {mode === 'corporate' ? <span className="text-xs text-[var(--altmetin)]">Sirket</span> : null}
+            <span className="text-sm font-medium text-[var(--baslik)]">{t('Mod Secimi')}</span>
+            {mode === 'corporate' ? <span className="text-xs text-[var(--altmetin)]">{t('Sirket')}</span> : null}
           </div>
           <div className="flex rounded-[14px] border border-[var(--kenar)] p-1">
             <button
@@ -134,7 +136,7 @@ export function ProfilePage() {
               onClick={() => handleModeChange('individual')}
               disabled={modeMutation.isPending}
             >
-              Bireysel
+              {t('Bireysel')}
             </button>
             <button
               type="button"
@@ -144,7 +146,7 @@ export function ProfilePage() {
               onClick={() => handleModeChange('corporate')}
               disabled={modeMutation.isPending}
             >
-              Sirket
+              {t('Sirket')}
             </button>
           </div>
         </div>
@@ -160,8 +162,8 @@ export function ProfilePage() {
 
       <section className="space-y-3">
         <SettingRow
-          label="Bildirimler"
-          description={notificationsEnabled ? 'Acik' : 'Kapali'}
+          label={t('Bildirimler')}
+          description={notificationsEnabled ? t('Acik') : t('Kapali')}
           control={
             <button
               type="button"
@@ -172,14 +174,14 @@ export function ProfilePage() {
               }`}
               onClick={toggleNotifications}
             >
-              {notificationsEnabled ? 'Acik' : 'Kapali'}
+              {notificationsEnabled ? t('Acik') : t('Kapali')}
             </button>
           }
         />
 
         <SettingRow
-          label="Dil"
-          description={language === 'TR' ? 'Turkce' : 'Ingilizce'}
+          label={t('Dil')}
+          description={language === 'TR' ? t('Turkce') : t('Ingilizce')}
           control={
             <div className="flex rounded-[12px] border border-[var(--kenar)] p-1">
               {(['TR', 'EN'] as const).map((item) => (
@@ -199,8 +201,8 @@ export function ProfilePage() {
         />
 
         <SettingRow
-          label="Tema"
-          description={theme === 'light' ? 'Acik' : 'Koyu'}
+          label={t('Tema')}
+          description={theme === 'light' ? t('Acik') : t('Koyu')}
           control={
             <button
               type="button"
@@ -211,7 +213,7 @@ export function ProfilePage() {
               }`}
               onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
             >
-              {theme === 'light' ? 'Acik' : 'Koyu'}
+              {theme === 'light' ? t('Acik') : t('Koyu')}
             </button>
           }
         />
@@ -222,7 +224,7 @@ export function ProfilePage() {
         className="h-[42px] w-full rounded-[14px] bg-[var(--kiremit)] text-sm font-semibold text-white"
         onClick={handleLogout}
       >
-        Cikis yap
+        {t('Cikis yap')}
       </button>
     </div>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadGoogleMaps } from '../../lib/google-maps';
+import { useT } from '../../lib/i18n';
 import type { RouteOfferResponse, VirtualStopResponse } from '../../types/api';
 
 const PHONE = 'fixed top-0 bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] overflow-hidden';
@@ -27,6 +28,7 @@ function smartInitial(route: RouteOfferResponse): { lat: number; lng: number } {
 }
 
 export function StopSelectView({ route, onConfirm, onBack }: Props) {
+  const t = useT();
   const mapDivRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const markerRef = useRef<google.maps.Marker | null>(null);
@@ -67,7 +69,7 @@ export function StopSelectView({ route, onConfirm, onBack }: Props) {
       map: mapRef.current,
       position: initial,
       draggable: true,
-      title: 'Biniş noktanı sürükle',
+      title: t('Biniş noktanı sürükle'),
       icon: {
         path: google.maps.SymbolPath.CIRCLE,
         scale: 15,
@@ -127,10 +129,10 @@ export function StopSelectView({ route, onConfirm, onBack }: Props) {
       {/* Header */}
       <div className="absolute left-0 right-0 top-0 z-40 flex items-center gap-3 bg-[var(--kart)]/95 px-4 pb-3 pt-12 backdrop-blur-sm">
         <button onClick={onBack} className="text-sm font-medium text-[var(--kiremit)]">
-          ← Geri
+          {t('← Geri')}
         </button>
         <div>
-          <p className="text-sm font-semibold text-[var(--baslik)]">Biniş Noktası Seç</p>
+          <p className="text-sm font-semibold text-[var(--baslik)]">{t('Biniş Noktası Seç')}</p>
           <p className="text-xs text-[var(--altmetin)]">
             {route.driverName} · {route.originStopName} → {route.destinationStopName}
           </p>
@@ -142,15 +144,15 @@ export function StopSelectView({ route, onConfirm, onBack }: Props) {
 
       {!mapsReady && !mapsError && (
         <div className="absolute inset-0 flex items-center justify-center bg-[var(--zemin)]">
-          <p className="text-sm text-[var(--altmetin)]">Harita yükleniyor…</p>
+          <p className="text-sm text-[var(--altmetin)]">{t('Harita yükleniyor…')}</p>
         </div>
       )}
       {mapsError && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[var(--zemin)] px-6 text-center" style={{ zIndex: 20 }}>
           <p className="text-2xl">🗺️</p>
-          <p className="text-sm font-semibold text-[var(--baslik)]">Harita açılamadı</p>
+          <p className="text-sm font-semibold text-[var(--baslik)]">{t('Harita açılamadı')}</p>
           <p className="text-xs text-[var(--altmetin)]">{mapsError}</p>
-          <button onClick={onBack} className="mt-2 rounded-xl bg-[var(--kiremit)] px-6 py-2 text-sm font-semibold text-white">Geri Dön</button>
+          <button onClick={onBack} className="mt-2 rounded-xl bg-[var(--kiremit)] px-6 py-2 text-sm font-semibold text-white">{t('Geri Dön')}</button>
         </div>
       )}
 
@@ -164,11 +166,11 @@ export function StopSelectView({ route, onConfirm, onBack }: Props) {
               </p>
             ) : (
               <p className="text-xs font-medium text-[var(--altmetin)]">
-                Pini sürükleyerek biniş noktanı ayarla 📍
+                {t('Pini sürükleyerek biniş noktanı ayarla 📍')}
               </p>
             )}
             <p className="mt-0.5 text-[11px] text-[var(--altmetin)]/70">
-              Haritaya dokunarak da konumu değiştirebilirsin
+              {t('Haritaya dokunarak da konumu değiştirebilirsin')}
             </p>
           </div>
         </div>
@@ -186,7 +188,7 @@ export function StopSelectView({ route, onConfirm, onBack }: Props) {
           }}
           className="w-full rounded-2xl bg-[var(--kiremit)] py-4 text-base font-semibold text-white shadow-lg transition-opacity disabled:opacity-35"
         >
-          {picked ? 'Katıl — Biniş Noktasını Onayla' : 'Harita yükleniyor…'}
+          {picked ? t('Katıl — Biniş Noktasını Onayla') : t('Harita yükleniyor…')}
         </button>
       </div>
     </div>

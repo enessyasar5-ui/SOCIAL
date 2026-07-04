@@ -4,9 +4,11 @@ import { Outlet, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { fetchProfile } from '../lib/api';
 import { useAppStore } from '../store/app-store';
+import { useT } from '../lib/i18n';
 import { BottomNav } from './bottom-nav';
 
 export function AppShell() {
+  const t = useT();
   const navigate = useNavigate();
   const token = useAppStore((state) => state.token);
   const mode = useAppStore((state) => state.mode);
@@ -59,7 +61,7 @@ export function AppShell() {
       <div className={`min-h-screen ${shellTheme}`}>
         <div className="mx-auto flex min-h-screen max-w-[480px] items-center justify-center px-4">
           <div className="w-full rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-6 text-center">
-            <p className="text-sm text-[var(--altmetin)]">Uygulama hazirlaniyor...</p>
+            <p className="text-sm text-[var(--altmetin)]">{t('Uygulama hazirlaniyor...')}</p>
           </div>
         </div>
       </div>
@@ -72,7 +74,7 @@ export function AppShell() {
         <div className="mx-auto flex min-h-screen max-w-[480px] items-center justify-center px-4">
           <div className="w-full rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-6 text-center">
             <p className="text-sm text-[var(--altmetin)]">
-              Backend baglantisi bekleniyor. Profil akisi acilinca sayfa kendini toparlayacak.
+              {t('Backend baglantisi bekleniyor. Profil akisi acilinca sayfa kendini toparlayacak.')}
             </p>
           </div>
         </div>
@@ -90,7 +92,7 @@ export function AppShell() {
               <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--kiremit)] text-[10px] font-semibold text-white">
                 {resolvedProfile?.companyName?.slice(0, 1) ?? 'K'}
               </span>
-              <span className="text-[11px]">{resolvedProfile?.companyName ?? 'Sirket'} kilitli</span>
+              <span className="text-[11px]">{t('{sirket} kilitli', { sirket: resolvedProfile?.companyName ?? t('Sirket') })}</span>
             </div>
           ) : (
             <span>100%</span>

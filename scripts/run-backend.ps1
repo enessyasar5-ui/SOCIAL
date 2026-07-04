@@ -21,5 +21,14 @@ if ($ArgsLine) {
     $mavenArgs += "-Dspring-boot.run.arguments=$ArgsLine"
 }
 
+# TLS: Windows kok sertifika deposunu kullan. Bazi makinelerde antivirus/kurumsal
+# proxy HTTPS trafigini kesip kendi kok CA'si ile yeniden imzaliyor; bu CA Windows
+# deposunda var ama Java'nin cacerts'inde yok. O yuzden routes.googleapis.com'a
+# yapilan cagrilar "PKIX path building failed" ile patlayip rota fallback'e dusuyordu.
+# Windows-ROOT, interception olmayan makinelerde de standart genel CA'lari icerdigi
+# icin zararsizdir.
+$jvmArguments = '-Djavax.net.ssl.trustStoreType=Windows-ROOT'
+$mavenArgs += "-Dspring-boot.run.jvmArguments=$jvmArguments"
+
 & $mavenScript @mavenArgs
 exit $LASTEXITCODE

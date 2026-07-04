@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { fetchSubscriptionPlans, initSubscriptionCheckout } from '../../lib/api';
 import { POINT_BRAND } from '../../lib/points';
+import { useT, type TFunction } from '../../lib/i18n';
 import type { SubscriptionPlanResponse } from '../../types/api';
 
 interface Props {
@@ -9,15 +10,16 @@ interface Props {
   onSubscribe: () => void;
 }
 
-function planLabel(plan: SubscriptionPlanResponse) {
-  return plan.intervalType === 'WEEKLY' ? 'Haftalık' : 'Aylık';
+function planLabel(t: TFunction, plan: SubscriptionPlanResponse) {
+  return plan.intervalType === 'WEEKLY' ? t('Haftalık') : t('Aylık');
 }
 
-function planRideCount(plan: SubscriptionPlanResponse) {
-  return plan.intervalType === 'WEEKLY' ? '5 sürüş dahil' : '22 sürüş dahil';
+function planRideCount(t: TFunction, plan: SubscriptionPlanResponse) {
+  return plan.intervalType === 'WEEKLY' ? t('5 sürüş dahil') : t('22 sürüş dahil');
 }
 
 export function SubscriptionView({ onBack, onSubscribe }: Props) {
+  const t = useT();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -40,7 +42,7 @@ export function SubscriptionView({ onBack, onSubscribe }: Props) {
       setCheckoutUrl(res.checkoutUrl);
     },
     onError: () => {
-      setErrorMsg('Abonelik başlatılamadı, tekrar dene.');
+      setErrorMsg(t('Abonelik başlatılamadı, tekrar dene.'));
     },
   });
 
@@ -53,9 +55,9 @@ export function SubscriptionView({ onBack, onSubscribe }: Props) {
     return (
       <div className="fixed top-0 bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] flex flex-col items-center justify-center gap-4 bg-[var(--zemin)] px-6 pb-[64px]" style={{ zIndex: 10 }}>
         <p className="text-4xl">✅</p>
-        <p className="text-lg font-bold text-[var(--baslik)]">Abonelik Oluşturuldu</p>
+        <p className="text-lg font-bold text-[var(--baslik)]">{t('Abonelik Oluşturuldu')}</p>
         <p className="text-center text-sm text-[var(--altmetin)]">
-          Ödeme sayfasına yönlendiriliyorsun. İşlem tamamlanınca aboneliğin aktifleşir.
+          {t('Ödeme sayfasına yönlendiriliyorsun. İşlem tamamlanınca aboneliğin aktifleşir.')}
         </p>
         <a
           href={checkoutUrl}
@@ -63,13 +65,13 @@ export function SubscriptionView({ onBack, onSubscribe }: Props) {
           rel="noopener noreferrer"
           className="w-full rounded-2xl bg-[var(--kiremit)] py-4 text-center text-base font-semibold text-white shadow-lg"
         >
-          Ödemeyi Tamamla
+          {t('Ödemeyi Tamamla')}
         </a>
         <button
           onClick={() => { haptic(); onSubscribe(); }}
           className="text-sm text-[var(--altmetin)] underline-offset-2 hover:underline"
         >
-          Daha sonra öde
+          {t('Daha sonra öde')}
         </button>
       </div>
     );
@@ -79,8 +81,8 @@ export function SubscriptionView({ onBack, onSubscribe }: Props) {
     <div className="fixed top-0 bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] flex flex-col overflow-auto bg-[var(--zemin)] pb-[64px]" style={{ zIndex: 10 }}>
       {/* Header */}
       <div className="flex items-center gap-3 bg-[var(--kart)] px-4 pb-3 pt-12 shadow-sm">
-        <button onClick={onBack} className="text-sm text-[var(--altmetin)]">← Geri</button>
-        <p className="text-base font-semibold text-[var(--baslik)]">Abonelik</p>
+        <button onClick={onBack} className="text-sm text-[var(--altmetin)]">{t('← Geri')}</button>
+        <p className="text-base font-semibold text-[var(--baslik)]">{t('Abonelik')}</p>
       </div>
 
       <div className="px-4 pt-4">
@@ -96,12 +98,12 @@ export function SubscriptionView({ onBack, onSubscribe }: Props) {
         {/* Error loading plans */}
         {plansQuery.isError && (
           <div className="mb-4 rounded-2xl border border-[var(--kenar)] bg-[var(--kart)] p-6 text-center">
-            <p className="text-sm font-medium text-[var(--baslik)]">Planlar yüklenemedi</p>
+            <p className="text-sm font-medium text-[var(--baslik)]">{t('Planlar yüklenemedi')}</p>
             <button
               onClick={() => plansQuery.refetch()}
               className="mt-3 rounded-xl bg-[var(--kiremit)] px-4 py-2 text-sm font-semibold text-white"
             >
-              Tekrar Dene
+              {t('Tekrar Dene')}
             </button>
           </div>
         )}
@@ -121,14 +123,14 @@ export function SubscriptionView({ onBack, onSubscribe }: Props) {
               >
                 <div className="mb-1 flex items-center gap-2">
                   <p className="text-xs font-semibold uppercase tracking-wider text-[var(--altmetin)]">
-                    {planLabel(plan)}
+                    {planLabel(t, plan)}
                   </p>
                   {plan.intervalType === 'MONTHLY' && (
-                    <span className="rounded-full bg-[#2D6A4F] px-2 py-0.5 text-[10px] font-bold text-white">%20 indirim</span>
+                    <span className="rounded-full bg-[#2D6A4F] px-2 py-0.5 text-[10px] font-bold text-white">{t('%20 indirim')}</span>
                   )}
                 </div>
                 <p className="text-2xl font-bold text-[var(--baslik)]">₺{Number(plan.price).toFixed(0)}</p>
-                <p className="mt-1 text-xs text-[var(--altmetin)]">{planRideCount(plan)}</p>
+                <p className="mt-1 text-xs text-[var(--altmetin)]">{planRideCount(t, plan)}</p>
               </button>
             ))}
           </div>
@@ -137,19 +139,19 @@ export function SubscriptionView({ onBack, onSubscribe }: Props) {
         {/* Perks */}
         {selected && (
           <div className="mb-6 rounded-2xl border border-[var(--kenar)] bg-[var(--kart)] p-4">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-[var(--altmetin)]">Abonelik Avantajları</p>
+            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-[var(--altmetin)]">{t('Abonelik Avantajları')}</p>
             <div className="flex flex-col gap-2">
               {[
-                '🚗 Öncelikli sürücü eşleştirme',
-                `⭐ %20 ekstra ${POINT_BRAND} kazanımı`,
-                '📍 Kayıtlı rota kısayolları',
-                '🔔 Anlık kalkış bildirimleri',
+                t('🚗 Öncelikli sürücü eşleştirme'),
+                t('⭐ %20 ekstra {POINT_BRAND} kazanımı', { POINT_BRAND }),
+                t('📍 Kayıtlı rota kısayolları'),
+                t('🔔 Anlık kalkış bildirimleri'),
               ].map((perk) => (
                 <p key={perk} className="text-sm text-[var(--baslik)]">{perk}</p>
               ))}
             </div>
             <p className="mt-3 text-xs text-[var(--altmetin)]">
-              Her {selected.intervalType === 'WEEKLY' ? 'hafta' : 'ay'} otomatik yenilenir. İstediğin zaman iptal edebilirsin.
+              {t('Her {interval} otomatik yenilenir. İstediğin zaman iptal edebilirsin.', { interval: selected.intervalType === 'WEEKLY' ? t('hafta') : t('ay') })}
             </p>
           </div>
         )}
@@ -172,10 +174,10 @@ export function SubscriptionView({ onBack, onSubscribe }: Props) {
           style={{ transition: 'transform 0.1s' }}
         >
           {checkoutMutation.isPending
-            ? 'Oluşturuluyor…'
+            ? t('Oluşturuluyor…')
             : selected
-            ? `Aboneliği Başlat — ₺${Number(selected.price).toFixed(0)}/${selected.intervalType === 'WEEKLY' ? 'hafta' : 'ay'}`
-            : 'Plan seç'}
+            ? t('Aboneliği Başlat — ₺{price}/{interval}', { price: Number(selected.price).toFixed(0), interval: selected.intervalType === 'WEEKLY' ? t('hafta') : t('ay') })
+            : t('Plan seç')}
         </button>
       </div>
     </div>

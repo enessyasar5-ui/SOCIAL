@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadGoogleMaps } from '../../lib/google-maps';
+import { useT, type TFunction } from '../../lib/i18n';
 import type { RouteOfferResponse } from '../../types/api';
 
-function co2Label(meters?: number | null) {
+function co2Label(t: TFunction, meters?: number | null) {
   if (!meters) return null;
   const kg = ((meters / 1000) * 0.12).toFixed(1);
-  return `${kg} kg CO₂ tasarruf`;
+  return t('{kg} kg CO₂ tasarruf', { kg });
 }
 
 function timeLabel(iso: string) {
@@ -34,6 +35,7 @@ function SkeletonCard() {
 }
 
 function RoutesMap({ routes }: { routes: RouteOfferResponse[] }) {
+  const t = useT();
   const mapDivRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const markersRef = useRef<google.maps.Marker[]>([]);
@@ -99,7 +101,7 @@ function RoutesMap({ routes }: { routes: RouteOfferResponse[] }) {
   if (!ready) {
     return (
       <div className="flex h-full items-center justify-center bg-[var(--kart)]">
-        <p className="text-sm text-[var(--altmetin)]">Harita yükleniyor…</p>
+        <p className="text-sm text-[var(--altmetin)]">{t('Harita yükleniyor…')}</p>
       </div>
     );
   }
@@ -108,23 +110,24 @@ function RoutesMap({ routes }: { routes: RouteOfferResponse[] }) {
 }
 
 export function HomeView({ routes, loading, onJoin, onSubscribe }: Props) {
+  const t = useT();
   return (
     <div className="pb-4">
       <div className="mb-3">
-        <h1 className="text-2xl font-bold text-[var(--baslik)]">Ulaşım</h1>
-        <p className="text-sm text-[var(--altmetin)]">Bugün aktif rotalar</p>
+        <h1 className="text-2xl font-bold text-[var(--baslik)]">{t('Ulaşım')}</h1>
+        <p className="text-sm text-[var(--altmetin)]">{t('Bugün aktif rotalar')}</p>
       </div>
 
       {/* Google Maps thumbnail */}
       <div className="mb-4 h-[180px] overflow-hidden rounded-2xl border border-[var(--kenar)]">
         {loading ? (
           <div className="flex h-full items-center justify-center bg-[var(--kart)]">
-            <p className="text-sm text-[var(--altmetin)]">Yükleniyor…</p>
+            <p className="text-sm text-[var(--altmetin)]">{t('Yükleniyor…')}</p>
           </div>
         ) : routes.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 bg-[var(--kart)]">
             <p className="text-xl">🗺️</p>
-            <p className="text-sm text-[var(--altmetin)]">Aktif rota bulunmuyor</p>
+            <p className="text-sm text-[var(--altmetin)]">{t('Aktif rota bulunmuyor')}</p>
           </div>
         ) : (
           <RoutesMap routes={routes} />
@@ -137,13 +140,13 @@ export function HomeView({ routes, loading, onJoin, onSubscribe }: Props) {
 
         {!loading && routes.length === 0 && (
           <div className="rounded-2xl border border-[var(--kenar)] bg-[var(--kart)] p-6 text-center">
-            <p className="mb-1 text-sm font-medium text-[var(--baslik)]">Şu an aktif rota yok</p>
-            <p className="mb-3 text-xs text-[var(--altmetin)]">Sabah/akşam commute saatlerinde rotalar aktifleşir</p>
+            <p className="mb-1 text-sm font-medium text-[var(--baslik)]">{t('Şu an aktif rota yok')}</p>
+            <p className="mb-3 text-xs text-[var(--altmetin)]">{t('Sabah/akşam commute saatlerinde rotalar aktifleşir')}</p>
             <button
               onClick={onSubscribe}
               className="rounded-xl bg-[var(--kiremit)] px-4 py-2 text-sm font-semibold text-white"
             >
-              Abonelik Oluştur
+              {t('Abonelik Oluştur')}
             </button>
           </div>
         )}
@@ -176,14 +179,14 @@ export function HomeView({ routes, loading, onJoin, onSubscribe }: Props) {
 
             <div className="flex items-center justify-between">
               <p className="text-xs text-[var(--adacayi)]">
-                {co2Label(route.routeDistanceMeters) ?? `${route.availableSeats} koltuk müsait`}
+                {co2Label(t, route.routeDistanceMeters) ?? t('{availableSeats} koltuk müsait', { availableSeats: route.availableSeats })}
               </p>
               <button
                 onClick={() => { navigator.vibrate?.(8); onJoin(route); }}
                 disabled={route.availableSeats === 0}
                 className="rounded-xl bg-[var(--kiremit)] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40"
               >
-                Katıl ({route.availableSeats} koltuk)
+                {t('Katıl ({availableSeats} koltuk)', { availableSeats: route.availableSeats })}
               </button>
             </div>
           </div>

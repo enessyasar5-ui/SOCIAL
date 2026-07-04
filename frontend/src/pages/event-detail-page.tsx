@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { createReservation, fetchEventDetail } from '../lib/api';
+import { useT } from '../lib/i18n';
+import type { TFunction } from '../lib/i18n';
 import { pointsFromTl } from '../lib/points';
 import { getEventImage } from '../mock/events';
 import type { EventResponse, ReservationResponse } from '../types/api';
@@ -53,18 +55,19 @@ function fromPrice(event: EventResponse) {
   return event.prepaidAmount;
 }
 
-function friendlyError(raw: string | undefined): string {
+function friendlyError(raw: string | undefined, t: TFunction): string {
   const text = (raw ?? '').toLowerCase();
-  if (text.includes('capacity is full')) return 'Etkinlik dolu, yer kalmadı.';
-  if (text.includes('already has an active reservation')) return 'Bu etkinlik için zaten aktif bir rezervasyonun var.';
-  if (text.includes('date has already passed')) return 'Etkinlik tarihi geçmiş.';
-  if (text.includes('company membership')) return 'Bu kurumsal etkinlik için aktif şirket üyeliği gerekli.';
-  if (text.includes('package must be selected')) return 'Lütfen bir paket seç.';
-  if (text.includes('package not found')) return 'Seçilen paket bulunamadı, tekrar dene.';
-  return raw && raw.length < 160 ? raw : 'Rezervasyon tamamlanamadı. Lütfen tekrar dene.';
+  if (text.includes('capacity is full')) return t('Etkinlik dolu, yer kalmadı.');
+  if (text.includes('already has an active reservation')) return t('Bu etkinlik için zaten aktif bir rezervasyonun var.');
+  if (text.includes('date has already passed')) return t('Etkinlik tarihi geçmiş.');
+  if (text.includes('company membership')) return t('Bu kurumsal etkinlik için aktif şirket üyeliği gerekli.');
+  if (text.includes('package must be selected')) return t('Lütfen bir paket seç.');
+  if (text.includes('package not found')) return t('Seçilen paket bulunamadı, tekrar dene.');
+  return raw && raw.length < 160 ? raw : t('Rezervasyon tamamlanamadı. Lütfen tekrar dene.');
 }
 
 export function EventDetailPage() {
+  const t = useT();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { eventId } = useParams();
@@ -103,7 +106,7 @@ export function EventDetailPage() {
       const resp = (err as { response?: { data?: unknown } })?.response;
       const data = resp?.data;
       const raw = typeof data === 'string' ? data : (data as { message?: string })?.message;
-      setErrorMessage(friendlyError(raw ?? (err as Error)?.message));
+      setErrorMessage(friendlyError(raw ?? (err as Error)?.message, t));
     },
   });
 
@@ -120,7 +123,7 @@ export function EventDetailPage() {
   if (detailQuery.isLoading) {
     return (
       <div className="rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] px-4 py-8 text-center text-sm text-[var(--altmetin)]">
-        Etkinlik yükleniyor…
+        {t('Etkinlik yükleniyor…')}
       </div>
     );
   }
@@ -129,10 +132,10 @@ export function EventDetailPage() {
     return (
       <div className="space-y-4">
         <button type="button" className="text-sm font-medium text-[var(--altmetin)]" onClick={() => navigate('/events')}>
-          &lt; Etkinlikler
+          &lt; {t('Etkinlikler')}
         </button>
         <div className="rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] px-4 py-8 text-center text-sm text-[var(--altmetin)]">
-          Etkinlik bulunamadı veya erişimin yok.
+          {t('Etkinlik bulunamadı veya erişimin yok.')}
         </div>
       </div>
     );
@@ -144,7 +147,7 @@ export function EventDetailPage() {
   return (
     <div className="space-y-5 pb-[132px]">
       <button type="button" className="text-sm font-medium text-[var(--altmetin)]" onClick={() => navigate('/events')}>
-        &lt; Etkinlikler
+        &lt; {t('Etkinlikler')}
       </button>
 
       {/* Hero */}
@@ -153,7 +156,7 @@ export function EventDetailPage() {
           <img src={getEventImage(event)} alt={event.title} className="h-full w-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-[rgba(28,26,23,0.85)] via-[rgba(28,26,23,0.2)] to-transparent" />
           <span className="absolute left-4 top-4 flex items-center gap-1.5 rounded-full bg-[rgba(28,26,23,0.55)] px-3 py-1 text-xs text-white">
-            {meta.icon} {meta.label}
+            {meta.icon} {t(meta.label)}
           </span>
           <div className="absolute bottom-4 left-4 right-4">
             <h1 className="text-[23px] font-semibold leading-tight text-white">{event.title}</h1>
@@ -175,8 +178,8 @@ export function EventDetailPage() {
         <div className="flex items-center gap-3">
           <span className="text-2xl">📍</span>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-[var(--baslik)]">{event.venueName ?? event.companyName ?? 'Platform'}</p>
-            <p className="text-xs text-[var(--altmetin)]">Etkinlik mekânı</p>
+            <p className="truncate text-sm font-semibold text-[var(--baslik)]">{event.venueName ?? event.companyName ?? t('Platform')}</p>
+            <p className="text-xs text-[var(--altmetin)]">{t('Etkinlik mekânı')}</p>
           </div>
         </div>
       </section>
@@ -184,9 +187,9 @@ export function EventDetailPage() {
       {/* GİREBİLİR MİYİM (gerçek doluluk) */}
       <section className="space-y-2 rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-4">
         <div className="flex items-center justify-between text-sm">
-          <span className="text-[var(--altmetin)]">Doluluk</span>
+          <span className="text-[var(--altmetin)]">{t('Doluluk')}</span>
           <span className={`font-semibold ${isFull ? 'text-[var(--kiremit)]' : 'text-[var(--baslik)]'}`}>
-            {isFull ? 'Dolu' : `${remaining} yer kaldı`}
+            {isFull ? t('Dolu') : t('{remaining} yer kaldı', { remaining })}
           </span>
         </div>
         <div className="h-2 rounded-full bg-[var(--kenar)]">
@@ -195,12 +198,12 @@ export function EventDetailPage() {
             style={{ width: `${occupancyPercent}%` }}
           />
         </div>
-        <p className="text-xs text-[var(--altmetin)]">{event.reservedCount ?? 0} / {event.capacity} kişi kayıtlı</p>
+        <p className="text-xs text-[var(--altmetin)]">{t('{reserved} / {capacity} kişi kayıtlı', { reserved: event.reservedCount ?? 0, capacity: event.capacity })}</p>
       </section>
 
       {/* Açıklama */}
       <section className="space-y-2">
-        <h2 className="text-[17px] font-semibold text-[var(--baslik)]">Etkinlik hakkında</h2>
+        <h2 className="text-[17px] font-semibold text-[var(--baslik)]">{t('Etkinlik hakkında')}</h2>
         <p className="text-sm leading-relaxed text-[var(--altmetin)]">{event.description}</p>
       </section>
 
@@ -208,9 +211,9 @@ export function EventDetailPage() {
       {event.stages?.length ? (
         <section className="space-y-3">
           <div className="flex items-center gap-2">
-            <h2 className="text-[17px] font-semibold text-[var(--baslik)]">Akış planı</h2>
+            <h2 className="text-[17px] font-semibold text-[var(--baslik)]">{t('Akış planı')}</h2>
             {event.chainLabel ? (
-              <span className="rounded-full bg-[var(--kiremit)] px-2.5 py-0.5 text-[10px] font-semibold text-white">Zincir</span>
+              <span className="rounded-full bg-[var(--kiremit)] px-2.5 py-0.5 text-[10px] font-semibold text-white">{t('Zincir')}</span>
             ) : null}
           </div>
           {event.chainLabel ? <p className="-mt-1 text-sm text-[var(--altmetin)]">{event.chainLabel}</p> : null}
@@ -248,8 +251,8 @@ export function EventDetailPage() {
       {userPaid && needsPackage ? (
         <section className="space-y-3">
           <div className="space-y-1">
-            <h2 className="text-[17px] font-semibold text-[var(--baslik)]">Paket seç</h2>
-            <p className="text-sm text-[var(--altmetin)]">Ödeme şimdi alınır, etkinlikte kullanırsın</p>
+            <h2 className="text-[17px] font-semibold text-[var(--baslik)]">{t('Paket seç')}</h2>
+            <p className="text-sm text-[var(--altmetin)]">{t('Ödeme şimdi alınır, etkinlikte kullanırsın')}</p>
           </div>
 
           {/* Araçla katılım teşviki */}
@@ -264,10 +267,10 @@ export function EventDetailPage() {
               <span className="text-2xl">🚗</span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <strong className="text-sm font-semibold text-[var(--baslik)]">Arabamla geleceğim</strong>
-                  <span className="rounded-full bg-[var(--adacayi)] px-2 py-0.5 text-[10px] font-bold text-white">%50 indirim</span>
+                  <strong className="text-sm font-semibold text-[var(--baslik)]">{t('Arabamla geleceğim')}</strong>
+                  <span className="rounded-full bg-[var(--adacayi)] px-2 py-0.5 text-[10px] font-bold text-white">{t('%50 indirim')}</span>
                 </div>
-                <p className="mt-0.5 text-xs text-[var(--altmetin)]">(en az {MIN_CARPOOL_PLEDGE} katılımcı almalısınız)</p>
+                <p className="mt-0.5 text-xs text-[var(--altmetin)]">{t('(en az {n} katılımcı almalısınız)', { n: MIN_CARPOOL_PLEDGE })}</p>
               </div>
               <span className={`mt-1 flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition ${byCar ? 'bg-[var(--adacayi)]' : 'bg-[var(--kenar)]'}`}>
                 <span className={`block h-5 w-5 rounded-full bg-white shadow transition ${byCar ? 'translate-x-4' : ''}`} />
@@ -291,7 +294,7 @@ export function EventDetailPage() {
                     <div className="flex items-center gap-2">
                       <strong className="text-sm font-semibold text-[var(--baslik)]">{pkg.name}</strong>
                       {pkg.recommended ? (
-                        <span className="rounded-full border border-[var(--kiremit)] px-2 py-0.5 text-[10px] font-semibold text-[var(--kiremit)]">Önerilen</span>
+                        <span className="rounded-full border border-[var(--kiremit)] px-2 py-0.5 text-[10px] font-semibold text-[var(--kiremit)]">{t('Önerilen')}</span>
                       ) : null}
                     </div>
                     {pkg.description ? <p className="text-sm text-[var(--altmetin)]">{pkg.description}</p> : null}
@@ -315,10 +318,10 @@ export function EventDetailPage() {
       {!userPaid ? (
         <section className="rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-4">
           <div className="flex items-center justify-between gap-3">
-            <strong className="text-sm font-semibold text-[var(--baslik)]">Şirket kapsamı</strong>
-            <span className="rounded-full border border-[var(--adacayi)] px-3 py-1 text-xs font-semibold text-[var(--adacayi)]">Dahil</span>
+            <strong className="text-sm font-semibold text-[var(--baslik)]">{t('Şirket kapsamı')}</strong>
+            <span className="rounded-full border border-[var(--adacayi)] px-3 py-1 text-xs font-semibold text-[var(--adacayi)]">{t('Dahil')}</span>
           </div>
-          <p className="mt-2 text-sm text-[var(--altmetin)]">Bu etkinlikte ödeme kullanıcıdan alınmaz; katılım şirket planına dahildir.</p>
+          <p className="mt-2 text-sm text-[var(--altmetin)]">{t('Bu etkinlikte ödeme kullanıcıdan alınmaz; katılım şirket planına dahildir.')}</p>
         </section>
       ) : null}
 
@@ -330,17 +333,17 @@ export function EventDetailPage() {
           }`}
         >
           <strong className="text-sm font-semibold text-[var(--baslik)]">
-            {result.paymentRequired ? 'Rezervasyon oluşturuldu · ödeme bekliyor' : 'Rezervasyon onaylandı'}
+            {result.paymentRequired ? t('Rezervasyon oluşturuldu · ödeme bekliyor') : t('Rezervasyon onaylandı')}
           </strong>
           <div className="mt-2 space-y-1 text-sm text-[var(--altmetin)]">
-            {result.packageName ? <p>Paket: {result.packageName}</p> : null}
+            {result.packageName ? <p>{t('Paket:')} {result.packageName}</p> : null}
             {result.arrivalByCar ? (
-              <p className="text-[var(--adacayi)]">🚗 Araçla katılım · %50 indirim uygulandı (en az {MIN_CARPOOL_PLEDGE} katılımcı taahhüdü)</p>
+              <p className="text-[var(--adacayi)]">{t('🚗 Araçla katılım · %50 indirim uygulandı (en az {n} katılımcı taahhüdü)', { n: MIN_CARPOOL_PLEDGE })}</p>
             ) : null}
             {result.paymentRequired ? (
-              <p>Ödenecek tutar: <span className="font-semibold text-[var(--baslik)]">{tl(result.amountToPay)} / {pointsFromTl(result.amountToPay)}</span></p>
+              <p>{t('Ödenecek tutar:')} <span className="font-semibold text-[var(--baslik)]">{tl(result.amountToPay)} / {pointsFromTl(result.amountToPay)}</span></p>
             ) : (
-              <p>Durum: {result.status}</p>
+              <p>{t('Durum:')} {result.status}</p>
             )}
           </div>
           <button
@@ -348,7 +351,7 @@ export function EventDetailPage() {
             onClick={() => navigate('/events')}
             className="mt-3 h-11 w-full rounded-[12px] border border-[var(--kenar)] bg-[var(--zemin)] text-sm font-semibold text-[var(--baslik)]"
           >
-            Etkinliklere dön
+            {t('Etkinliklere dön')}
           </button>
         </section>
       ) : null}
@@ -364,7 +367,7 @@ export function EventDetailPage() {
             {userPaid ? (
               <div className="shrink-0">
                 <p className="text-[11px] text-[var(--altmetin)]">
-                  {selectedPackage ? selectedPackage.name : 'Tutar'}{byCar ? ' · %50' : ''}
+                  {selectedPackage ? selectedPackage.name : t('Tutar')}{byCar ? ' · %50' : ''}
                 </p>
                 <p className="text-[17px] font-bold leading-none text-[var(--baslik)]">
                   {selectedPackage
@@ -385,12 +388,12 @@ export function EventDetailPage() {
               className="h-[50px] flex-1 rounded-[14px] bg-[var(--kiremit)] text-base font-bold text-white disabled:opacity-50"
             >
               {isFull
-                ? 'Etkinlik dolu'
+                ? t('Etkinlik dolu')
                 : reserveMutation.isPending
-                  ? 'Rezervasyon yapılıyor…'
+                  ? t('Rezervasyon yapılıyor…')
                   : userPaid
-                    ? 'Rezerve et'
-                    : 'Katılımı onayla'}
+                    ? t('Rezerve et')
+                    : t('Katılımı onayla')}
             </button>
           </div>
         </div>

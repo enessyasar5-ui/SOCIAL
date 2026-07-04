@@ -7,6 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import { POINT_BRAND } from '../../lib/points';
+import { useT, type TFunction } from '../../lib/i18n';
 import type { ReactNode } from 'react';
 import { BottomSheet, type SheetState } from '../../components/bottom-sheet';
 import type {
@@ -58,12 +59,12 @@ function kmLabel(m?: number | null) {
   return `${(m / 1000).toFixed(1)} km`;
 }
 
-function qualityLabel(q?: string | null) {
+function qualityLabel(t: TFunction, q?: string | null) {
   const map: Record<string, string> = {
-    EXCELLENT: 'Çok uygun',
-    GOOD: 'Uygun',
-    FAIR: 'Orta',
-    FAR: 'Uzak',
+    EXCELLENT: t('Çok uygun'),
+    GOOD: t('Uygun'),
+    FAIR: t('Orta'),
+    FAR: t('Uzak'),
   };
   return map[q ?? ''] ?? q ?? '';
 }
@@ -72,8 +73,8 @@ function initials(name: string) {
   return name.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
 }
 
-function stopDistanceLabel(m?: number | null) {
-  if (!m || m < 50) return 'Rota üzeri';
+function stopDistanceLabel(t: TFunction, m?: number | null) {
+  if (!m || m < 50) return t('Rota üzeri');
   return metersLabel(m);
 }
 
@@ -114,6 +115,7 @@ function SeatStepper({
 
 /** No-show "Bekle" geri sayımı — sürücü yolcuyu beklerken 60 sn'lik görsel sayaç. */
 function WaitCountdown() {
+  const t = useT();
   const [secs, setSecs] = useState(60);
   useEffect(() => {
     const t = setInterval(() => setSecs((p) => Math.max(0, p - 1)), 1000);
@@ -123,7 +125,7 @@ function WaitCountdown() {
   const s = secs % 60;
   return (
     <span className="rounded-full bg-[rgba(217,108,74,0.12)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--kiremit)]">
-      Bekleniyor {m}:{String(s).padStart(2, '0')}
+      {t('Bekleniyor')} {m}:{String(s).padStart(2, '0')}
     </span>
   );
 }
@@ -148,6 +150,7 @@ export function DriverIdleScreen({
   totalPoints, candidatesLoading, selectedDirection,
   onGoToWork, onGoHome, onEditLocation,
 }: IdleProps) {
+  const t = useT();
   return (
     <div className={PHONE} style={{ zIndex: 10, background: 'var(--zemin)' }}>
       <MapBackdrop mapSlot={mapSlot} />
@@ -155,8 +158,8 @@ export function DriverIdleScreen({
       {/* Üst başlık */}
       <div className="absolute left-0 right-0 top-0 z-30 flex items-center justify-between bg-gradient-to-b from-[var(--kart)] to-transparent px-4 pb-6 pt-11">
         <div>
-          <h1 className="text-lg font-bold text-[var(--baslik)]">Ulaşım</h1>
-          <p className="text-xs text-[var(--altmetin)]">Sürücü paneli</p>
+          <h1 className="text-lg font-bold text-[var(--baslik)]">{t('Ulaşım')}</h1>
+          <p className="text-xs text-[var(--altmetin)]">{t('Sürücü paneli')}</p>
         </div>
         <div className="rounded-full border border-[var(--kenar)] bg-[var(--kart)]/90 px-3 py-1.5 text-sm font-semibold text-[var(--baslik)] backdrop-blur">
           ⭐ {totalPoints}
@@ -167,11 +170,11 @@ export function DriverIdleScreen({
       <div className={`${SHEET} p-4`}>
         {!commuteReady && (
           <div className="mb-3 rounded-[16px] border border-[var(--kiremit)]/25 bg-[rgba(217,108,74,0.08)] px-4 py-3 text-sm text-[var(--baslik)]">
-            Sürüşe başlamak için önce ev ve iş konumunu kaydet.
+            {t('Sürüşe başlamak için önce ev ve iş konumunu kaydet.')}
           </div>
         )}
 
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--altmetin)]">Nereye?</p>
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--altmetin)]">{t('Nereye?')}</p>
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
@@ -180,8 +183,8 @@ export function DriverIdleScreen({
             className="flex flex-col gap-1 rounded-[18px] bg-[var(--kiremit)] px-4 py-4 text-left text-white shadow-sm transition active:scale-[0.98] disabled:opacity-45"
           >
             <span className="text-2xl">💼</span>
-            <span className="text-sm font-bold">{candidatesLoading && selectedDirection === 'toWork' ? 'Hesaplanıyor…' : 'İşe Git'}</span>
-            <span className="line-clamp-1 text-[11px] text-white/80">{workLocation?.address ?? 'İş konumu'}</span>
+            <span className="text-sm font-bold">{candidatesLoading && selectedDirection === 'toWork' ? t('Hesaplanıyor…') : t('İşe Git')}</span>
+            <span className="line-clamp-1 text-[11px] text-white/80">{workLocation?.address ?? t('İş konumu')}</span>
           </button>
           <button
             type="button"
@@ -190,16 +193,16 @@ export function DriverIdleScreen({
             className="flex flex-col gap-1 rounded-[18px] bg-[var(--adacayi)] px-4 py-4 text-left text-white shadow-sm transition active:scale-[0.98] disabled:opacity-45"
           >
             <span className="text-2xl">🏠</span>
-            <span className="text-sm font-bold">{candidatesLoading && selectedDirection === 'toHome' ? 'Hesaplanıyor…' : 'Eve Dön'}</span>
-            <span className="line-clamp-1 text-[11px] text-white/80">{homeLocation?.address ?? 'Ev konumu'}</span>
+            <span className="text-sm font-bold">{candidatesLoading && selectedDirection === 'toHome' ? t('Hesaplanıyor…') : t('Eve Dön')}</span>
+            <span className="line-clamp-1 text-[11px] text-white/80">{homeLocation?.address ?? t('Ev konumu')}</span>
           </button>
         </div>
 
         {/* Konum düzenleme */}
         <div className="mt-3 grid grid-cols-2 gap-2">
           {([
-            ['home', 'Ev', homeLocation],
-            ['work', 'İş', workLocation],
+            ['home', t('Ev'), homeLocation],
+            ['work', t('İş'), workLocation],
           ] as const).map(([target, label, location]) => (
             <button
               key={target}
@@ -209,9 +212,9 @@ export function DriverIdleScreen({
             >
               <span className="min-w-0">
                 <span className="block text-xs font-semibold text-[var(--baslik)]">{label}</span>
-                <span className="block truncate text-[11px] text-[var(--altmetin)]">{location?.address ?? 'Seçilmedi'}</span>
+                <span className="block truncate text-[11px] text-[var(--altmetin)]">{location?.address ?? t('Seçilmedi')}</span>
               </span>
-              <span className="shrink-0 text-[11px] font-semibold text-[var(--kiremit)]">Düzenle</span>
+              <span className="shrink-0 text-[11px] font-semibold text-[var(--kiremit)]">{t('Düzenle')}</span>
             </button>
           ))}
         </div>
@@ -241,7 +244,8 @@ export function DriverRouteSelectionScreen({
   mapSlot, candidates, selectedKey, direction, rewardPoints, seatCount,
   loading, saving, onSelect, onSeatChange, onConfirm, onBack,
 }: RouteSelectionProps) {
-  const dirLabel = direction === 'toWork' ? 'İşe Gidiş' : 'Eve Dönüş';
+  const t = useT();
+  const dirLabel = direction === 'toWork' ? t('İşe Gidiş') : t('Eve Dönüş');
   const baseDuration = candidates[0]?.durationSeconds ?? 0;
   const hasSelection = Boolean(selectedKey);
 
@@ -251,28 +255,28 @@ export function DriverRouteSelectionScreen({
 
       {/* Üst çubuk */}
       <div className="absolute left-0 right-0 top-0 z-30 flex items-center justify-between bg-gradient-to-b from-[var(--kart)] to-transparent px-4 pb-6 pt-11">
-        <button type="button" onClick={onBack} className="rounded-full bg-[var(--kart)]/90 px-3 py-1.5 text-sm font-semibold text-[var(--kiremit)] backdrop-blur">← Geri</button>
+        <button type="button" onClick={onBack} className="rounded-full bg-[var(--kart)]/90 px-3 py-1.5 text-sm font-semibold text-[var(--kiremit)] backdrop-blur">{t('← Geri')}</button>
         <div className="rounded-full bg-[var(--kart)]/90 px-4 py-1.5 text-sm font-semibold text-[var(--baslik)] backdrop-blur">{dirLabel}</div>
       </div>
 
       {/* Alt sheet */}
       <div className={`${SHEET} flex max-h-[72%] flex-col`}>
         <div className="px-4 pt-4">
-          <SectionTitle>Google'ın önerdiği rotalar</SectionTitle>
-          <p className="mt-1 text-xs text-[var(--altmetin)]">Bir rota seç — haritada önizlenir. Her rota farklı sayıda sanal durak kapsar.</p>
+          <SectionTitle>{t("Google'ın önerdiği rotalar")}</SectionTitle>
+          <p className="mt-1 text-xs text-[var(--altmetin)]">{t('Bir rota seç — haritada önizlenir. Her rota farklı sayıda sanal durak kapsar.')}</p>
         </div>
 
         <div className="mt-3 flex-1 space-y-2 overflow-y-auto px-4">
           {loading && (
             <div className="rounded-[16px] border border-[var(--kenar)] bg-[var(--zemin)] p-4 text-sm text-[var(--altmetin)]">
-              Alternatif rotalar hesaplanıyor…
+              {t('Alternatif rotalar hesaplanıyor…')}
             </div>
           )}
 
           {!loading && candidates.length === 0 && (
             <div className="rounded-[16px] border border-[var(--kenar)] bg-[var(--zemin)] p-4">
-              <p className="text-sm font-semibold text-[var(--baslik)]">Rota bulunamadı</p>
-              <p className="mt-1 text-xs text-[var(--altmetin)]">Ev/iş konumlarını kontrol edip tekrar dene.</p>
+              <p className="text-sm font-semibold text-[var(--baslik)]">{t('Rota bulunamadı')}</p>
+              <p className="mt-1 text-xs text-[var(--altmetin)]">{t('Ev/iş konumlarını kontrol edip tekrar dene.')}</p>
             </div>
           )}
 
@@ -301,18 +305,18 @@ export function DriverRouteSelectionScreen({
                     </span>
                     <div>
                       <p className="text-sm font-semibold text-[var(--baslik)]">
-                        Rota {index + 1}
-                        {deviation > 0 && <span className="ml-2 text-xs font-normal text-[var(--altmetin)]">+{deviation} dk</span>}
+                        {t('Rota {n}', { n: index + 1 })}
+                        {deviation > 0 && <span className="ml-2 text-xs font-normal text-[var(--altmetin)]">{t('+{deviation} dk', { deviation })}</span>}
                       </p>
                       <p className="mt-0.5 text-xs text-[var(--altmetin)]">
-                        🚏 {stops} sanal durak · ⏱ {minutesLabel(candidate.durationSeconds)}
+                        {t('🚏 {stops} sanal durak', { stops })} · ⏱ {minutesLabel(candidate.durationSeconds)}
                       </p>
                     </div>
                   </div>
                   <span className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold ${
                     selected ? 'bg-[var(--kiremit)] text-white' : 'bg-[var(--kart)] text-[var(--altmetin)]'
                   }`}>
-                    {selected ? '✓ Seçili' : 'Seç'}
+                    {selected ? t('✓ Seçili') : t('Seç')}
                   </span>
                 </div>
                 {candidate.warning && (
@@ -327,8 +331,8 @@ export function DriverRouteSelectionScreen({
         <div className="border-t border-[var(--kenar)] p-4">
           <div className="mb-3 flex items-center justify-between rounded-[16px] border border-[var(--kenar)] bg-[var(--zemin)] px-4 py-3">
             <div>
-              <p className="text-sm font-semibold text-[var(--baslik)]">Müsait koltuk</p>
-              <p className="text-[11px] text-[var(--altmetin)]">Bu sefer için</p>
+              <p className="text-sm font-semibold text-[var(--baslik)]">{t('Müsait koltuk')}</p>
+              <p className="text-[11px] text-[var(--altmetin)]">{t('Bu sefer için')}</p>
             </div>
             <SeatStepper value={seatCount} disabled={saving} onChange={onSeatChange} />
           </div>
@@ -338,10 +342,10 @@ export function DriverRouteSelectionScreen({
             onClick={onConfirm}
             className="w-full rounded-[18px] bg-[#2D6A4F] py-4 text-base font-bold text-white shadow-lg disabled:opacity-40"
           >
-            {saving ? 'Başlatılıyor…' : `▶ Sürüşü Başlat · ${seatCount} koltuk`}
+            {saving ? t('Başlatılıyor…') : t('▶ Sürüşü Başlat · {seatCount} koltuk', { seatCount })}
           </button>
           {rewardPoints > 0 && hasSelection && (
-            <p className="mt-2 text-center text-[11px] text-[var(--altmetin)]">Her yolcu için +{rewardPoints} {POINT_BRAND} kazanırsın</p>
+            <p className="mt-2 text-center text-[11px] text-[var(--altmetin)]">{t('Her yolcu için +{rewardPoints} {POINT_BRAND} kazanırsın', { rewardPoints, POINT_BRAND })}</p>
           )}
         </div>
       </div>
@@ -382,6 +386,7 @@ export function DriverActiveTripScreen({
   onAccept, onReject, onCancelStop, onAcceptIntent, onDismissIntent, onSeatChange,
   onNavigate, onEndTrip,
 }: ActiveTripProps) {
+  const t = useT();
   const [passedStopIds, setPassedStopIds] = useState<Set<number>>(new Set());
   const [waitingStopId, setWaitingStopId] = useState<number | null>(null);
 
@@ -402,7 +407,7 @@ export function DriverActiveTripScreen({
         <div className="flex items-center gap-2 rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)]/92 px-3 py-2 shadow-sm backdrop-blur">
           <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[var(--adacayi)]" />
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--adacayi)]">Canlı sürüş</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--adacayi)]">{t('Canlı sürüş')}</p>
             <p className="truncate text-xs font-semibold text-[var(--baslik)]">{route.originStopName} → {route.destinationStopName}</p>
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -419,7 +424,7 @@ export function DriverActiveTripScreen({
           {/* ── Bekleyen talepler (peek öncelikli) / Sıradaki durak ── */}
           {(effectivePending || intents.length > 0) ? (
             <section>
-              <SectionTitle tone="accent" count={(effectivePending ? 1 : 0) + intents.length}>Bekleyen talepler</SectionTitle>
+              <SectionTitle tone="accent" count={(effectivePending ? 1 : 0) + intents.length}>{t('Bekleyen talepler')}</SectionTitle>
 
               {effectivePending && (
                 <article className="mt-2 rounded-[16px] border border-[var(--kiremit)]/30 bg-[rgba(217,108,74,0.06)] p-3.5">
@@ -427,7 +432,7 @@ export function DriverActiveTripScreen({
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--corp-accent),var(--adacayi))] text-sm font-semibold text-white">{initials(effectivePending.passengerName)}</span>
                     <div className="min-w-0 flex-1">
                       <h3 className="text-sm font-semibold text-[var(--baslik)]">{effectivePending.passengerName}</h3>
-                      <p className="text-[11px] text-[var(--altmetin)]">{qualityLabel(effectivePending.matchQuality)} eşleşme{extraPending > 0 ? ` · +${extraPending} talep daha` : ''}</p>
+                      <p className="text-[11px] text-[var(--altmetin)]">{t('{quality} eşleşme', { quality: qualityLabel(t, effectivePending.matchQuality) })}{extraPending > 0 ? t(' · +{extraPending} talep daha', { extraPending }) : ''}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-lg font-bold text-[var(--adacayi)]">+{rewardPoints}</p>
@@ -436,19 +441,19 @@ export function DriverActiveTripScreen({
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
                     <div className="rounded-[12px] bg-[var(--zemin)] px-3 py-2">
-                      <p className="text-[var(--altmetin)]">Biniş</p>
+                      <p className="text-[var(--altmetin)]">{t('Biniş')}</p>
                       <p className="truncate font-semibold text-[var(--baslik)]">{effectivePending.originStopName}</p>
-                      <p className="text-[var(--altmetin)]">{metersLabel(effectivePending.pickupWalkMeters)} yürüme</p>
+                      <p className="text-[var(--altmetin)]">{t('{meters} yürüme', { meters: metersLabel(effectivePending.pickupWalkMeters) })}</p>
                     </div>
                     <div className="rounded-[12px] bg-[var(--zemin)] px-3 py-2">
-                      <p className="text-[var(--altmetin)]">İniş</p>
+                      <p className="text-[var(--altmetin)]">{t('İniş')}</p>
                       <p className="truncate font-semibold text-[var(--baslik)]">{effectivePending.destinationStopName}</p>
-                      <p className="text-[var(--altmetin)]">{metersLabel(effectivePending.destinationWalkMeters)} yürüme</p>
+                      <p className="text-[var(--altmetin)]">{t('{meters} yürüme', { meters: metersLabel(effectivePending.destinationWalkMeters) })}</p>
                     </div>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2">
-                    <button type="button" disabled={statusLoading} onClick={() => onAccept(effectivePending.id)} className="rounded-[14px] bg-[var(--kiremit)] py-3 text-sm font-semibold text-white disabled:opacity-45">Kabul et</button>
-                    <button type="button" disabled={statusLoading} onClick={() => onReject(effectivePending.id)} className="rounded-[14px] border border-[var(--kenar)] bg-[var(--zemin)] py-3 text-sm font-semibold text-[var(--altmetin)] disabled:opacity-45">Reddet</button>
+                    <button type="button" disabled={statusLoading} onClick={() => onAccept(effectivePending.id)} className="rounded-[14px] bg-[var(--kiremit)] py-3 text-sm font-semibold text-white disabled:opacity-45">{t('Kabul et')}</button>
+                    <button type="button" disabled={statusLoading} onClick={() => onReject(effectivePending.id)} className="rounded-[14px] border border-[var(--kenar)] bg-[var(--zemin)] py-3 text-sm font-semibold text-[var(--altmetin)] disabled:opacity-45">{t('Reddet')}</button>
                   </div>
                 </article>
               )}
@@ -459,11 +464,11 @@ export function DriverActiveTripScreen({
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-xs font-bold text-white">{intent.passengerName.charAt(0).toUpperCase()}</span>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-[var(--baslik)]">{intent.passengerName}</p>
-                      <p className="truncate text-[11px] text-[var(--altmetin)]">Rota üstünde · {intent.stopName} · {metersLabel(intent.distanceMeters)} uzakta</p>
+                      <p className="truncate text-[11px] text-[var(--altmetin)]">{t('Rota üstünde')} · {intent.stopName} · {t('{meters} uzakta', { meters: metersLabel(intent.distanceMeters) })}</p>
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <button onClick={() => onAcceptIntent(intent.intentId)} className="rounded-full bg-[#2563EB] px-3 py-1 text-[11px] font-semibold text-white">Kabul</button>
+                    <button onClick={() => onAcceptIntent(intent.intentId)} className="rounded-full bg-[#2563EB] px-3 py-1 text-[11px] font-semibold text-white">{t('Kabul')}</button>
                     <button onClick={() => onDismissIntent(intent.intentId)} className="text-xs text-[var(--altmetin)]">✕</button>
                   </div>
                 </div>
@@ -471,22 +476,22 @@ export function DriverActiveTripScreen({
             </section>
           ) : (
             <section>
-              <SectionTitle tone="sage">Sıradaki durak</SectionTitle>
+              <SectionTitle tone="sage">{t('Sıradaki durak')}</SectionTitle>
               {nextStop ? (
                 <div className="mt-2 rounded-[16px] border border-[var(--kenar)] bg-[var(--zemin)] p-3.5">
                   <div className="flex items-center gap-3">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--kiremit)] text-xs font-bold text-white">{nextStopNo}</span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-[var(--baslik)]">{nextStop.originStopName}</p>
-                      <p className="text-[11px] text-[var(--altmetin)]">{nextStop.passengerName} · 🚶 {stopDistanceLabel(nextStop.pickupWalkMeters)} · ⏱ ~{minutesLabel(route.routeDurationSeconds)}</p>
+                      <p className="text-[11px] text-[var(--altmetin)]">{nextStop.passengerName} · 🚶 {stopDistanceLabel(t, nextStop.pickupWalkMeters)} · ⏱ ~{minutesLabel(route.routeDurationSeconds)}</p>
                     </div>
-                    <span className="shrink-0 text-[11px] text-[var(--altmetin)]">{activeStops.length} durak</span>
+                    <span className="shrink-0 text-[11px] text-[var(--altmetin)]">{t('{count} durak', { count: activeStops.length })}</span>
                   </div>
                 </div>
               ) : (
                 <div className="mt-2 rounded-[16px] border border-[var(--kenar)] bg-[var(--zemin)] p-4 text-center">
-                  <p className="text-sm text-[var(--altmetin)]">Henüz talep yok</p>
-                  <p className="mt-0.5 text-[11px] text-[var(--altmetin)]/70">Rotandan geçen yolcular burada görünecek</p>
+                  <p className="text-sm text-[var(--altmetin)]">{t('Henüz talep yok')}</p>
+                  <p className="mt-0.5 text-[11px] text-[var(--altmetin)]/70">{t('Rotandan geçen yolcular burada görünecek')}</p>
                 </div>
               )}
             </section>
@@ -495,7 +500,7 @@ export function DriverActiveTripScreen({
           {/* ── Kabul edilen duraklar ── */}
           {approvedRequests.length > 0 && (
             <section>
-              <SectionTitle count={activeStops.length}>Kabul edilen duraklar</SectionTitle>
+              <SectionTitle count={activeStops.length}>{t('Kabul edilen duraklar')}</SectionTitle>
               <div className="mt-2 overflow-hidden rounded-[16px] border border-[var(--kenar)] bg-[var(--zemin)]">
                 {approvedRequests.map((request, index) => {
                   const passed = passedStopIds.has(request.id);
@@ -506,22 +511,22 @@ export function DriverActiveTripScreen({
                         {passed ? '✓' : index + 1}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className={`truncate text-sm font-semibold text-[var(--baslik)] ${passed ? 'line-through' : ''}`}>{request.originStopName}{isNext ? ' · Sıradaki' : ''}</p>
-                        <p className="truncate text-[11px] text-[var(--altmetin)]">{request.passengerName} · {stopDistanceLabel(request.pickupWalkMeters)}</p>
+                        <p className={`truncate text-sm font-semibold text-[var(--baslik)] ${passed ? 'line-through' : ''}`}>{request.originStopName}{isNext ? t(' · Sıradaki') : ''}</p>
+                        <p className="truncate text-[11px] text-[var(--altmetin)]">{request.passengerName} · {stopDistanceLabel(t, request.pickupWalkMeters)}</p>
                         {isNext && (
                           <div className="mt-1.5 flex items-center gap-2">
-                            <button onClick={() => { setPassedStopIds((p) => new Set(p).add(request.id)); setWaitingStopId(null); }} className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--baslik)]">Bindi</button>
+                            <button onClick={() => { setPassedStopIds((p) => new Set(p).add(request.id)); setWaitingStopId(null); }} className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--baslik)]">{t('Bindi')}</button>
                             {waitingStopId === request.id ? (
                               <WaitCountdown />
                             ) : (
-                              <button onClick={() => setWaitingStopId(request.id)} className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--kiremit)]">Bekle</button>
+                              <button onClick={() => setWaitingStopId(request.id)} className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--kiremit)]">{t('Bekle')}</button>
                             )}
-                            <button onClick={() => { setPassedStopIds((p) => new Set(p).add(request.id)); setWaitingStopId(null); }} className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--altmetin)]">Gelmedi · devam</button>
+                            <button onClick={() => { setPassedStopIds((p) => new Set(p).add(request.id)); setWaitingStopId(null); }} className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--altmetin)]">{t('Gelmedi · devam')}</button>
                           </div>
                         )}
                       </div>
                       {!passed && (
-                        <button type="button" disabled={statusLoading} onClick={() => onCancelStop(request.id)} className="shrink-0 rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 disabled:opacity-45">İptal</button>
+                        <button type="button" disabled={statusLoading} onClick={() => onCancelStop(request.id)} className="shrink-0 rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 disabled:opacity-45">{t('İptal')}</button>
                       )}
                     </div>
                   );
@@ -532,15 +537,15 @@ export function DriverActiveTripScreen({
 
           {/* ── Rota & navigasyon ── */}
           <section>
-            <SectionTitle tone="sage">Rota &amp; navigasyon</SectionTitle>
+            <SectionTitle tone="sage">{t('Rota & navigasyon')}</SectionTitle>
             <div className="mt-2 grid grid-cols-3 gap-2 text-center">
               <div className="rounded-[14px] border border-[var(--kenar)] bg-[var(--zemin)] p-2.5">
                 <p className="text-sm font-bold text-[var(--baslik)]">{minutesLabel(route.routeDurationSeconds)}</p>
-                <p className="text-[10px] text-[var(--altmetin)]">Süre</p>
+                <p className="text-[10px] text-[var(--altmetin)]">{t('Süre')}</p>
               </div>
               <div className="rounded-[14px] border border-[var(--kenar)] bg-[var(--zemin)] p-2.5">
                 <p className="text-sm font-bold text-[var(--baslik)]">{kmLabel(route.routeDistanceMeters)}</p>
-                <p className="text-[10px] text-[var(--altmetin)]">Mesafe</p>
+                <p className="text-[10px] text-[var(--altmetin)]">{t('Mesafe')}</p>
               </div>
               <div className="flex flex-col items-center justify-center rounded-[14px] border border-[var(--kenar)] bg-[var(--zemin)] p-1.5">
                 {onSeatChange ? (
@@ -548,17 +553,17 @@ export function DriverActiveTripScreen({
                 ) : (
                   <p className="text-sm font-bold text-[var(--baslik)]">{seatCount}</p>
                 )}
-                <p className="text-[10px] text-[var(--altmetin)]">Koltuk</p>
+                <p className="text-[10px] text-[var(--altmetin)]">{t('Koltuk')}</p>
               </div>
             </div>
 
             <button type="button" onClick={onNavigate} className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-[16px] bg-[var(--corp-accent)] py-3.5 text-sm font-bold text-white">
-              🧭 Google Maps'te yol tarifini aç
+              {t("🧭 Google Maps'te yol tarifini aç")}
             </button>
-            <p className="mt-1 text-center text-[10px] text-[var(--altmetin)]">Rotayı duraklarla birlikte Google Maps'te açar</p>
+            <p className="mt-1 text-center text-[10px] text-[var(--altmetin)]">{t("Rotayı duraklarla birlikte Google Maps'te açar")}</p>
 
             <button type="button" disabled={endingTrip} onClick={onEndTrip} className="mt-2.5 w-full rounded-[16px] border border-red-300 bg-red-50 py-3 text-sm font-semibold text-red-700 disabled:opacity-45">
-              {endingTrip ? 'Bitiriliyor…' : 'Sürüşü bitir'}
+              {endingTrip ? t('Bitiriliyor…') : t('Sürüşü bitir')}
             </button>
           </section>
         </div>
@@ -577,16 +582,17 @@ interface SummaryProps {
 }
 
 export function TripSummaryScreen({ passengers, points, km, onDone }: SummaryProps) {
+  const t = useT();
   return (
     <div className={`${PHONE} flex items-center justify-center px-6`} style={{ zIndex: 10, background: 'var(--zemin)' }}>
       <div className="w-full overflow-hidden rounded-[28px] border border-[var(--kenar)] bg-[var(--kart)] shadow-xl shadow-black/10">
         <div className="p-6 text-center">
           <p className="text-3xl">🎉</p>
-          <p className="mt-2 text-[11px] uppercase tracking-[0.18em] text-[var(--altmetin)]">Sürüş tamamlandı</p>
+          <p className="mt-2 text-[11px] uppercase tracking-[0.18em] text-[var(--altmetin)]">{t('Sürüş tamamlandı')}</p>
           <div className="mt-4 grid grid-cols-3 gap-2 text-center">
             <div className="rounded-[16px] bg-[var(--zemin)] p-3">
               <p className="text-lg font-bold text-[var(--baslik)]">{passengers}</p>
-              <p className="text-[10px] text-[var(--altmetin)]">Yolcu</p>
+              <p className="text-[10px] text-[var(--altmetin)]">{t('Yolcu')}</p>
             </div>
             <div className="rounded-[16px] bg-[var(--zemin)] p-3">
               <p className="text-lg font-bold text-[var(--adacayi)]">+{points}</p>
@@ -594,10 +600,10 @@ export function TripSummaryScreen({ passengers, points, km, onDone }: SummaryPro
             </div>
             <div className="rounded-[16px] bg-[var(--zemin)] p-3">
               <p className="text-lg font-bold text-[var(--baslik)]">{km}km</p>
-              <p className="text-[10px] text-[var(--altmetin)]">Mesafe</p>
+              <p className="text-[10px] text-[var(--altmetin)]">{t('Mesafe')}</p>
             </div>
           </div>
-          <button type="button" onClick={onDone} className="mt-5 w-full rounded-[16px] bg-[var(--kiremit)] py-3.5 text-sm font-semibold text-white">Tamam</button>
+          <button type="button" onClick={onDone} className="mt-5 w-full rounded-[16px] bg-[var(--kiremit)] py-3.5 text-sm font-semibold text-white">{t('Tamam')}</button>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadGoogleMaps, googleMapsUrl } from '../../lib/google-maps';
+import { useT } from '../../lib/i18n';
 import type { DriverProfileResponse, RouteOfferResponse } from '../../types/api';
 
 const PHONE = 'fixed top-0 bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] overflow-hidden';
@@ -36,6 +37,7 @@ function findMatchingRoute(
 }
 
 function LiveMapView({ driverProfile, routes, direction, onStartTrip, onViewRewards, onBack }: MapViewProps) {
+  const t = useT();
   const mapDivRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const dirRendererRef = useRef<google.maps.DirectionsRenderer | null>(null);
@@ -97,8 +99,8 @@ function LiveMapView({ driverProfile, routes, direction, onStartTrip, onViewRewa
     );
   }
 
-  const title = direction === 'to-home' ? '🏠 Eve Git' : '💼 İşe Git';
-  const subtitle = direction === 'to-home' ? 'İşten → Ev' : 'Evden → İş';
+  const title = direction === 'to-home' ? t('🏠 Eve Git') : t('💼 İşe Git');
+  const subtitle = direction === 'to-home' ? t('İşten → Ev') : t('Evden → İş');
 
   return (
     <div className={PHONE} style={{ zIndex: 10 }}>
@@ -107,21 +109,21 @@ function LiveMapView({ driverProfile, routes, direction, onStartTrip, onViewRewa
 
       {!mapsReady && !mapsError && (
         <div className="absolute inset-0 flex items-center justify-center bg-[var(--zemin)]">
-          <p className="text-sm text-[var(--altmetin)]">Harita yükleniyor…</p>
+          <p className="text-sm text-[var(--altmetin)]">{t('Harita yükleniyor…')}</p>
         </div>
       )}
       {mapsError && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[var(--zemin)] px-6 text-center" style={{ zIndex: 20 }}>
           <p className="text-2xl">🗺️</p>
-          <p className="text-sm font-semibold text-[var(--baslik)]">Harita açılamadı</p>
+          <p className="text-sm font-semibold text-[var(--baslik)]">{t('Harita açılamadı')}</p>
           <p className="text-xs text-[var(--altmetin)]">{mapsError}</p>
-          <button onClick={onBack} className="mt-2 rounded-xl bg-[var(--kiremit)] px-6 py-2 text-sm font-semibold text-white">Geri Dön</button>
+          <button onClick={onBack} className="mt-2 rounded-xl bg-[var(--kiremit)] px-6 py-2 text-sm font-semibold text-white">{t('Geri Dön')}</button>
         </div>
       )}
 
       {/* Top bar */}
       <div className="absolute left-0 right-0 top-0 z-30 flex items-center justify-between bg-[var(--kart)]/90 px-4 pb-3 pt-12 backdrop-blur-sm">
-        <button onClick={onBack} className="text-sm font-medium text-[var(--kiremit)]">← Geri</button>
+        <button onClick={onBack} className="text-sm font-medium text-[var(--kiremit)]">{t('← Geri')}</button>
         <div className="text-center">
           <p className="text-sm font-semibold text-[var(--baslik)]">{title}</p>
           <p className="text-[11px] text-[var(--altmetin)]">{subtitle}</p>
@@ -142,16 +144,16 @@ function LiveMapView({ driverProfile, routes, direction, onStartTrip, onViewRewa
             onClick={handleStart}
             className="w-full rounded-2xl bg-[#2D6A4F] py-4 text-base font-semibold text-white shadow-lg disabled:opacity-40"
           >
-            ▶ Sürüşü Başlat → Google Maps
+            {t('▶ Sürüşü Başlat → Google Maps')}
           </button>
           {!matchedRoute && (
             <p className="mt-2 text-center text-[11px] text-[var(--altmetin)]">
-              Kayıtlı rota yok — sürüşü başlatmak için önce rota oluştur
+              {t('Kayıtlı rota yok — sürüşü başlatmak için önce rota oluştur')}
             </p>
           )}
           {matchedRoute && (
             <p className="mt-2 text-center text-[11px] text-[var(--altmetin)]">
-              {timeLabel(matchedRoute.departureTime)} · {matchedRoute.availableSeats} koltuk müsait
+              {timeLabel(matchedRoute.departureTime)} · {t('{availableSeats} koltuk müsait', { availableSeats: matchedRoute.availableSeats })}
             </p>
           )}
         </div>
@@ -164,7 +166,7 @@ function LiveMapView({ driverProfile, routes, direction, onStartTrip, onViewRewa
             )}
             className="w-full rounded-2xl bg-[var(--kiremit)] py-4 text-base font-semibold text-white"
           >
-            🗺 Google Maps'i Tekrar Aç
+            {t("🗺 Google Maps'i Tekrar Aç")}
           </button>
         </div>
       )}
@@ -180,6 +182,7 @@ interface SaveLocationProps {
 }
 
 function SaveLocationView({ target, onSaved, onBack }: SaveLocationProps) {
+  const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const mapDivRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
@@ -240,14 +243,14 @@ function SaveLocationView({ target, onSaved, onBack }: SaveLocationProps) {
     });
   }
 
-  const title = target === 'home' ? 'Evi Kaydet 🏠' : 'İşi Kaydet 💼';
-  const placeholder = target === 'home' ? 'Ev adresin…' : 'İş adresin…';
+  const title = target === 'home' ? t('Evi Kaydet 🏠') : t('İşi Kaydet 💼');
+  const placeholder = target === 'home' ? t('Ev adresin…') : t('İş adresin…');
 
   return (
     <div className={PHONE} style={{ zIndex: 20 }}>
       <div className="absolute left-0 right-0 top-0 z-30 bg-[var(--kart)]/95 px-4 pb-3 pt-12 backdrop-blur-sm">
         <div className="mb-2 flex items-center gap-3">
-          <button onClick={onBack} className="text-sm font-medium text-[var(--kiremit)]">← Geri</button>
+          <button onClick={onBack} className="text-sm font-medium text-[var(--kiremit)]">{t('← Geri')}</button>
           <p className="text-sm font-semibold text-[var(--baslik)]">{title}</p>
         </div>
         <input
@@ -262,15 +265,15 @@ function SaveLocationView({ target, onSaved, onBack }: SaveLocationProps) {
 
       {!mapsReady && !mapsError && (
         <div className="absolute inset-0 flex items-center justify-center bg-[var(--zemin)]">
-          <p className="text-sm text-[var(--altmetin)]">Harita yükleniyor…</p>
+          <p className="text-sm text-[var(--altmetin)]">{t('Harita yükleniyor…')}</p>
         </div>
       )}
       {mapsError && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[var(--zemin)] px-6 text-center" style={{ zIndex: 20 }}>
           <p className="text-2xl">🗺️</p>
-          <p className="text-sm font-semibold text-[var(--baslik)]">Harita açılamadı</p>
+          <p className="text-sm font-semibold text-[var(--baslik)]">{t('Harita açılamadı')}</p>
           <p className="text-xs text-[var(--altmetin)]">{mapsError}</p>
-          <button onClick={onBack} className="mt-2 rounded-xl bg-[var(--kiremit)] px-6 py-2 text-sm font-semibold text-white">Geri Dön</button>
+          <button onClick={onBack} className="mt-2 rounded-xl bg-[var(--kiremit)] px-6 py-2 text-sm font-semibold text-white">{t('Geri Dön')}</button>
         </div>
       )}
 
@@ -286,7 +289,7 @@ function SaveLocationView({ target, onSaved, onBack }: SaveLocationProps) {
           onClick={() => { if (picked) { navigator.vibrate?.(10); onSaved(picked.lat, picked.lng, picked.address); } }}
           className="w-full rounded-2xl bg-[var(--kiremit)] py-4 text-base font-semibold text-white disabled:opacity-40"
         >
-          {picked ? 'Kaydet' : 'Haritadan bir yer seç'}
+          {picked ? t('Kaydet') : t('Haritadan bir yer seç')}
         </button>
       </div>
     </div>
@@ -306,6 +309,7 @@ export interface DriverHomeViewProps {
 type InternalView = 'entry' | 'go-home' | 'go-work' | 'save-home' | 'save-work';
 
 export function DriverHomeView({ driverProfile, routes, loading: _loading, onStartTrip, onSaveLocation, onViewRewards }: DriverHomeViewProps) {
+  const t = useT();
   const hasHome = !!(driverProfile.homeLatitude && driverProfile.homeLongitude);
   const hasWork = !!(driverProfile.workLatitude && driverProfile.workLongitude);
   const hasLocations = hasHome && hasWork;
@@ -345,8 +349,8 @@ export function DriverHomeView({ driverProfile, routes, loading: _loading, onSta
       <div className="pb-4">
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-[var(--baslik)]">Ulaşım</h1>
-            <p className="text-sm text-[var(--altmetin)]">Sürücü Paneli</p>
+            <h1 className="text-2xl font-bold text-[var(--baslik)]">{t('Ulaşım')}</h1>
+            <p className="text-sm text-[var(--altmetin)]">{t('Sürücü Paneli')}</p>
           </div>
           <button
             onClick={onViewRewards}
@@ -358,7 +362,7 @@ export function DriverHomeView({ driverProfile, routes, loading: _loading, onSta
         </div>
 
         <p className="mb-4 text-sm text-[var(--altmetin)]">
-          Sürüşe başlamak için önce ev ve iş konumunu kaydet:
+          {t('Sürüşe başlamak için önce ev ve iş konumunu kaydet:')}
         </p>
 
         {!hasHome && (
@@ -368,8 +372,8 @@ export function DriverHomeView({ driverProfile, routes, loading: _loading, onSta
           >
             <span className="text-3xl">🏠</span>
             <div className="text-left">
-              <p className="font-semibold text-[var(--baslik)]">Evi Kaydet</p>
-              <p className="text-xs text-[var(--altmetin)]">Sabah başlangıç noktası</p>
+              <p className="font-semibold text-[var(--baslik)]">{t('Evi Kaydet')}</p>
+              <p className="text-xs text-[var(--altmetin)]">{t('Sabah başlangıç noktası')}</p>
             </div>
           </button>
         )}
@@ -380,8 +384,8 @@ export function DriverHomeView({ driverProfile, routes, loading: _loading, onSta
           >
             <span className="text-3xl">💼</span>
             <div className="text-left">
-              <p className="font-semibold text-[var(--baslik)]">İşi Kaydet</p>
-              <p className="text-xs text-[var(--altmetin)]">Akşam varış noktası</p>
+              <p className="font-semibold text-[var(--baslik)]">{t('İşi Kaydet')}</p>
+              <p className="text-xs text-[var(--altmetin)]">{t('Akşam varış noktası')}</p>
             </div>
           </button>
         )}
@@ -394,8 +398,8 @@ export function DriverHomeView({ driverProfile, routes, loading: _loading, onSta
     <div className="pb-4">
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--baslik)]">Ulaşım</h1>
-          <p className="text-sm text-[var(--altmetin)]">Sürücü Paneli</p>
+          <h1 className="text-2xl font-bold text-[var(--baslik)]">{t('Ulaşım')}</h1>
+          <p className="text-sm text-[var(--altmetin)]">{t('Sürücü Paneli')}</p>
         </div>
         <button
           onClick={onViewRewards}
@@ -413,8 +417,8 @@ export function DriverHomeView({ driverProfile, routes, loading: _loading, onSta
         >
           <span className="text-4xl">🏠</span>
           <div className="flex-1">
-            <p className="text-lg font-bold text-white">Eve Git</p>
-            <p className="text-xs text-white/80 line-clamp-1">{driverProfile.homeAddress ?? 'Ev'}</p>
+            <p className="text-lg font-bold text-white">{t('Eve Git')}</p>
+            <p className="text-xs text-white/80 line-clamp-1">{driverProfile.homeAddress ?? t('Ev')}</p>
           </div>
           <span className="text-white/80">›</span>
         </button>
@@ -425,8 +429,8 @@ export function DriverHomeView({ driverProfile, routes, loading: _loading, onSta
         >
           <span className="text-4xl">💼</span>
           <div className="flex-1">
-            <p className="text-lg font-bold text-white">İşe Git</p>
-            <p className="text-xs text-white/80 line-clamp-1">{driverProfile.workAddress ?? 'İş'}</p>
+            <p className="text-lg font-bold text-white">{t('İşe Git')}</p>
+            <p className="text-xs text-white/80 line-clamp-1">{driverProfile.workAddress ?? t('İş')}</p>
           </div>
           <span className="text-white/80">›</span>
         </button>
@@ -438,14 +442,14 @@ export function DriverHomeView({ driverProfile, routes, loading: _loading, onSta
           onClick={() => setInner('save-home')}
           className="text-[var(--altmetin)] underline-offset-2 hover:underline"
         >
-          🏠 Evi düzenle
+          {t('🏠 Evi düzenle')}
         </button>
         <span className="text-[var(--kenar)]">·</span>
         <button
           onClick={() => setInner('save-work')}
           className="text-[var(--altmetin)] underline-offset-2 hover:underline"
         >
-          💼 İşi düzenle
+          {t('💼 İşi düzenle')}
         </button>
       </div>
     </div>

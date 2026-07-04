@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { useAppStore } from '../store/app-store';
+import { useT } from '../lib/i18n';
 
 const tabs = [
   { to: '/profile', label: 'Profil' },
@@ -8,6 +9,7 @@ const tabs = [
 ];
 
 export function BottomNav() {
+  const t = useT();
   const mode = useAppStore((state) => state.mode);
 
   return (
@@ -26,7 +28,7 @@ export function BottomNav() {
             }`
           }
         >
-          {tab.label}
+          {t(tab.label)}
         </NavLink>
       ))}
     </nav>

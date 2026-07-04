@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadGoogleMaps, googleMapsUrl } from '../../lib/google-maps';
+import { useT } from '../../lib/i18n';
 import { POINT_BRAND } from '../../lib/points';
 import { getStompClient } from '../../lib/websocket';
 import type { RideRequestResponse, RouteOfferResponse } from '../../types/api';
@@ -51,6 +52,7 @@ export function DriverActiveView({
   onSkip,
   onEndTrip,
 }: Props) {
+  const t = useT();
   const mapDivRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const dirRendererRef = useRef<google.maps.DirectionsRenderer | null>(null);
@@ -194,13 +196,13 @@ export function DriverActiveView({
 
       {!mapsReady && !mapsError && (
         <div className="absolute inset-0 flex items-center justify-center bg-[var(--zemin)]">
-          <p className="text-sm text-[var(--altmetin)]">Harita yükleniyor…</p>
+          <p className="text-sm text-[var(--altmetin)]">{t('Harita yükleniyor…')}</p>
         </div>
       )}
       {mapsError && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[var(--zemin)] px-6 text-center" style={{ zIndex: 20 }}>
           <p className="text-2xl">🗺️</p>
-          <p className="text-sm font-semibold text-[var(--baslik)]">Harita açılamadı</p>
+          <p className="text-sm font-semibold text-[var(--baslik)]">{t('Harita açılamadı')}</p>
           <p className="text-xs text-[var(--altmetin)]">{mapsError}</p>
         </div>
       )}
@@ -210,7 +212,7 @@ export function DriverActiveView({
         <div className="flex items-center justify-between">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--adacayi)]">
-              Aktif Sürüş
+              {t('Aktif Sürüş')}
             </p>
             <p className="line-clamp-1 text-sm font-semibold text-[var(--baslik)]">
               {route.originStopName} → {route.destinationStopName}
@@ -226,7 +228,7 @@ export function DriverActiveView({
             }}
             className="rounded-xl bg-[var(--kiremit)]/15 px-4 py-2 text-xs font-semibold text-[var(--kiremit)]"
           >
-            Sürüşü Bitir
+            {t('Sürüşü Bitir')}
           </button>
         </div>
       </div>
@@ -248,7 +250,7 @@ export function DriverActiveView({
           }
           className="flex items-center gap-1.5 rounded-full bg-[var(--kart)]/90 px-3 py-2 text-xs font-semibold text-[var(--baslik)] shadow backdrop-blur-sm"
         >
-          🗺 Navigasyon
+          {t('🗺 Navigasyon')}
         </button>
       </div>
 
@@ -266,7 +268,7 @@ export function DriverActiveView({
           <div className="mb-2 h-1 w-10 rounded-full bg-[var(--kenar)]" />
           <div className="flex w-full items-center justify-between">
             <div className="flex items-center gap-2">
-              <p className="text-sm font-bold text-[var(--baslik)]">Talepler</p>
+              <p className="text-sm font-bold text-[var(--baslik)]">{t('Talepler')}</p>
               {totalItems > 0 && (
                 <span className="rounded-full bg-[var(--kiremit)] px-2 py-0.5 text-[10px] font-bold text-white">
                   {totalItems}
@@ -288,7 +290,7 @@ export function DriverActiveView({
           {passengerIntents.length > 0 && (
             <div className="mb-3">
               <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#2563EB]">
-                Yakında Yolcu ({passengerIntents.length})
+                {t('Yakında Yolcu ({count})', { count: passengerIntents.length })}
               </p>
               <div className="flex flex-col gap-2">
                 {passengerIntents.map((intent) => (
@@ -305,7 +307,7 @@ export function DriverActiveView({
                         <p className="text-[11px] text-[var(--altmetin)]">
                           {intent.stopName} · {intent.distanceMeters < 1000
                             ? `${intent.distanceMeters}m`
-                            : `${(intent.distanceMeters / 1000).toFixed(1)}km`} uzakta
+                            : `${(intent.distanceMeters / 1000).toFixed(1)}km`} {t('uzakta')}
                         </p>
                       </div>
                     </div>
@@ -345,7 +347,7 @@ export function DriverActiveView({
                   }}
                   className="flex-1 rounded-xl bg-[#2D6A4F] py-2.5 text-sm font-semibold text-white"
                 >
-                  ✓ Kabul Et
+                  {t('✓ Kabul Et')}
                 </button>
                 <button
                   onClick={() => {
@@ -354,7 +356,7 @@ export function DriverActiveView({
                   }}
                   className="flex-1 rounded-xl bg-[var(--zemin)] py-2.5 text-sm font-medium text-[var(--altmetin)]"
                 >
-                  Geç
+                  {t('Geç')}
                 </button>
               </div>
             </div>
@@ -364,7 +366,7 @@ export function DriverActiveView({
           {approvedRequests.length > 0 && (
             <>
               <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--altmetin)]">
-                Onaylı Yolcular ({approvedRequests.length})
+                {t('Onaylı Yolcular ({count})', { count: approvedRequests.length })}
               </p>
               <div className="flex flex-col gap-2">
                 {approvedRequests.map((req, i) => (
@@ -392,9 +394,9 @@ export function DriverActiveView({
           {/* Empty state */}
           {!pendingRequest && approvedRequests.length === 0 && (
             <div className="py-4 text-center">
-              <p className="text-sm text-[var(--altmetin)]">Henüz talep yok</p>
+              <p className="text-sm text-[var(--altmetin)]">{t('Henüz talep yok')}</p>
               <p className="mt-1 text-[11px] text-[var(--altmetin)]/60">
-                Rotandan geçen yolcuların talepleri burada görünecek
+                {t('Rotandan geçen yolcuların talepleri burada görünecek')}
               </p>
             </div>
           )}

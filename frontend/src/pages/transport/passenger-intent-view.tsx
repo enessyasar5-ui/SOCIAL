@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { loadGoogleMaps } from '../../lib/google-maps';
 import { createPassengerIntent } from '../../lib/api';
+import { useT } from '../../lib/i18n';
 import type { PassengerIntentResponse, RouteOfferResponse } from '../../types/api';
 
 const PHONE = 'fixed top-0 bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] overflow-hidden';
@@ -46,6 +47,7 @@ function MatchList({
   onJoin: (r: RouteOfferResponse) => void;
   onBack: () => void;
 }) {
+  const t = useT();
   function score(r: RouteOfferResponse) {
     if (!r.routeDistanceMeters) return 0;
     return r.availableSeats;
@@ -56,9 +58,9 @@ function MatchList({
   return (
     <div className="fixed inset-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] flex flex-col bg-[var(--zemin)] pb-[52px]" style={{ zIndex: 20 }}>
       <div className="flex items-center gap-3 bg-[var(--kart)] px-4 pb-3 pt-12 shadow-sm">
-        <button onClick={onBack} className="text-sm text-[var(--altmetin)]">← Geri</button>
+        <button onClick={onBack} className="text-sm text-[var(--altmetin)]">{t('← Geri')}</button>
         <div>
-          <p className="text-sm font-semibold text-[var(--baslik)]">Uygun Sürücüler</p>
+          <p className="text-sm font-semibold text-[var(--baslik)]">{t('Uygun Sürücüler')}</p>
           <p className="text-xs text-[var(--altmetin)] line-clamp-1">
             {pickup.address.split(',')[0]} → {dropoff.address.split(',')[0]}
           </p>
@@ -68,9 +70,9 @@ function MatchList({
       <div className="flex-1 overflow-y-auto px-4 pt-4">
         {sorted.length === 0 && (
           <div className="rounded-2xl border border-[var(--kenar)] bg-[var(--kart)] p-6 text-center">
-            <p className="text-sm font-medium text-[var(--baslik)]">Şu an eşleşen sürücü yok</p>
+            <p className="text-sm font-medium text-[var(--baslik)]">{t('Şu an eşleşen sürücü yok')}</p>
             <p className="mt-1 text-xs text-[var(--altmetin)]">
-              Niyetin kaydedildi. Bölgende sürücü aktifleşince bildirim alacaksın.
+              {t('Niyetin kaydedildi. Bölgende sürücü aktifleşince bildirim alacaksın.')}
             </p>
           </div>
         )}
@@ -103,7 +105,7 @@ function MatchList({
 
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <p className="text-xs text-[var(--adacayi)]">{route.availableSeats} koltuk</p>
+                <p className="text-xs text-[var(--adacayi)]">{t('{availableSeats} koltuk', { availableSeats: route.availableSeats })}</p>
                 {route.routeDistanceMeters && (
                   <p className="text-xs text-[var(--altmetin)]">{distanceLabel(route.routeDistanceMeters)}</p>
                 )}
@@ -112,7 +114,7 @@ function MatchList({
                 onClick={() => { navigator.vibrate?.(8); onJoin(route); }}
                 className="rounded-xl bg-[var(--kiremit)] px-4 py-2 text-xs font-semibold text-white"
               >
-                Talep Gönder
+                {t('Talep Gönder')}
               </button>
             </div>
           </div>
@@ -125,6 +127,7 @@ function MatchList({
 // ── Ana bileşen: 2-pin harita ────────────────────────────────────────────────
 
 export function PassengerIntentView({ mode, routes, onIntentCreated, onJoinRoute, onSubscribe }: Props) {
+  const t = useT();
   const mapDivRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const pickupMarkerRef = useRef<google.maps.Marker | null>(null);
@@ -168,7 +171,7 @@ export function PassengerIntentView({ mode, routes, onIntentCreated, onJoinRoute
       draggable: true,
       visible: false,
       icon: makeIcon('#2563EB', 'B'),
-      title: 'Biniş noktası',
+      title: t('Biniş noktası'),
     });
 
     // İniş marker (kırmızı)
@@ -177,7 +180,7 @@ export function PassengerIntentView({ mode, routes, onIntentCreated, onJoinRoute
       draggable: true,
       visible: false,
       icon: makeIcon('#D96C4A', 'İ'),
-      title: 'İniş noktası',
+      title: t('İniş noktası'),
     });
 
     dirRendererRef.current = new google.maps.DirectionsRenderer({
@@ -293,13 +296,13 @@ export function PassengerIntentView({ mode, routes, onIntentCreated, onJoinRoute
 
       {!mapsReady && !mapsError && (
         <div className="absolute inset-0 flex items-center justify-center bg-[var(--zemin)]">
-          <p className="text-sm text-[var(--altmetin)]">Harita yükleniyor…</p>
+          <p className="text-sm text-[var(--altmetin)]">{t('Harita yükleniyor…')}</p>
         </div>
       )}
       {mapsError && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[var(--zemin)] px-6 text-center" style={{ zIndex: 20 }}>
           <p className="text-2xl">🗺️</p>
-          <p className="text-sm font-semibold text-[var(--baslik)]">Harita açılamadı</p>
+          <p className="text-sm font-semibold text-[var(--baslik)]">{t('Harita açılamadı')}</p>
           <p className="text-xs text-[var(--altmetin)]">{mapsError}</p>
         </div>
       )}
@@ -307,7 +310,7 @@ export function PassengerIntentView({ mode, routes, onIntentCreated, onJoinRoute
       {/* Üst panel: pin seçimi */}
       {mapsReady && (
         <div className="absolute left-0 right-0 top-0 z-30 bg-[var(--kart)]/95 px-4 pb-3 pt-12 backdrop-blur-sm shadow">
-          <p className="mb-2 text-base font-bold text-[var(--baslik)]">Ulaşım</p>
+          <p className="mb-2 text-base font-bold text-[var(--baslik)]">{t('Ulaşım')}</p>
 
           {/* Biniş/İniş seçici */}
           <div className="flex gap-2">
@@ -319,9 +322,9 @@ export function PassengerIntentView({ mode, routes, onIntentCreated, onJoinRoute
                   : 'border-[var(--kenar)] bg-[var(--zemin)]'
               }`}
             >
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#2563EB]">Biniş</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#2563EB]">{t('Biniş')}</p>
               <p className="truncate text-xs text-[var(--baslik)]">
-                {pickup ? pickup.address.split(',')[0] : 'Haritaya dokun'}
+                {pickup ? pickup.address.split(',')[0] : t('Haritaya dokun')}
               </p>
             </button>
 
@@ -333,15 +336,15 @@ export function PassengerIntentView({ mode, routes, onIntentCreated, onJoinRoute
                   : 'border-[var(--kenar)] bg-[var(--zemin)]'
               }`}
             >
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--kiremit)]">İniş</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--kiremit)]">{t('İniş')}</p>
               <p className="truncate text-xs text-[var(--baslik)]">
-                {dropoff ? dropoff.address.split(',')[0] : 'Haritaya dokun'}
+                {dropoff ? dropoff.address.split(',')[0] : t('Haritaya dokun')}
               </p>
             </button>
           </div>
 
           <p className="mt-2 text-center text-[11px] text-[var(--altmetin)]">
-            {activePin === 'pickup' ? '🔵 Biniş noktasını seç' : '🔴 İniş noktasını seç'}
+            {activePin === 'pickup' ? t('🔵 Biniş noktasını seç') : t('🔴 İniş noktasını seç')}
           </p>
         </div>
       )}
@@ -355,15 +358,15 @@ export function PassengerIntentView({ mode, routes, onIntentCreated, onJoinRoute
             className="w-full rounded-2xl bg-[var(--kiremit)] py-4 text-base font-semibold text-white shadow-lg disabled:opacity-40"
           >
             {intentMutation.isPending
-              ? 'Sürücüler aranıyor…'
+              ? t('Sürücüler aranıyor…')
               : pickup && dropoff
-              ? 'Sürücü Bul'
-              : 'Biniş ve iniş noktası seç'}
+              ? t('Sürücü Bul')
+              : t('Biniş ve iniş noktası seç')}
           </button>
 
           {intentMutation.isError && (
             <p className="mt-2 text-center text-xs text-red-500">
-              Niyet kaydedilemedi, tekrar dene.
+              {t('Niyet kaydedilemedi, tekrar dene.')}
             </p>
           )}
         </div>

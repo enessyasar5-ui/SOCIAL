@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { POINT_BRAND, formatPoints } from '../../lib/points';
+import { useT } from '../../lib/i18n';
 import type { DriverProfileResponse } from '../../types/api';
 
 const REWARD_CATALOG = {
@@ -48,6 +49,7 @@ interface Props {
 }
 
 export function RewardsView({ driverProfile, onBack }: Props) {
+  const t = useT();
   const [tab, setTab] = useState<Tab>('fuel');
   const points = driverProfile?.rewardPointBalance ?? 0;
 
@@ -59,8 +61,8 @@ export function RewardsView({ driverProfile, onBack }: Props) {
     <div className="fixed top-0 bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] flex flex-col overflow-auto bg-[var(--zemin)] pb-[64px]" style={{ zIndex: 10 }}>
       {/* Header */}
       <div className="flex items-center gap-3 bg-[var(--kart)] px-4 pb-3 pt-12 shadow-sm">
-        <button onClick={onBack} className="text-sm text-[var(--altmetin)]">← Geri</button>
-        <p className="text-base font-semibold text-[var(--baslik)]">{POINT_BRAND} & Ödüller</p>
+        <button onClick={onBack} className="text-sm text-[var(--altmetin)]">{t('← Geri')}</button>
+        <p className="text-base font-semibold text-[var(--baslik)]">{t('{POINT_BRAND} & Ödüller', { POINT_BRAND })}</p>
       </div>
 
       {/* Points counter */}
@@ -68,9 +70,9 @@ export function RewardsView({ driverProfile, onBack }: Props) {
         <p className="text-5xl font-extrabold tabular-nums text-[var(--baslik)]">
           <AnimatedCounter target={points} />
         </p>
-        <p className="mt-1 text-sm text-[var(--altmetin)]">toplam {POINT_BRAND}</p>
+        <p className="mt-1 text-sm text-[var(--altmetin)]">{t('toplam {POINT_BRAND}', { POINT_BRAND })}</p>
         <p className="mt-1 text-xs text-[var(--altmetin)]">
-          Toplam kazanılan: {driverProfile?.totalRewardPointsEarned ?? 0} · Harcanan: {driverProfile?.totalRewardPointsSpent ?? 0}
+          {t('Toplam kazanılan: {earned} · Harcanan: {spent}', { earned: driverProfile?.totalRewardPointsEarned ?? 0, spent: driverProfile?.totalRewardPointsSpent ?? 0 })}
         </p>
       </div>
 
@@ -84,7 +86,7 @@ export function RewardsView({ driverProfile, onBack }: Props) {
               tab === key ? 'bg-[var(--kiremit)] text-white' : 'bg-[var(--kart)] text-[var(--altmetin)]'
             }`}
           >
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
@@ -105,19 +107,19 @@ export function RewardsView({ driverProfile, onBack }: Props) {
               <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--zemin)] text-2xl">
                 {tab === 'fuel' ? '⛽' : tab === 'wash' ? '🚗' : '☕'}
               </div>
-              <p className="mb-1 text-sm font-semibold text-[var(--baslik)]">{item.title}</p>
+              <p className="mb-1 text-sm font-semibold text-[var(--baslik)]">{t(item.title)}</p>
               <p className="mb-3 text-xs text-[var(--altmetin)]">{formatPoints(item.points)}</p>
               {canClaim ? (
                 <button
                   onClick={() => { haptic(); }}
                   className="w-full rounded-xl bg-[var(--kiremit)] py-2 text-xs font-semibold text-white"
                 >
-                  Talep Et
+                  {t('Talep Et')}
                 </button>
               ) : item.available ? (
-                <p className="text-xs text-[var(--altmetin)]">Eksik: {formatPoints(deficit)}</p>
+                <p className="text-xs text-[var(--altmetin)]">{t('Eksik: {points}', { points: formatPoints(deficit) })}</p>
               ) : (
-                <p className="text-xs text-[var(--altmetin)]">Yakında</p>
+                <p className="text-xs text-[var(--altmetin)]">{t('Yakında')}</p>
               )}
             </div>
           );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MapContainer, Marker, TileLayer } from 'react-leaflet';
 import L from 'leaflet';
+import { useT } from '../../lib/i18n';
 import type { RideRequestResponse } from '../../types/api';
 
 function driverIcon() {
@@ -37,6 +38,7 @@ interface Props {
 }
 
 export function WaitingView({ request, onCancel }: Props) {
+  const t = useT();
   const [seconds, setSeconds] = useState(180);
 
   // Animate driver position towards pickup
@@ -56,7 +58,7 @@ export function WaitingView({ request, onCancel }: Props) {
 
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
-  const countdownLabel = mins > 0 ? `${mins} dk içinde durakta` : `${secs} sn içinde durakta`;
+  const countdownLabel = mins > 0 ? t('{mins} dk içinde durakta', { mins }) : t('{secs} sn içinde durakta', { secs });
 
   return (
     <div className="fixed top-0 bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] flex flex-col overflow-hidden" style={{ zIndex: 10 }}>
@@ -106,7 +108,7 @@ export function WaitingView({ request, onCancel }: Props) {
           onClick={() => { navigator.vibrate?.(6); onCancel(); }}
           className="w-full rounded-2xl border border-[var(--kenar)] bg-transparent py-3 text-sm font-medium text-[var(--altmetin)]"
         >
-          İptal Et
+          {t('İptal Et')}
         </button>
       </div>
     </div>

@@ -3,11 +3,13 @@ import { useMutation } from '@tanstack/react-query';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { login, register } from '../lib/api';
 import { useAppStore } from '../store/app-store';
+import { useT } from '../lib/i18n';
 
 const inputClass =
   'h-[42px] rounded-[14px] border border-[var(--kenar)] bg-[var(--kart)] px-4 text-sm text-[var(--baslik)] outline-none placeholder:text-[var(--altmetin)]';
 
 export function AuthPage() {
+  const t = useT();
   const navigate = useNavigate();
   const token = useAppStore((state) => state.token);
   const setToken = useAppStore((state) => state.setToken);
@@ -30,11 +32,11 @@ export function AuthPage() {
       const e = error as { response?: { status?: number }; code?: string };
       if (!e.response) {
         // Sunucudan yanit yok = aglara erisilemiyor / timeout (sifre sorunu degil).
-        setMessage('Sunucuya ulasilamadi. Internet baglantisini kontrol et.');
+        setMessage(t('Sunucuya ulasilamadi. Internet baglantisini kontrol et.'));
       } else if (e.response.status === 401 || e.response.status === 403) {
-        setMessage('Giris basarisiz. E-posta veya sifre hatali.');
+        setMessage(t('Giris basarisiz. E-posta veya sifre hatali.'));
       } else {
-        setMessage(`Giris basarisiz (sunucu hatasi ${e.response.status ?? '?'}).`);
+        setMessage(t('Giris basarisiz (sunucu hatasi {kod}).', { kod: e.response.status ?? '?' }));
       }
     },
   });
@@ -42,14 +44,14 @@ export function AuthPage() {
   const registerMutation = useMutation({
     mutationFn: register,
     onSuccess: async () => {
-      setMessage('Kayit olusturuldu. Hesabina giris yapiliyor...');
+      setMessage(t('Kayit olusturuldu. Hesabina giris yapiliyor...'));
       await loginMutation.mutateAsync({
         email: form.email,
         password: form.password,
       });
     },
     onError: () => {
-      setMessage('Kayit tamamlanamadi. E-posta zaten kullaniliyor olabilir.');
+      setMessage(t('Kayit tamamlanamadi. E-posta zaten kullaniliyor olabilir.'));
     },
   });
 
@@ -69,8 +71,8 @@ export function AuthPage() {
           S
         </div>
         <div className="space-y-2">
-          <h1 className="text-[28px] font-semibold text-[var(--baslik)]">Hos geldin</h1>
-          <p className="text-sm text-[var(--altmetin)]">Devam etmek icin giris yap</p>
+          <h1 className="text-[28px] font-semibold text-[var(--baslik)]">{t('Hos geldin')}</h1>
+          <p className="text-sm text-[var(--altmetin)]">{t('Devam etmek icin giris yap')}</p>
         </div>
       </section>
 
@@ -86,7 +88,7 @@ export function AuthPage() {
               setIsRegister(false);
             }}
           >
-            Giris
+            {t('Giris')}
           </button>
           <button
             type="button"
@@ -98,7 +100,7 @@ export function AuthPage() {
               setIsRegister(true);
             }}
           >
-            Kayit
+            {t('Kayit')}
           </button>
         </div>
 
@@ -107,13 +109,13 @@ export function AuthPage() {
             <>
               <input
                 className={inputClass}
-                placeholder="Ad Soyad"
+                placeholder={t('Ad Soyad')}
                 value={form.fullName}
                 onChange={(event) => setForm((current) => ({ ...current, fullName: event.target.value }))}
               />
               <input
                 className={inputClass}
-                placeholder="Telefon"
+                placeholder={t('Telefon')}
                 value={form.phone}
                 onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))}
               />
@@ -133,7 +135,7 @@ export function AuthPage() {
           />
           <input
             className={inputClass}
-            placeholder="Sifre"
+            placeholder={t('Sifre')}
             type="password"
             value={form.password}
             onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))}
@@ -156,20 +158,20 @@ export function AuthPage() {
           disabled={loginMutation.isPending || registerMutation.isPending}
         >
           {loginMutation.isPending || registerMutation.isPending
-            ? 'Hazirlaniyor...'
+            ? t('Hazirlaniyor...')
             : isRegister
-              ? 'Kayit ol'
-              : 'Giris yap'}
+              ? t('Kayit ol')
+              : t('Giris yap')}
         </button>
 
-        <div className="py-1 text-center text-sm text-[var(--altmetin)]">veya</div>
+        <div className="py-1 text-center text-sm text-[var(--altmetin)]">{t('veya')}</div>
 
         <button
           type="button"
           className="h-[42px] w-full rounded-[14px] border border-[var(--kenar)] bg-transparent text-sm font-medium text-[var(--baslik)]"
-          onClick={() => setMessage('Google ile giris butonu hazir. Baglanti sonra eklenebilir.')}
+          onClick={() => setMessage(t('Google ile giris butonu hazir. Baglanti sonra eklenebilir.'))}
         >
-          Google ile devam et
+          {t('Google ile devam et')}
         </button>
 
         <p className="text-center text-sm text-[var(--altmetin)]">
@@ -181,7 +183,7 @@ export function AuthPage() {
               setIsRegister((current) => !current);
             }}
           >
-            {isRegister ? 'Zaten hesabin var mi? Giris yap' : 'Hesabin yok mu? Kayit ol'}
+            {isRegister ? t('Zaten hesabin var mi? Giris yap') : t('Hesabin yok mu? Kayit ol')}
           </button>
         </p>
       </section>
