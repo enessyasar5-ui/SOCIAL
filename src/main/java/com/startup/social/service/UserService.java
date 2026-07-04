@@ -2,7 +2,6 @@ package com.startup.social.service;
 
 import com.startup.social.dto.DriverCommuteLocationRequestDTO;
 import com.startup.social.dto.MeResponseDTO;
-import com.startup.social.dto.UserResponseDTO;
 import com.startup.social.entity.CompanyMembership;
 import com.startup.social.entity.ContextType;
 import com.startup.social.entity.DriverProfile;
@@ -17,10 +16,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 @Service
 public class UserService {
@@ -41,23 +38,6 @@ public class UserService {
         this.driverProfileRepository = driverProfileRepository;
         this.subscriptionRepository = subscriptionRepository;
         this.roadSnapService = roadSnapService;
-    }
-
-    public UserResponseDTO save(User user) {
-        User savedUser = userRepository.save(user);
-        return convertToDTO(savedUser);
-    }
-
-    public UserResponseDTO findById(Long id) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("User not found with id: " + id));
-        return convertToDTO(user);
-    }
-
-    public List<UserResponseDTO> findAll() {
-        return userRepository.findAll().stream()
-                .map(this::convertToDTO)
-                .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
@@ -139,15 +119,6 @@ public class UserService {
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    private UserResponseDTO convertToDTO(User user) {
-        UserResponseDTO dto = new UserResponseDTO();
-        dto.setId(user.getId());
-        dto.setFullName(user.getFullName());
-        dto.setEmail(user.getEmail());
-        dto.setPhone(user.getPhone());
-        return dto;
     }
 
     private MeResponseDTO convertToMeDTO(User user) {

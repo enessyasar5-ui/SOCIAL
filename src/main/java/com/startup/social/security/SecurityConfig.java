@@ -3,6 +3,7 @@ package com.startup.social.security;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -42,10 +43,16 @@ public class SecurityConfig {
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // Herkese acik: giris/kayit, odeme saglayici webhook'u, websocket el sikisma
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/payments/webhooks/**").permitAll()
-                        .requestMatchers("/v3/api-docs/**", "/v3/api-docs.yaml").permitAll()
                         .requestMatchers("/ws/**").permitAll()
+                        // Yonetici islemleri: surucu basvuru onayi + katalog (etkinlik/mekan) olusturma.
+                        // Bu uclar eskiden herhangi bir girisli kullaniciya acikti; artik ROLE_ADMIN gerektiriyor.
+                        .requestMatchers(HttpMethod.PATCH, "/api/drivers/applications/*/status").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/events").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/venues").hasRole("ADMIN")
+                        // API semasi (springdoc) artik herkese acik degil, kimlik ister
                         .anyRequest().authenticated()
                 )
                 .userDetailsService(customUserDetailsService)
