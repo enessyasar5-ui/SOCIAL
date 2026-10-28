@@ -18,3 +18,6 @@ frontend/.env.local
 # Test/debug ciktilari (ekran goruntusu, video, e2e durumu)
 artifacts/
 e2e-state.json
+
+# Calisma zamani loglari (anahtar sizdirabilir)
+artifacts/runtime-logs/

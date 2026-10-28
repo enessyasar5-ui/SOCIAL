@@ -602,6 +602,7 @@ function initials(name?: string | null) {
 }
 
 function loadGoogleMapsScript() {
+  // googleapi: anahtar koda/repoya yazilmaz, frontend/.env dosyasindaki VITE_GOOGLE_MAPS_API_KEY'den okunur
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
   if (!apiKey) {
     return Promise.reject(new Error('VITE_GOOGLE_MAPS_API_KEY is not configured'));
