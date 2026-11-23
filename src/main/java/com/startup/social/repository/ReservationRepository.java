@@ -8,8 +8,6 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
-    long countByEventId(Long eventId);
-
     @EntityGraph(attributePaths = {"user", "event", "event.venue", "event.company"})
     List<Reservation> findAllByEventId(Long eventId);
 

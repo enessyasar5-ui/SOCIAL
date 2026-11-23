@@ -5,10 +5,6 @@ import com.startup.social.entity.PassengerIntent;
 import com.startup.social.entity.PassengerIntentStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -22,9 +18,4 @@ public interface PassengerIntentRepository extends JpaRepository<PassengerIntent
 
     Optional<PassengerIntent> findFirstByPassenger_IdAndStatusOrderByCreatedAtDesc(
             Long passengerId, PassengerIntentStatus status);
-
-    @Transactional
-    @Modifying
-    @Query("UPDATE PassengerIntent i SET i.status = 'EXPIRED' WHERE i.expiresAt < :now AND i.status = 'OPEN'")
-    int expireStale(@Param("now") LocalDateTime now);
 }

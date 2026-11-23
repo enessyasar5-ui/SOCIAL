@@ -27,49 +27,6 @@ body {
   color: var(--baslik);
 }
 
-.leaflet-container {
-  height: 100%;
-  width: 100%;
-  background: #d8e2e7;
-  font-family: inherit;
-}
-
-.leaflet-popup-content-wrapper,
-.leaflet-popup-tip {
-  background: var(--kart);
-  color: var(--baslik);
-  box-shadow: none;
-}
-
-.leaflet-popup-content {
-  margin: 10px 12px;
-}
-
-.leaflet-control-zoom {
-  border: 1px solid var(--kenar) !important;
-  border-radius: 8px !important;
-  overflow: hidden;
-  box-shadow: none !important;
-}
-
-.leaflet-control-zoom a {
-  background: var(--kart) !important;
-  color: var(--baslik) !important;
-  border-bottom: 1px solid var(--kenar) !important;
-}
-
-.leaflet-control-zoom a:last-child {
-  border-bottom: 0 !important;
-}
-
-.leaflet-tooltip {
-  border: 1px solid var(--kenar);
-  border-radius: 8px;
-  background: var(--kart);
-  box-shadow: none;
-  color: var(--baslik);
-}
-
 button,
 input {
   font: inherit;

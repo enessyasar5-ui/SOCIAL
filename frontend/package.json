@@ -14,10 +14,8 @@
     "@tailwindcss/vite": "^4.2.2",
     "@tanstack/react-query": "^5.99.2",
     "axios": "^1.15.0",
-    "leaflet": "^1.9.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-leaflet": "^4.2.1",
     "react-router-dom": "^6.30.3",
     "sockjs-client": "^1.6.1",
     "tailwindcss": "^4.2.2",
@@ -26,7 +24,6 @@
   "devDependencies": {
     "@eslint/js": "^9.39.4",
     "@types/google.maps": "^3.64.1",
-    "@types/leaflet": "^1.9.21",
     "@types/node": "^24.12.2",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
