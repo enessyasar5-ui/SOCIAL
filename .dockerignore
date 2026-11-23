@@ -1,0 +1,4 @@
+*
+!target/social-0.0.1-SNAPSHOT.jar
+!frontend/dist/
+!docker/

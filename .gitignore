@@ -21,3 +21,7 @@ e2e-state.json
 
 # Calisma zamani loglari (anahtar sizdirabilir)
 artifacts/runtime-logs/
+
+# Docker: DB dump (gercek veri) ve export edilen sertifikalar
+docker/mysql-init/
+docker/certs/
