@@ -263,7 +263,7 @@ export function DriverRouteSelectionScreen({
       <div className={`${SHEET} flex max-h-[72%] flex-col`}>
         <div className="px-4 pt-4">
           <SectionTitle>{t("Google'ın önerdiği rotalar")}</SectionTitle>
-          <p className="mt-1 text-xs text-[var(--altmetin)]">{t('Bir rota seç — haritada önizlenir. Her rota farklı sayıda sanal durak kapsar.')}</p>
+          <p className="mt-1 text-xs text-[var(--altmetin)]">{t('Önerilen rota seçili geldi. Haritadaki silik rotalara ya da aşağıdan birine dokunarak değiştirebilirsin.')}</p>
         </div>
 
         <div className="mt-3 flex-1 space-y-2 overflow-y-auto px-4">
@@ -305,7 +305,10 @@ export function DriverRouteSelectionScreen({
                     </span>
                     <div>
                       <p className="text-sm font-semibold text-[var(--baslik)]">
-                        {t('Rota {n}', { n: index + 1 })}
+                        {candidate.recommended ? t('Önerilen rota') : t('Alternatif {n}', { n: index })}
+                        {candidate.recommended && (
+                          <span className="ml-2 rounded-full bg-[rgba(45,106,79,0.12)] px-2 py-0.5 text-[10px] font-bold text-[#2D6A4F]">{t('Google önerisi')}</span>
+                        )}
                         {deviation > 0 && <span className="ml-2 text-xs font-normal text-[var(--altmetin)]">{t('+{deviation} dk', { deviation })}</span>}
                       </p>
                       <p className="mt-0.5 text-xs text-[var(--altmetin)]">

@@ -9,6 +9,8 @@ import type {
   LoginResponse,
   PassengerIntentRequestPayload,
   PassengerIntentResponse,
+  PlaceResult,
+  PlaceSuggestion,
   ProfileResponse,
   RideRequestCreatePayload,
   RideRequestResponse,
@@ -104,6 +106,24 @@ export async function updateDriverCommuteLocations(payload: DriverCommuteLocatio
 
 export async function updatePassengerCommuteLocations(payload: DriverCommuteLocationPayload) {
   const { data } = await api.patch<ProfileResponse>('/api/me/commute-locations', payload);
+  return data;
+}
+
+// ── Adres arama (backend → Google Places/Geocoding; web ve mobil aynı uçları kullanır) ──
+export async function searchPlaces(query: string, sessionToken: string, near?: { latitude: number; longitude: number }) {
+  const { data } = await api.get<PlaceSuggestion[]>('/api/places/autocomplete', {
+    params: { q: query, sessionToken, lat: near?.latitude, lng: near?.longitude },
+  });
+  return data;
+}
+
+export async function fetchPlace(placeId: string, sessionToken: string) {
+  const { data } = await api.get<PlaceResult>(`/api/places/${encodeURIComponent(placeId)}`, { params: { sessionToken } });
+  return data;
+}
+
+export async function reverseGeocode(latitude: number, longitude: number) {
+  const { data } = await api.get<PlaceResult>('/api/places/reverse', { params: { lat: latitude, lng: longitude } });
   return data;
 }
 

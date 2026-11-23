@@ -281,6 +281,24 @@ export interface RouteCandidateResponse {
   coveredStopIds: number[];
   coveredStopNames: string[];
   warning?: string | null;
+  /** Google'ın önerdiği rota — varsayılan seçili gelir, diğerleri haritada silik çizilir */
+  recommended?: boolean;
+}
+
+/** /api/places/autocomplete öneri satırı */
+export interface PlaceSuggestion {
+  placeId: string;
+  primaryText: string;
+  secondaryText: string;
+}
+
+/** /api/places/{id} ve /api/places/reverse cevabı */
+export interface PlaceResult {
+  placeId: string;
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
 }
 
 export interface RoutePreviewPayload {

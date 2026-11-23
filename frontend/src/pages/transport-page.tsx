@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatPoints } from '../lib/points';
 import {
   acceptIntent,
   createIntent,
@@ -12,16 +11,19 @@ import {
   fetchDriverProfile,
   fetchMyRoutes,
   fetchRideRequests,
+  fetchPlace,
   fetchRouteCandidates,
+  reverseGeocode,
+  searchPlaces,
   matchRoutes,
   startRouteTrip,
-  updateDriverCommuteLocations,
   updatePassengerCommuteLocations,
   updateRideRequestStatus,
   updateRouteSeats,
 } from '../lib/api';
 import { getStompClient } from '../lib/websocket';
 import { t, useT } from '../lib/i18n';
+import type { PlaceSuggestion } from '../types/api';
 import { useAppStore } from '../store/app-store';
 import {
   DriverIdleScreen,
@@ -34,7 +36,6 @@ import { BottomSheet, type SheetState } from '../components/bottom-sheet';
 import type {
   AppMode,
   DriverCommuteLocationPayload,
-  DriverProfileResponse,
   ProfileResponse,
   RideRequestResponse,
   RouteCandidatePayload,
@@ -127,31 +128,6 @@ const defaultDriverRouteDraft = {
 
 const defaultCommutePickerCenter = { latitude: 38.4612, longitude: 27.1618 };
 
-function driverCommuteLocation(profile: DriverProfileResponse | undefined | null, target: DriverCommuteTarget): DriverCommuteLocation | null {
-  if (!profile) {
-    return null;
-  }
-
-  const address = target === 'home' ? profile.homeAddress : profile.workAddress;
-  const placeId = target === 'home' ? profile.homePlaceId : profile.workPlaceId;
-  const snappedLatitude = target === 'home' ? profile.homeSnappedLatitude : profile.workSnappedLatitude;
-  const snappedLongitude = target === 'home' ? profile.homeSnappedLongitude : profile.workSnappedLongitude;
-  const latitude = snappedLatitude ?? (target === 'home' ? profile.homeLatitude : profile.workLatitude);
-  const longitude = snappedLongitude ?? (target === 'home' ? profile.homeLongitude : profile.workLongitude);
-
-  // == null → hem undefined hem JSON null'ı yakalar (backend ayarsız alanı null döndürür)
-  if (latitude == null || longitude == null) {
-    return null;
-  }
-
-  return {
-    latitude,
-    longitude,
-    address: address ?? (target === 'home' ? t('Ev') : t('Is')),
-    placeId,
-  };
-}
-
 /** Yolcu profilinden ev/iş kısayolu konumu (sürücü commute'unun ProfileResponse karşılığı). */
 function passengerCommuteLocation(profile: ProfileResponse | undefined | null, target: DriverCommuteTarget): DriverCommuteLocation | null {
   if (!profile) {
@@ -176,6 +152,31 @@ function passengerCommuteLocation(profile: ProfileResponse | undefined | null, t
     address: address ?? (target === 'home' ? t('Ev') : t('Is')),
     placeId,
   };
+}
+
+/**
+ * Konum seçicide gösterilecek nokta: kullanıcının KENDİ seçtiği ham koordinat.
+ * (Eskiden yola oturtulmuş nokta gösteriliyordu → seçici her açılışta pini biraz kaydırıyor,
+ * "Kaydet"e basınca kayık nokta tekrar kaydedilip her seferinde biraz daha kayıyordu.)
+ */
+function commutePickerLocation(profile: ProfileResponse | undefined | null, target: DriverCommuteTarget): DriverCommuteLocation | null {
+  if (!profile) return null;
+  const latitude = target === 'home' ? profile.homeLatitude : profile.workLatitude;
+  const longitude = target === 'home' ? profile.homeLongitude : profile.workLongitude;
+  if (latitude == null || longitude == null) return null;
+  return {
+    latitude,
+    longitude,
+    address: (target === 'home' ? profile.homeAddress : profile.workAddress) ?? (target === 'home' ? t('Ev') : t('Is')),
+    placeId: (target === 'home' ? profile.homePlaceId : profile.workPlaceId) ?? undefined,
+  };
+}
+
+/** Google Places oturum anahtarı (rastgele UUID) */
+function newPlacesSessionToken() {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 // Yolcu tam-ekran ekran kabuğu (sürücü ekranıyla aynı; bottom-nav 52px görünür kalır)
@@ -217,10 +218,6 @@ function minutesLabel(seconds?: number | null) {
   }
 
   return t('{count} dk', { count: Math.max(1, Math.round(seconds / 60)) });
-}
-
-function pointsLabel(points?: number | null) {
-  return formatPoints(points ?? 0);
 }
 
 /** Türkçe araç rengi adını CSS rengine eşler (kabul kartındaki renk noktası için). */
@@ -270,10 +267,6 @@ function rejectionLabel(reason?: string | null) {
 
 function canCancelRideRequest(request: RideRequestResponse) {
   return request.status === 'PENDING' || request.status === 'APPROVED';
-}
-
-function routeName(route: RouteOfferResponse) {
-  return `${route.originStopName} -> ${route.destinationStopName}`;
 }
 
 function coordinateText(point?: LatLng | null) {
@@ -588,19 +581,6 @@ function openExternalUrl(url: string) {
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 
-function initials(name?: string | null) {
-  if (!name) {
-    return 'YL';
-  }
-
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.slice(0, 1).toUpperCase())
-    .join('');
-}
-
 function loadGoogleMapsScript() {
   // googleapi: anahtar koda/repoya yazilmaz, frontend/.env dosyasindaki VITE_GOOGLE_MAPS_API_KEY'den okunur
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
@@ -627,7 +607,7 @@ function loadGoogleMapsScript() {
     };
 
     const script = document.createElement('script');
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&language=tr&region=TR&libraries=geometry,routes,places&loading=async&callback=__transportGoogleMapsInit`;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&language=tr&region=TR&libraries=geometry,routes&loading=async&callback=__transportGoogleMapsInit`;
     script.async = true;
     script.defer = true;
     script.dataset.transportGoogleMaps = 'true';
@@ -774,31 +754,6 @@ function routeMapPlan({
   return null;
 }
 
-function googleMapsEmbedDirectionsUrl(plan: NonNullable<ReturnType<typeof routeMapPlan>>) {
-  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
-  if (!apiKey) {
-    return null;
-  }
-
-  const params = new URLSearchParams({
-    key: apiKey,
-    origin: `${plan.origin.latitude},${plan.origin.longitude}`,
-    destination: `${plan.destination.latitude},${plan.destination.longitude}`,
-    mode: 'driving',
-    language: 'tr',
-    region: 'tr',
-  });
-
-  if (plan.waypoints.length > 0) {
-    params.set(
-      'waypoints',
-      plan.waypoints.map((waypoint) => `${waypoint.latitude},${waypoint.longitude}`).join('|'),
-    );
-  }
-
-  return `https://www.google.com/maps/embed/v1/directions?${params.toString()}`;
-}
-
 function routeMapMarkerPoints(plan: NonNullable<ReturnType<typeof routeMapPlan>>): RouteMapMarkerPoint[] {
   return [
     {
@@ -828,64 +783,6 @@ function routeMapMarkerPoints(plan: NonNullable<ReturnType<typeof routeMapPlan>>
       displayPoint: plan.destination,
     },
   ];
-}
-
-function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
-
-function overlayPointStyle(point: LatLng, plan: NonNullable<ReturnType<typeof routeMapPlan>>) {
-  const bounds = routeBounds(plan.path.length >= 2 ? plan.path : [plan.origin, plan.destination]);
-  const projected = projectRoutePoint(point, bounds);
-  return {
-    left: `${clamp(projected.x, 7, 93)}%`,
-    top: `${clamp(projected.y, 10, 88)}%`,
-  };
-}
-
-function RouteMapOverlayMarkers({ plan }: { plan: NonNullable<ReturnType<typeof routeMapPlan>> }) {
-  const t = useT();
-  return (
-    <div className="pointer-events-none absolute inset-0">
-      {routeMapMarkerPoints(plan).map((marker) => {
-        const style = overlayPointStyle(marker.displayPoint, plan);
-        if (marker.kind === 'origin' || marker.kind === 'destination') {
-          return (
-            <div
-              key={marker.id}
-              className="absolute flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-[11px] font-bold text-white shadow-md"
-              style={{
-                ...style,
-                backgroundColor: marker.kind === 'origin' ? '#445E91' : '#7A8B76',
-              }}
-            >
-              {marker.label}
-            </div>
-          );
-        }
-
-        return (
-          <div
-            key={marker.id}
-            className="absolute -translate-x-1/2 -translate-y-1/2"
-            style={style}
-          >
-            <div className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-[var(--kiremit)] text-sm font-bold text-white shadow-lg">
-              {marker.label}
-            </div>
-            <div className="absolute left-1/2 top-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-[var(--kenar)] bg-[var(--kart)]/95 px-2 py-1 text-[10px] font-semibold text-[var(--baslik)] shadow-sm backdrop-blur">
-              {marker.kind === 'cluster' ? t('{count} durak', { count: marker.count ?? 0 }) : t('Durak {n}', { n: marker.label })}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
 }
 
 function FallbackRouteMap({
@@ -968,274 +865,74 @@ function FallbackRouteMap({
   );
 }
 
-function MiniRouteMap(props: {
-  route?: RouteOfferResponse;
-  requests?: RideRequestResponse[];
-  candidate?: RouteCandidateResponse;
-  match?: RouteMatchResponse;
-}) {
-  const t = useT();
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<any>(null);
-  const routePolylineRef = useRef<any>(null);
-  const directionsRendererRef = useRef<any>(null);
-  const markersRef = useRef<any[]>([]);
-  const infoWindowRef = useRef<any>(null);
-  const activeInfoMarkerIdRef = useRef<string | null>(null);
-  const [mapStatus, setMapStatus] = useState<'loading' | 'google-waypoint' | 'google-polyline' | 'fallback'>('loading');
-  const [mapHint, setMapHint] = useState<string | null>(null);
-  const plan = useMemo(() => routeMapPlan(props), [props.route, props.requests, props.candidate, props.match]);
-  const embedUrl = plan ? googleMapsEmbedDirectionsUrl(plan) : null;
-
-  useEffect(() => {
-    if (!plan || !containerRef.current) {
-      return undefined;
-    }
-
-    let cancelled = false;
-    let mapClickListener: { remove: () => void } | null = null;
-    setMapStatus('loading');
-    setMapHint(null);
-
-    loadGoogleMapsScript()
-      .then(() => {
-        if (cancelled || !containerRef.current || !window.google?.maps?.Map) {
-          return;
-        }
-
-        const googleMaps = window.google.maps;
-        const map = mapRef.current ?? new googleMaps.Map(containerRef.current, {
-          center: googlePoint(plan.origin),
-          zoom: 11,
-          disableDefaultUI: true,
-          gestureHandling: 'greedy',
-          clickableIcons: false,
-          backgroundColor: '#F7F1E8',
-        });
-        mapRef.current = map;
-
-        routePolylineRef.current?.setMap(null);
-        directionsRendererRef.current?.setMap(null);
-        markersRef.current.forEach((marker) => marker.setMap(null));
-        markersRef.current = [];
-        infoWindowRef.current?.close();
-        activeInfoMarkerIdRef.current = null;
-
-        const markerPoints = routeMapMarkerPoints(plan);
-
-        const renderMarkers = (bounds: any) => {
-          markersRef.current.forEach((marker) => marker.setMap(null));
-          markersRef.current = markerPoints.map((markerPoint) => {
-            const position = googlePoint(markerPoint.displayPoint);
-            bounds.extend(position);
-            const isStopMarker = markerPoint.kind === 'stop' || markerPoint.kind === 'cluster';
-            const marker = new googleMaps.Marker({
-              map,
-              position,
-              label: {
-                text: markerPoint.label,
-                color: '#ffffff',
-                fontSize: isStopMarker ? '13px' : '11px',
-                fontWeight: '700',
-              },
-              title: markerPoint.title,
-              icon: {
-                path: googleMaps.SymbolPath.CIRCLE,
-                fillColor: markerPoint.kind === 'origin'
-                  ? '#445E91'
-                  : markerPoint.kind === 'destination'
-                    ? '#7A8B76'
-                    : '#D96C4A',
-                fillOpacity: 1,
-                strokeColor: '#ffffff',
-                strokeOpacity: 1,
-                strokeWeight: isStopMarker ? 3 : 2,
-                scale: isStopMarker ? 15 : 10,
-              },
-              zIndex: isStopMarker ? 20 + Number(markerPoint.label) || 20 : 10,
-            });
-
-            if (isStopMarker) {
-              marker.addListener('click', () => {
-                if (!infoWindowRef.current) {
-                  infoWindowRef.current = new googleMaps.InfoWindow();
-                }
-
-                if (activeInfoMarkerIdRef.current === markerPoint.id) {
-                  infoWindowRef.current.close();
-                  activeInfoMarkerIdRef.current = null;
-                  return;
-                }
-
-                infoWindowRef.current.setContent(`
-                  <div style="min-width:132px;padding:2px 0;font-family:DM Sans,Arial,sans-serif">
-                    <div style="font-weight:700;color:#251E1B;font-size:13px">${escapeHtml(markerPoint.title)}</div>
-                    <div style="margin-top:3px;color:#6B625B;font-size:11px">${escapeHtml(markerPoint.subtitle ?? t('Rota uzeri'))}</div>
-                  </div>
-                `);
-                infoWindowRef.current.open({ map, anchor: marker });
-                activeInfoMarkerIdRef.current = markerPoint.id;
-              });
-            }
-
-            return marker;
-          });
-
-          mapClickListener?.remove();
-          mapClickListener = map.addListener('click', () => {
-            infoWindowRef.current?.close();
-            activeInfoMarkerIdRef.current = null;
-          });
-        };
-
-        const drawPolylineFallback = () => {
-          setMapHint(plan.waypoints.length > 0
-            ? t('Waypoint rotasi hesaplanamadi; kayitli Google polyline gosteriliyor.')
-            : null);
-          const decodedPath = plan.encodedPolyline && googleMaps.geometry?.encoding
-            ? googleMaps.geometry.encoding.decodePath(plan.encodedPolyline)
-            : [];
-          const routePath = plan.waypoints.length > 0
-            ? plan.path.map(googlePoint)
-            : decodedPath.length > 1
-              ? decodedPath
-              : plan.path.map(googlePoint);
-          const routePolyline = new googleMaps.Polyline({
-            path: routePath,
-            map,
-            strokeColor: '#D96C4A',
-            strokeOpacity: 0.95,
-            strokeWeight: 5,
-          });
-          routePolylineRef.current = routePolyline;
-
-          const bounds = new googleMaps.LatLngBounds();
-          routePath.forEach((point: { lat: number; lng: number } | any) => bounds.extend(point));
-          renderMarkers(bounds);
-
-          if (!bounds.isEmpty()) {
-            map.fitBounds(bounds, 42);
-          }
-          setMapStatus('google-polyline');
-        };
-
-        if (plan.waypoints.length > 0 && googleMaps.DirectionsService && googleMaps.DirectionsRenderer) {
-          const directionsRenderer = directionsRendererRef.current ?? new googleMaps.DirectionsRenderer({
-            suppressMarkers: true,
-            preserveViewport: true,
-            polylineOptions: {
-              strokeColor: '#D96C4A',
-              strokeOpacity: 0.95,
-              strokeWeight: 5,
-            },
-          });
-          directionsRenderer.setMap(map);
-          directionsRendererRef.current = directionsRenderer;
-
-          const directionsService = new googleMaps.DirectionsService();
-          directionsService.route({
-            origin: googlePoint(plan.origin),
-            destination: googlePoint(plan.destination),
-            waypoints: plan.waypoints.map((waypoint) => ({
-              location: googlePoint(waypoint),
-              stopover: true,
-            })),
-            travelMode: googleMaps.TravelMode.DRIVING,
-          }, (result: any, status: string) => {
-            if (cancelled) {
-              return;
-            }
-
-            if ((status === 'OK' || status === googleMaps.DirectionsStatus?.OK) && result) {
-              directionsRenderer.setDirections(result);
-              const bounds = result.routes?.[0]?.bounds ?? new googleMaps.LatLngBounds();
-              renderMarkers(bounds);
-              if (!bounds.isEmpty()) {
-                map.fitBounds(bounds, 42);
-              }
-              setMapHint(t('{count} waypoint Google rotasina eklendi.', { count: plan.waypoints.length }));
-              setMapStatus('google-waypoint');
-              return;
-            }
-
-            setMapHint(t('Google waypoint rotasi basarisiz: {status}', { status }));
-            directionsRenderer.setMap(null);
-            drawPolylineFallback();
-          });
-          return;
-        }
-
-        drawPolylineFallback();
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setMapHint(t('Google Maps yuklenemedi; basit rota gorunumu kullaniliyor.'));
-          setMapStatus('fallback');
-        }
-      });
-
-    return () => {
-      cancelled = true;
-      mapClickListener?.remove();
-    };
-  }, [plan]);
-
-  if (!plan) {
-    return <FallbackRouteMap {...props} />;
-  }
-
-  if (mapStatus === 'fallback' && embedUrl) {
-    return (
-      <div className="relative overflow-hidden rounded-[24px] border border-[var(--kenar)] bg-[var(--kart)]">
-        <iframe
-          title={t('Google Maps rota')}
-          src={embedUrl}
-          className="h-[270px] w-full border-0"
-          loading="lazy"
-          allowFullScreen
-          referrerPolicy="no-referrer-when-downgrade"
-        />
-        <RouteMapOverlayMarkers plan={plan} />
-        <div className="pointer-events-none absolute left-3 top-3 rounded-full border border-[var(--kenar)] bg-[var(--kart)]/90 px-3 py-1 text-[10px] font-semibold text-[var(--altmetin)] backdrop-blur">
-          {t('Google Maps direkt rota')}
-        </div>
-        {plan.waypoints.length > 0 ? (
-          <div className="pointer-events-none absolute bottom-3 left-3 right-3 rounded-[14px] border border-[var(--kenar)] bg-[var(--kart)]/95 px-3 py-2 text-[10px] font-semibold text-[var(--altmetin)] shadow-sm backdrop-blur">
-            {t('{count} waypoint Google Maps icinde acildi.', { count: plan.waypoints.length })}
-          </div>
-        ) : null}
-      </div>
-    );
-  }
-
-  if (mapStatus === 'fallback') {
-    return <FallbackRouteMap {...props} />;
-  }
-
-  return (
-    <div className="relative overflow-hidden rounded-[24px] border border-[var(--kenar)] bg-[var(--kart)]">
-      <div ref={containerRef} className="h-[270px] w-full" />
-      <div className="pointer-events-none absolute left-3 top-3 rounded-full border border-[var(--kenar)] bg-[var(--kart)]/90 px-3 py-1 text-[10px] font-semibold text-[var(--altmetin)] backdrop-blur">
-        {mapStatus === 'google-waypoint'
-          ? t('Google Maps waypoint rota')
-          : mapStatus === 'google-polyline'
-            ? t('Google Maps kayitli rota')
-            : t('Google Maps yukleniyor')}
-      </div>
-      {mapHint ? (
-        <div className="pointer-events-none absolute bottom-3 left-3 right-3 rounded-[14px] border border-[var(--kenar)] bg-[var(--kart)]/95 px-3 py-2 text-[10px] font-semibold text-[var(--altmetin)] shadow-sm backdrop-blur">
-          {mapHint}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 // Boş ama referansı sabit diziler — gereksiz effect tetiklemelerini önler
 const EMPTY_REQUESTS: RideRequestResponse[] = [];
 const EMPTY_INTENTS: DriverPassengerIntent[] = [];
 
 type DriverLiveMapMarker = { id: string; point: LatLng; color: string; label: string };
+const EMPTY_CANDIDATES: RouteCandidateResponse[] = [];
+
+/** Aday rotanın Google LatLng dizisi (önce encoded polyline, yoksa routePath). */
+function candidateGooglePath(g: any, candidate: RouteCandidateResponse): any[] {
+  const decoded = candidate.routeEncodedPolyline && g.geometry?.encoding
+    ? g.geometry.encoding.decodePath(candidate.routeEncodedPolyline)
+    : [];
+  return decoded.length > 1 ? decoded : (candidate.routePath ?? []).map(googlePoint);
+}
+
+/**
+ * Etiketin konacağı nokta: `path` üzerinde `reference` rotasından EN UZAK nokta.
+ * Alternatif rotaların çoğu önerilen rotayla üst üste biner; etiketi ayrıştıkları yere
+ * koyarsak hangi çizgiye ait olduğu net olur (Google Maps de böyle yapar).
+ */
+function labelAnchor(path: any[], reference: any[]): any | null {
+  if (path.length === 0) return null;
+  if (reference.length === 0) return path[Math.floor(path.length / 2)];
+  const lat = (p: any) => (typeof p.lat === 'function' ? p.lat() : p.lat);
+  const lng = (p: any) => (typeof p.lng === 'function' ? p.lng() : p.lng);
+  const pathStep = Math.max(1, Math.floor(path.length / 150));
+  const refStep = Math.max(1, Math.floor(reference.length / 300));
+  let best = path[Math.floor(path.length / 2)];
+  let bestDistance = -1;
+  for (let i = 0; i < path.length; i += pathStep) {
+    const cosLat = Math.cos((lat(path[i]) * Math.PI) / 180);
+    let nearest = Infinity;
+    for (let j = 0; j < reference.length; j += refStep) {
+      const dx = (lng(path[i]) - lng(reference[j])) * cosLat;
+      const dy = lat(path[i]) - lat(reference[j]);
+      nearest = Math.min(nearest, dx * dx + dy * dy);
+    }
+    if (nearest > bestDistance) {
+      bestDistance = nearest;
+      best = path[i];
+    }
+  }
+  return best;
+}
+
+/** Balon metni: "4 durak · 32 dk" */
+function routePillText(candidate: RouteCandidateResponse) {
+  const minutes = Math.max(1, Math.round((candidate.durationSeconds ?? 0) / 60));
+  return t('{stops} durak · {minutes} dk', { stops: candidate.coveredStopCount, minutes });
+}
+
+/** Rota üstündeki balon (SVG). Seçili rota dolu renkli, diğerleri beyaz. */
+function routePillIcon(g: any, text: string, selected: boolean) {
+  const width = Math.round(18 + text.length * 7.2);
+  const height = 26;
+  const fill = selected ? '#D96C4A' : '#FFFFFF';
+  const color = selected ? '#FFFFFF' : '#3B4252';
+  const stroke = selected ? '#FFFFFF' : '#9AA2B5';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">`
+    + `<rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`
+    + `<text x="50%" y="17.5" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="700" fill="${color}">${text}</text>`
+    + '</svg>';
+  return {
+    url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`,
+    scaledSize: new g.Size(width, height),
+    anchor: new g.Point(width / 2, height / 2),
+  };
+}
 
 /**
  * Sürücü için tam-ekran canlı Google haritası.
@@ -1252,9 +949,14 @@ function DriverLiveMap({
   liveLocation = false,
   fallbackCenter,
   publishTripId,
+  alternatives = EMPTY_CANDIDATES,
+  onSelectCandidate,
 }: {
   route?: RouteOfferResponse;
   candidate?: RouteCandidateResponse;
+  /** Rota seçim ekranı: seçili olmayan adaylar silik çizilir, tıklanınca seçilir */
+  alternatives?: RouteCandidateResponse[];
+  onSelectCandidate?: (candidateKey: string) => void;
   requests?: RideRequestResponse[];
   pendingPickup?: LatLng | null;
   intents?: DriverPassengerIntent[];
@@ -1269,6 +971,9 @@ function DriverLiveMap({
   const routeLineRef = useRef<any>(null);
   const routeMarkersRef = useRef<any[]>([]);
   const customMarkersRef = useRef<any[]>([]);
+  const alternativeOverlaysRef = useRef<any[]>([]);
+  const onSelectCandidateRef = useRef(onSelectCandidate);
+  onSelectCandidateRef.current = onSelectCandidate;
   const intentMarkersRef = useRef<any[]>([]);
   const pendingMarkerRef = useRef<any>(null);
   const liveMarkerRef = useRef<any>(null);
@@ -1286,6 +991,7 @@ function DriverLiveMap({
   const centerKey = fallbackCenter
     ? `${fallbackCenter.latitude.toFixed(4)},${fallbackCenter.longitude.toFixed(4)}`
     : '';
+  const alternativesKey = alternatives.map((a) => a.candidateKey).join('|');
 
   // Harita + rota + sabit işaretçiler (ev/iş)
   useEffect(() => {
@@ -1319,9 +1025,60 @@ function DriverLiveMap({
         routeMarkersRef.current = [];
         customMarkersRef.current.forEach((m) => m.setMap(null));
         customMarkersRef.current = [];
+        alternativeOverlaysRef.current.forEach((o) => o.setMap(null));
+        alternativeOverlaysRef.current = [];
 
         const bounds = new g.LatLngBounds();
         let pointCount = 0;
+        const selectedPath = candidate ? candidateGooglePath(g, candidate) : [];
+
+        // Seçili olmayan aday rotalar: gri, silik, seçili rotanın ALTINDA. Tıklayınca o rota seçilir.
+        alternatives.forEach((alt) => {
+          const altPath = candidateGooglePath(g, alt);
+          if (altPath.length < 2) return;
+          const select = () => onSelectCandidateRef.current?.(alt.candidateKey);
+          const line = new g.Polyline({
+            path: altPath,
+            map,
+            strokeColor: '#8A94A6',
+            strokeOpacity: 0.55,
+            strokeWeight: 7,
+            zIndex: 1,
+            clickable: true,
+          });
+          line.addListener('click', select);
+          alternativeOverlaysRef.current.push(line);
+          altPath.forEach((p: any) => bounds.extend(p));
+          pointCount += altPath.length;
+
+          const anchor = labelAnchor(altPath, selectedPath);
+          if (anchor) {
+            const pill = new g.Marker({
+              map,
+              position: anchor,
+              icon: routePillIcon(g, routePillText(alt), false),
+              zIndex: 50,
+              clickable: true,
+            });
+            pill.addListener('click', select);
+            alternativeOverlaysRef.current.push(pill);
+          }
+        });
+
+        // Seçili rotanın balonu — yalnız alternatif varsa (tek rotada gereksiz kalabalık)
+        if (candidate && alternatives.length > 0 && selectedPath.length > 1) {
+          const others = alternatives.flatMap((alt) => candidateGooglePath(g, alt));
+          const anchor = labelAnchor(selectedPath, others);
+          if (anchor) {
+            alternativeOverlaysRef.current.push(new g.Marker({
+              map,
+              position: anchor,
+              icon: routePillIcon(g, routePillText(candidate), true),
+              zIndex: 60,
+              clickable: false,
+            }));
+          }
+        }
 
         if (plan) {
           const decoded = plan.encodedPolyline && g.geometry?.encoding
@@ -1333,7 +1090,8 @@ function DriverLiveMap({
             map,
             strokeColor: '#D96C4A',
             strokeOpacity: 0.95,
-            strokeWeight: 5,
+            strokeWeight: 6,
+            zIndex: 10, // silik alternatiflerin üstünde
           });
           path.forEach((p: any) => { bounds.extend(p); pointCount += 1; });
 
@@ -1400,7 +1158,12 @@ function DriverLiveMap({
         });
 
         if (pointCount > 1 && !bounds.isEmpty()) {
-          map.fitBounds(bounds, 64);
+          // Rota seçim ekranında alttaki panel haritanın ~%60'ını kapatıyor: rotaları
+          // panelin üstündeki görünür alana sığdır (yoksa alternatifler panelin altında kalır).
+          const height = containerRef.current?.clientHeight ?? 0;
+          map.fitBounds(bounds, alternatives.length > 0 && height > 0
+            ? { top: 90, left: 40, right: 40, bottom: Math.round(height * 0.6) }
+            : 64);
         } else if (pointCount === 1) {
           map.setCenter(center);
           map.setZoom(14);
@@ -1413,7 +1176,7 @@ function DriverLiveMap({
       });
 
     return () => { cancelled = true; };
-  }, [plan, markersKey, centerKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [plan, markersKey, centerKey, alternativesKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dinamik eşleşme — yakında yolcu (mavi)
   useEffect(() => {
@@ -1565,16 +1328,6 @@ function PassengerDragMap({
 
   useEffect(() => {
     let cancelled = false;
-    let mapClickListener: { remove: () => void } | null = null;
-    let pickupDragListener: { remove: () => void } | null = null;
-    let destinationDragListener: { remove: () => void } | null = null;
-
-    function googleLatLngToPoint(location: any): LatLng {
-      return {
-        latitude: typeof location.lat === 'function' ? location.lat() : location.lat,
-        longitude: typeof location.lng === 'function' ? location.lng() : location.lng,
-      };
-    }
 
     loadGoogleMapsScript()
       .then(() => {
@@ -1680,7 +1433,12 @@ function PassengerDragMap({
         }
 
         if (!bounds.isEmpty()) {
-          map.fitBounds(bounds, fullScreen ? 80 : 42);
+          // Tam ekranda alttaki panel haritanın ~yarısını kapatıyor: pinleri panelin üstündeki
+          // görünür alana sığdır (yoksa hedef pini panelin arkasında kalıyordu).
+          const height = mapContainerRef.current?.clientHeight ?? 0;
+          map.fitBounds(bounds, fullScreen && height > 0
+            ? { top: 100, left: 50, right: 50, bottom: Math.round(height * 0.55) }
+            : 42);
         }
         setMapStatus('google');
       })
@@ -1688,9 +1446,6 @@ function PassengerDragMap({
 
     return () => {
       cancelled = true;
-      mapClickListener?.remove();
-      pickupDragListener?.remove();
-      destinationDragListener?.remove();
     };
   }, [
     activePin,
@@ -1762,10 +1517,9 @@ function PassengerDragMap({
       // Tam-ekran arka plan: kart süslemesi/koordinat panelleri yok, harita backdrop'u doldurur
       return (
         <div className="absolute inset-0">
+          {/* Not: "Haritaya dokun" ipucu kaldırıldı — haritadan pin seçme kapalı (yalnız Ev/İş
+              düzenleme ve yön butonları), ipucu yanıltıyor ve başlığın üstüne biniyordu. */}
           <div ref={mapContainerRef} className="h-full w-full bg-[var(--kart)]" />
-          <div className="pointer-events-none absolute left-3 top-[68px] rounded-full border border-[var(--kenar)] bg-[var(--kart)]/90 px-3 py-1 text-[10px] font-semibold text-[var(--altmetin)] backdrop-blur">
-            {activePin === 'pickup' ? t('Haritaya dokun: biniş noktası') : t('Haritaya dokun: hedef noktası')}
-          </div>
         </div>
       );
     }
@@ -1861,181 +1615,169 @@ function DriverCommuteLocationPicker({
 }) {
   const t = useT();
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
   const mapRef = useRef<any>(null);
   const markerRef = useRef<any>(null);
+  const fallbackAddress = target === 'home' ? t('Ev konumu') : t('Is konumu');
   const [selectedLocation, setSelectedLocation] = useState<DriverCommuteLocation>(
-    initialLocation ?? {
-      ...defaultCommutePickerCenter,
-      address: target === 'home' ? t('Ev konumu') : t('Is konumu'),
-    },
+    () => initialLocation ?? { ...defaultCommutePickerCenter, address: fallbackAddress },
   );
-  const [status, setStatus] = useState(t('Haritada pin surukle veya adres ara.'));
+  const [status, setStatus] = useState(t('Adres ara ya da haritada pini sürükle.'));
+  const [query, setQuery] = useState('');
+  const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
+  // Google aynı arama oturumundaki istekleri tek oturum sayıp ucuz faturalar:
+  // yazmaya başla → öneri seç arası aynı token, seçince yenilenir.
+  const sessionTokenRef = useRef(newPlacesSessionToken());
+  const selectedRef = useRef(selectedLocation);
+  selectedRef.current = selectedLocation;
 
-  // selectedLocation'ı YALNIZ düzenlenen hedef (target) değişince/picker açılınca senkronla.
-  // `initialLocation` her render'da yeni nesne (parent sık re-render) — onu deps'e koyarsak
-  // kullanıcının haritada seçtiği konum her render'da eski kayıtlı değere SIFIRLANIR (bug).
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    setSelectedLocation(initialLocation ?? {
-      ...defaultCommutePickerCenter,
-      address: target === 'home' ? t('Ev konumu') : t('Is konumu'),
-    });
-  }, [target]);
+  // Pin/tıklama sonrası konum: koordinatı hemen al, adresi backend'den sonradan doldur.
+  const applyPoint = useCallback((point: LatLng, pan: boolean) => {
+    setSelectedLocation({ ...point, address: `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}` });
+    markerRef.current?.setPosition(googlePoint(point));
+    if (pan) mapRef.current?.panTo(googlePoint(point));
+    reverseGeocode(point.latitude, point.longitude)
+      .then((place) => {
+        // Bu arada kullanıcı pini yine oynattıysa eski cevabı yazma
+        if (isSameCoordinate(selectedRef.current, point)) {
+          setSelectedLocation({ ...point, address: place.address || selectedRef.current.address, placeId: place.placeId || undefined });
+        }
+      })
+      .catch(() => { /* adres bulunamadı: koordinat metni kalır, kayıt yine çalışır */ });
+  }, []);
 
+  // Harita YALNIZ BİR KEZ kurulur. (Eski sürüm her pin hareketinde haritayı ve arama
+  // kutusunu yeniden kuruyordu → arama kutusuna üst üste dinleyici biniyor, ev/iş karışıyordu.)
   useEffect(() => {
     let cancelled = false;
-    let mapClickListener: { remove: () => void } | null = null;
-    let markerDragListener: { remove: () => void } | null = null;
-    let autocompleteListener: { remove: () => void } | null = null;
-
-    function googleLatLngToPoint(location: any): LatLng {
-      return {
-        latitude: typeof location.lat === 'function' ? location.lat() : location.lat,
-        longitude: typeof location.lng === 'function' ? location.lng() : location.lng,
-      };
-    }
+    const listeners: { remove: () => void }[] = [];
 
     loadGoogleMapsScript()
-      .then(async () => {
-        if (cancelled || !containerRef.current || !window.google?.maps?.Map) {
-          return;
-        }
-
-        const googleMaps = window.google.maps;
-        if (typeof googleMaps.importLibrary === 'function' && !googleMaps.places?.Autocomplete) {
-          await googleMaps.importLibrary('places');
-        }
-
-        const map = mapRef.current ?? new googleMaps.Map(containerRef.current, {
-          center: googlePoint(selectedLocation),
-          zoom: 14,
+      .then(() => {
+        if (cancelled || !containerRef.current || !window.google?.maps?.Map) return;
+        const g = window.google.maps;
+        const start = googlePoint(selectedRef.current);
+        const map = new g.Map(containerRef.current, {
+          center: start,
+          zoom: 15,
           disableDefaultUI: true,
           gestureHandling: 'greedy',
           clickableIcons: false,
           backgroundColor: '#F7F1E8',
         });
         mapRef.current = map;
-
-        const geocoder = googleMaps.Geocoder ? new googleMaps.Geocoder() : null;
-        const applyLocation = (point: LatLng, address?: string, placeId?: string, pan = true) => {
-          const nextLocation = {
-            latitude: point.latitude,
-            longitude: point.longitude,
-            address: address ?? `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`,
-            placeId,
-          };
-          setSelectedLocation(nextLocation);
-          if (pan) {
-            map.panTo(googlePoint(point));
-          }
-          markerRef.current?.setPosition(googlePoint(point));
-
-          if (!address && geocoder) {
-            geocoder.geocode({ location: googlePoint(point) }, (results: any[], geocodeStatus: string) => {
-              if (geocodeStatus === 'OK' && results?.[0]) {
-                setSelectedLocation({
-                  ...nextLocation,
-                  address: results[0].formatted_address,
-                  placeId: results[0].place_id,
-                });
-              }
-            });
-          }
-        };
-
-        if (!markerRef.current) {
-          markerRef.current = new googleMaps.Marker({
-            map,
-            draggable: true,
-            position: googlePoint(selectedLocation),
-            title: target === 'home' ? t('Ev konumu') : t('Is konumu'),
-            icon: {
-              path: googleMaps.SymbolPath.CIRCLE,
-              fillColor: target === 'home' ? '#445E91' : '#D96C4A',
-              fillOpacity: 1,
-              strokeColor: '#ffffff',
-              strokeWeight: 3,
-              scale: 13,
-            },
-          });
-        }
-
-        markerRef.current.setMap(map);
-        markerRef.current.setPosition(googlePoint(selectedLocation));
-        map.setCenter(googlePoint(selectedLocation));
-
-        mapClickListener = map.addListener('click', (event: any) => {
-          if (!event.latLng) {
-            return;
-          }
-          applyLocation(googleLatLngToPoint(event.latLng));
-          setStatus(t('Konum secildi. Kaydedince backend yola snap edecek.'));
+        markerRef.current = new g.Marker({
+          map,
+          draggable: true,
+          position: start,
+          title: fallbackAddress,
+          icon: {
+            path: g.SymbolPath.CIRCLE,
+            fillColor: target === 'home' ? '#445E91' : '#D96C4A',
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 3,
+            scale: 13,
+          },
         });
-
-        markerDragListener = markerRef.current.addListener('dragend', (event: any) => {
-          if (!event.latLng) {
-            return;
-          }
-          applyLocation(googleLatLngToPoint(event.latLng), undefined, undefined, false);
-          setStatus(t('Pin tasindi. Kaydedince backend yola snap edecek.'));
-        });
-
-        if (inputRef.current && googleMaps.places?.Autocomplete) {
-          const autocomplete = new googleMaps.places.Autocomplete(inputRef.current, {
-            fields: ['formatted_address', 'geometry', 'name', 'place_id'],
-          });
-          autocompleteListener = autocomplete.addListener('place_changed', () => {
-            const place = autocomplete.getPlace();
-            const location = place.geometry?.location;
-            if (!location) {
-              setStatus(t('Adres bulundu ama konum bilgisi gelmedi.'));
-              return;
-            }
-            applyLocation(
-              googleLatLngToPoint(location),
-              place.formatted_address ?? place.name,
-              place.place_id,
-            );
-            setStatus(t('Adres secildi. Kaydetmeye hazir.'));
-          });
-        } else {
-          setStatus(t('Places aramasi yuklenemedi; haritadan pin sec.'));
-        }
+        listeners.push(map.addListener('click', (event: any) => {
+          if (!event.latLng) return;
+          applyPoint({ latitude: event.latLng.lat(), longitude: event.latLng.lng() }, true);
+          setStatus(t('Konum seçildi. Kaydedince en yakın yola oturtulur.'));
+        }));
+        listeners.push(markerRef.current.addListener('dragend', (event: any) => {
+          if (!event.latLng) return;
+          applyPoint({ latitude: event.latLng.lat(), longitude: event.latLng.lng() }, false);
+          setStatus(t('Pin taşındı. Kaydedince en yakın yola oturtulur.'));
+        }));
       })
-      .catch(() => {
-        setStatus(t('Google Maps yuklenemedi; konum secimi icin API key ayarini kontrol et.'));
-      });
+      .catch(() => setStatus(t('Google Maps yüklenemedi; adres aramasıyla seçebilirsin.')));
 
     return () => {
       cancelled = true;
-      mapClickListener?.remove();
-      markerDragListener?.remove();
-      autocompleteListener?.remove();
+      listeners.forEach((l) => l.remove());
+      markerRef.current?.setMap(null);
+      markerRef.current = null;
+      mapRef.current = null;
     };
-  }, [selectedLocation.latitude, selectedLocation.longitude, target]);
+  }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Yazdıkça öneri getir (300 ms bekleyerek — her tuşta Google'a gitmesin)
+  useEffect(() => {
+    const text = query.trim();
+    if (text.length < 2) {
+      setSuggestions([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      searchPlaces(text, sessionTokenRef.current, selectedRef.current)
+        .then((items) => {
+          if (cancelled) return;
+          setSuggestions(items);
+          if (items.length === 0) setStatus(t('Sonuç bulunamadı. Haritadan pin seçebilirsin.'));
+        })
+        .catch(() => {
+          if (!cancelled) setStatus(t('Adres araması şu an çalışmıyor; haritadan pin seç.'));
+        });
+    }, 300);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [query, t]);
+
+  function handlePickSuggestion(suggestion: PlaceSuggestion) {
+    setSuggestions([]);
+    setQuery(suggestion.primaryText);
+    fetchPlace(suggestion.placeId, sessionTokenRef.current)
+      .then((place) => {
+        const point = { latitude: place.latitude, longitude: place.longitude };
+        setSelectedLocation({ ...point, address: place.address || place.name, placeId: place.placeId });
+        markerRef.current?.setPosition(googlePoint(point));
+        mapRef.current?.panTo(googlePoint(point));
+        mapRef.current?.setZoom(16);
+        setStatus(t('Adres seçildi. Gerekirse pini ince ayar için sürükle.'));
+      })
+      .catch(() => setStatus(t('Adresin konumu alınamadı; haritadan pin seç.')))
+      .finally(() => { sessionTokenRef.current = newPlacesSessionToken(); });
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-black/35 p-4 backdrop-blur-sm sm:items-center sm:justify-center">
       <div className="w-full max-w-md overflow-hidden rounded-[28px] border border-[var(--kenar)] bg-[var(--kart)] shadow-2xl">
-        <div className="border-b border-[var(--kenar)] p-4">
+        <div className="relative border-b border-[var(--kenar)] p-4">
           <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--altmetin)]">
             {target === 'home' ? t('Ev adresi') : t('Is adresi')}
           </p>
           <h2 className="mt-1 text-lg font-semibold text-[var(--baslik)]">
-            {t('Google haritadan konum sec')}
+            {target === 'home' ? t('Evinin konumunu seç') : t('İşinin konumunu seç')}
           </h2>
           <input
-            ref={inputRef}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
             placeholder={t('Adres veya yer ara')}
             className="mt-3 w-full rounded-[16px] border border-[var(--kenar)] bg-white/60 px-4 py-3 text-sm outline-none"
           />
+          {suggestions.length > 0 && (
+            <ul className="absolute left-4 right-4 top-full z-10 -mt-2 max-h-64 overflow-y-auto rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] shadow-xl">
+              {suggestions.map((suggestion) => (
+                <li key={suggestion.placeId}>
+                  <button
+                    type="button"
+                    onClick={() => handlePickSuggestion(suggestion)}
+                    className="w-full border-b border-[var(--kenar)] px-4 py-2.5 text-left last:border-b-0 hover:bg-white/50"
+                  >
+                    <p className="text-sm font-semibold text-[var(--baslik)]">{suggestion.primaryText}</p>
+                    {suggestion.secondaryText && (
+                      <p className="text-[11px] text-[var(--altmetin)]">{suggestion.secondaryText}</p>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <div ref={containerRef} className="h-[330px] w-full bg-[var(--kart)]" />
         <div className="space-y-3 p-4">
           <div className="rounded-[16px] border border-[var(--kenar)] bg-white/35 p-3">
             <p className="text-sm font-semibold text-[var(--baslik)]">{selectedLocation.address}</p>
-            <p className="mt-1 text-[11px] text-[var(--altmetin)]">{coordinateText(selectedLocation)}</p>
             <p className="mt-1 text-[11px] text-[var(--altmetin)]">{status}</p>
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -2268,7 +2010,8 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
     mutationFn: fetchRouteCandidates,
     onSuccess: (candidates) => {
       setRouteCandidates(candidates);
-      setSelectedCandidateKey(candidates[0]?.candidateKey ?? null);
+      // Varsayılan: Google'ın önerdiği rota (Google Maps'teki gibi)
+      setSelectedCandidateKey((candidates.find((c) => c.recommended) ?? candidates[0])?.candidateKey ?? null);
       setMessage(candidates.length > 0
         ? t('Sanal durak sayisina gore rota sec.')
         : t('Bu kalkis ve varis icin rota bulunamadi.'));
@@ -2521,7 +2264,7 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
       {pickerTarget && (
         <DriverCommuteLocationPicker
           target={pickerTarget}
-          initialLocation={pickerTarget === 'home' ? homeLocation : workLocation}
+          initialLocation={commutePickerLocation(profile, pickerTarget)}
           saving={commuteLocationMutation.isPending}
           onCancel={() => setPickerTarget(null)}
           onSave={(location) => handleSaveCommuteLocation(pickerTarget, location)}
@@ -2580,6 +2323,8 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
           mapSlot={(
             <DriverLiveMap
               candidate={selectedCandidate ?? undefined}
+              alternatives={routeCandidates.filter((c) => c.candidateKey !== selectedCandidate?.candidateKey)}
+              onSelectCandidate={setSelectedCandidateKey}
               fallbackCenter={routeDraft.origin}
             />
           )}
@@ -2660,6 +2405,7 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
   const profile = useAppStore((state) => state.profile);
   const homeLocation = passengerCommuteLocation(profile, 'home');
   const workLocation = passengerCommuteLocation(profile, 'work');
+  const firstName = profile?.fullName?.trim().split(/\s+/)[0] ?? '';
   const [pickerTarget, setPickerTarget] = useState<DriverCommuteTarget | null>(null);
   const [walkRadius, setWalkRadius] = useState<number>(600);
   const [confirmMatch, setConfirmMatch] = useState<RouteMatchResponse | null>(null);
@@ -2681,15 +2427,14 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
     onSuccess: async (updatedProfile, variables) => {
       useAppStore.getState().setProfile(updatedProfile);
       await queryClient.invalidateQueries({ queryKey: ['profile'] });
-      // Butondan düzenleyip kaydedince canlı harita YANSITSIN: aktif pini (Biniş/Hedef)
-      // yeni kaydedilen konuma taşı. (Kullanıcı isteği: düzenleme butondan → harita güncellensin.)
-      const lat = variables.homeLatitude ?? variables.workLatitude;
-      const lng = variables.homeLongitude ?? variables.workLongitude;
-      if (lat != null && lng != null) {
-        handlePinChange(activePin, { latitude: lat, longitude: lng });
-      }
+      // Biniş/hedef pinlerine DOKUNMUYORUZ. Eskiden kaydedilen yer "aktif pin"e taşınıyordu:
+      // iş kaydedince biniş noktası işe gidiyordu, ev/iş birbirine karışıyordu.
+      // Yolculuğu kurmak "İşe git / Eve git" butonlarının işi.
+      const savedHome = variables.homeLatitude != null;
       setPickerTarget(null);
-      setMessage(t('Konum kaydedildi: {addr}', { addr: updatedProfile.homeAddress ?? updatedProfile.workAddress ?? '' }).trim());
+      setMessage(savedHome
+        ? t('Ev kaydedildi: {addr}', { addr: updatedProfile.homeAddress ?? '' })
+        : t('İş kaydedildi: {addr}', { addr: updatedProfile.workAddress ?? '' }));
     },
     onError: (err: unknown) => {
       const detail = (err as { response?: { status?: number; data?: { message?: string } } })?.response;
@@ -2715,7 +2460,7 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
     mutationFn: createRideRequest,
     onSuccess: async () => {
       setConfirmMatch(null);
-      setSheetState('peek');
+      setSheetState('half');
       setMessage(t('Talep gönderildi. Sürücü onayını bekliyor.'));
       await queryClient.invalidateQueries({ queryKey: ['transport', 'ride-requests'] });
       await queryClient.invalidateQueries({ queryKey: ['transport', 'driver-routes'] });
@@ -2725,6 +2470,12 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
       const data = resp?.data;
       const detail = typeof data === 'string' ? data : (data as { message?: string })?.message;
       const reason = detail ?? (err as Error)?.message ?? t('bilinmeyen hata');
+      if (detail?.includes('already have an active ride request')) {
+        setConfirmMatch(null);
+        setMessage(t('Bu sürücüye zaten talep gönderdin; onayını bekliyorsun. "Taleplerim" bölümünden takip edebilir ya da iptal edebilirsin.'));
+        void queryClient.invalidateQueries({ queryKey: ['transport', 'ride-requests'] });
+        return;
+      }
       setMessage(resp?.status
         ? t('Talep gönderilemedi ({status}): {reason}', { status: resp.status, reason })
         : t('Talep gönderilemedi: {reason}', { reason }));
@@ -2840,7 +2591,6 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
       maxDestinationWalkMeters: walkRadius,
     });
     setRequestedMatch(match); // geometriyi sakla → talep sonrası/sürüş sırasında harita rotayı korur
-    setConfirmMatch(null);
   }
 
   // Yön ön-ayarı: biniş + hedefi BİRLİKTE set eder (sürücüdeki gibi senkronize).
@@ -2929,7 +2679,7 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
       {pickerTarget && (
         <DriverCommuteLocationPicker
           target={pickerTarget}
-          initialLocation={pickerTarget === 'home' ? homeLocation : workLocation}
+          initialLocation={commutePickerLocation(profile, pickerTarget)}
           saving={commuteLocationMutation.isPending}
           onCancel={() => setPickerTarget(null)}
           onSave={(location) => handleSaveCommuteLocation(pickerTarget, location)}
@@ -2952,23 +2702,9 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
         </div>
 
         {/* Üst başlık */}
-        <div className="absolute left-0 right-0 top-0 z-30 flex items-center justify-between bg-gradient-to-b from-[var(--kart)] to-transparent px-4 pb-6 pt-11">
-          <div>
-            <h1 className="text-lg font-bold text-[var(--baslik)]">{t('Ulaşım')}</h1>
-            <p className="text-xs text-[var(--altmetin)]">{t('Yolcu · sanal durak')}</p>
-          </div>
-          <div className="flex rounded-full border border-[var(--kenar)] bg-[var(--kart)]/90 p-0.5 backdrop-blur">
-            {(['pickup', 'destination'] as PassengerPin[]).map((pin) => (
-              <button
-                key={pin}
-                type="button"
-                onClick={() => setActivePin(pin)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold ${activePin === pin ? 'bg-[var(--baslik)] text-[var(--kart)]' : 'text-[var(--altmetin)]'}`}
-              >
-                {pin === 'pickup' ? t('Biniş') : t('Hedef')}
-              </button>
-            ))}
-          </div>
+        <div className="absolute left-0 right-0 top-0 z-30 bg-gradient-to-b from-[var(--kart)] to-transparent px-4 pb-6 pt-11">
+          <h1 className="text-lg font-bold text-[var(--baslik)]">{t('Ulaşım')}</h1>
+          <p className="text-xs text-[var(--altmetin)]">{t('Yolcu · sanal durak')}</p>
         </div>
 
         {/* Alt sheet */}
@@ -3075,27 +2811,23 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
             {/* ── Arama: ev/iş kısayolu + yürüme eşiği + sürücü bul ── */}
             {!acceptedRequest && !confirmMatch && (
               <section>
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--altmetin)]">
-                  {t('Nereye gidiyorsun?')}
+                <p className="mb-2 text-base font-semibold text-[var(--baslik)]">
+                  {firstName ? t('Nereye gidiyorsun, {name}?', { name: firstName }) : t('Nereye gidiyorsun?')}
                 </p>
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => handleTripPreset('toWork')}
-                    className="flex flex-col gap-0.5 rounded-[16px] bg-[var(--kiremit)] px-4 py-3 text-left text-white active:scale-[0.98]"
+                    className="rounded-[16px] bg-[var(--kiremit)] py-4 text-base font-bold text-white active:scale-[0.98]"
                   >
-                    <span className="text-xl">🏠→💼</span>
-                    <span className="text-sm font-bold">{t('İşe git')}</span>
-                    <span className="line-clamp-1 text-[11px] text-white/80">{homeLocation?.address ?? t('Ev?')} → {workLocation?.address ?? t('İş?')}</span>
+                    {t('İşe')}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleTripPreset('toHome')}
-                    className="flex flex-col gap-0.5 rounded-[16px] bg-[var(--adacayi)] px-4 py-3 text-left text-white active:scale-[0.98]"
+                    className="rounded-[16px] bg-[var(--adacayi)] py-4 text-base font-bold text-white active:scale-[0.98]"
                   >
-                    <span className="text-xl">💼→🏠</span>
-                    <span className="text-sm font-bold">{t('Eve git')}</span>
-                    <span className="line-clamp-1 text-[11px] text-white/80">{workLocation?.address ?? t('İş?')} → {homeLocation?.address ?? t('Ev?')}</span>
+                    {t('Eve')}
                   </button>
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2">
@@ -3167,14 +2899,24 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                           <div className="rounded-[10px] bg-[var(--kart)] py-1.5"><p className="text-[var(--altmetin)]">{t('Yer')}</p><p className="font-semibold text-[var(--baslik)]">{match.remainingSeats}</p></div>
                         </div>
                       </button>
-                      <button
-                        type="button"
-                        disabled={!match.requestable}
-                        onClick={() => { setSelectedRouteOfferId(match.routeOfferId); setConfirmMatch(match); setSheetState('half'); }}
-                        className="mt-2.5 w-full rounded-[12px] bg-[var(--kiremit)] py-2.5 text-sm font-semibold text-white disabled:bg-[var(--altmetin)] disabled:opacity-50"
-                      >
-                        {match.requestable ? t('Rotayı göster') : t('Talep kapalı')}
-                      </button>
+                      {(() => {
+                        // Bu sürücüye zaten bekleyen talep var mı? (backend ikinci talebi 400 ile reddeder)
+                        const alreadyRequested = otherRequests.some((r) => r.routeOfferId === match.routeOfferId);
+                        return (
+                          <button
+                            type="button"
+                            disabled={!match.requestable || alreadyRequested}
+                            onClick={() => { setSelectedRouteOfferId(match.routeOfferId); setConfirmMatch(match); setSheetState('half'); }}
+                            className={`mt-2.5 w-full rounded-[12px] py-2.5 text-sm font-semibold disabled:opacity-60 ${alreadyRequested
+                              ? 'border border-[var(--adacayi)] bg-[rgba(122,139,118,0.12)] text-[var(--adacayi)]'
+                              : 'bg-[var(--kiremit)] text-white disabled:bg-[var(--altmetin)]'}`}
+                          >
+                            {alreadyRequested
+                              ? t('✓ Talep gönderildi · onay bekleniyor')
+                              : match.requestable ? t('Rotayı göster') : t('Talep kapalı')}
+                          </button>
+                        );
+                      })()}
                     </article>
                   ))}
                 </div>
