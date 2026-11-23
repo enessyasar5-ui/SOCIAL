@@ -43,6 +43,14 @@ All protected endpoints require a bearer token from `POST /api/auth/login`.
 
 Transport demo seed data is disabled by default. Set `APP_SEED_TRANSPORT_DEMO_ENABLED=true` only when the old local scenario accounts/routes are needed.
 
+## Places (address search, used by web + mobile)
+
+- `GET /api/places/autocomplete?q=...&sessionToken=...&lat=...&lng=...` → `[{placeId, primaryText, secondaryText}]`
+- `GET /api/places/{placeId}?sessionToken=...` → `{placeId, name, address, latitude, longitude}`
+- `GET /api/places/reverse?lat=...&lng=...` → `{placeId, name, address, latitude, longitude}`
+
+Server-side proxy to Google Places API (New) + Geocoding API, so mobile apps do not need a Google JS SDK or an embedded key. Reuse one random `sessionToken` from the first keystroke until a suggestion is picked (cheaper Google billing). `q` shorter than 2 chars returns `[]`.
+
 ## Routes
 
 - `GET /api/routes?context=INDIVIDUAL|COMPANY`
