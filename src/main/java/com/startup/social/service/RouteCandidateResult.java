@@ -9,6 +9,8 @@ public record RouteCandidateResult(
         int coveredStopCount,
         List<Long> coveredStopIds,
         List<String> coveredStopNames,
-        String warning
+        String warning,
+        // Google'ın önerdiği rota mı (ilk istekteki ilk rota). Sürücü ekranında varsayılan seçili gelir.
+        boolean recommended
 ) {
 }

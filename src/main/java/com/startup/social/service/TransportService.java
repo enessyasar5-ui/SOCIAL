@@ -984,17 +984,14 @@ public class TransportService {
         List<RouteGeometryResult> geometries = routeGeometryService.computeRouteCandidates(originStop, destinationStop, List.of());
         List<RouteCandidateResult> candidates = new ArrayList<>();
 
+        // Sıra Google'ın sırası: ilk rota Google'ın önerisi (Google Maps'teki gibi varsayılan),
+        // sonrakiler alternatif. Durak sayısına göre yeniden SIRALAMIYORUZ; sürücü her rotanın
+        // durak sayısını haritada ve listede görüp kendisi seçer.
         for (int index = 0; index < geometries.size(); index += 1) {
             RouteGeometryResult geometry = geometries.get(index);
             candidates.add(scoreRouteCandidate(geometry, stops, index));
         }
-
-        return candidates.stream()
-                .sorted(Comparator
-                        .comparingInt(RouteCandidateResult::coveredStopCount).reversed()
-                        .thenComparing(candidate -> nullableMeters(candidate.geometry().durationSeconds()))
-                        .thenComparing(candidate -> nullableMeters(candidate.geometry().distanceMeters())))
-                .toList();
+        return candidates;
     }
 
     private List<VirtualStop> routeCandidateStops(ContextType context,
@@ -1079,7 +1076,8 @@ public class TransportService {
                 coveredStopNames.size(),
                 coveredStopIds,
                 coveredStopNames,
-                candidateWarning(coveredStopNames.size())
+                candidateWarning(coveredStopNames.size()),
+                index == 0 && !"LOCAL_ROUTE_FALLBACK".equals(geometry.provider())
         );
     }
 
@@ -1105,10 +1103,13 @@ public class TransportService {
     }
 
     private String candidateLabel(RouteGeometryResult geometry, int index) {
+        if (index == 0) {
+            return "Onerilen rota";
+        }
         if ("GOOGLE_ROUTES_AVOID_HIGHWAYS".equals(geometry.provider())) {
             return "Otobandan kacan alternatif";
         }
-        return index == 0 ? "Google onerisi" : "Google alternatifi " + (index + 1);
+        return "Alternatif " + index;
     }
 
     private String candidateWarning(int coveredStopCount) {
@@ -1805,6 +1806,7 @@ public class TransportService {
         dto.setCoveredStopIds(candidate.coveredStopIds());
         dto.setCoveredStopNames(candidate.coveredStopNames());
         dto.setWarning(candidate.warning());
+        dto.setRecommended(candidate.recommended());
         return dto;
     }
 

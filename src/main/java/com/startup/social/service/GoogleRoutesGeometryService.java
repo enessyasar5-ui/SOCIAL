@@ -13,11 +13,9 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 @Service
 public class GoogleRoutesGeometryService implements RouteGeometryService {
@@ -25,6 +23,8 @@ public class GoogleRoutesGeometryService implements RouteGeometryService {
     private static final Logger LOGGER = LoggerFactory.getLogger(GoogleRoutesGeometryService.class);
     private static final String PROVIDER = "GOOGLE_ROUTES";
     private static final String FALLBACK_PROVIDER = "LOCAL_ROUTE_FALLBACK";
+    /** Sürücüye en fazla bu kadar rota gösterilir (Google Maps gibi: 1 öneri + 2 alternatif). */
+    private static final int MAX_CANDIDATES = 3;
     private static final String FIELD_MASK = "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline";
 
     private final RestClient restClient;
@@ -181,33 +181,30 @@ public class GoogleRoutesGeometryService implements RouteGeometryService {
         return request;
     }
 
+    /**
+     * Aynı yolu tekrar eden adayları ayıklar ve en fazla MAX_CANDIDATES rota bırakır.
+     * Sıra korunur: ilk istekteki ilk rota Google'ın önerdiği rotadır, listede hep başta kalır.
+     */
     private List<RouteGeometryResult> dedupeRoutes(List<RouteGeometryResult> routes) {
-        Set<String> seen = new HashSet<>();
         List<RouteGeometryResult> uniqueRoutes = new ArrayList<>();
         for (RouteGeometryResult route : routes) {
-            String signature = routeSignature(route);
-            if (seen.add(signature)) {
+            boolean duplicate = uniqueRoutes.stream().anyMatch(kept -> isSameRoute(kept, route));
+            if (!duplicate) {
                 uniqueRoutes.add(route);
+            }
+            if (uniqueRoutes.size() == MAX_CANDIDATES) {
+                break;
             }
         }
         return uniqueRoutes;
     }
 
-    private String routeSignature(RouteGeometryResult route) {
-        if (route.encodedPolyline() != null && !route.encodedPolyline().isBlank()) {
-            return route.encodedPolyline();
+    private boolean isSameRoute(RouteGeometryResult first, RouteGeometryResult second) {
+        String firstPolyline = first.encodedPolyline();
+        if (firstPolyline != null && !firstPolyline.isBlank() && firstPolyline.equals(second.encodedPolyline())) {
+            return true;
         }
-        if (route.routePath() == null || route.routePath().isEmpty()) {
-            return String.valueOf(route.distanceMeters());
-        }
-        RouteGeometryPointDTO first = route.routePath().getFirst();
-        RouteGeometryPointDTO middle = route.routePath().get(route.routePath().size() / 2);
-        RouteGeometryPointDTO last = route.routePath().getLast();
-        return roundedPoint(first) + "|" + roundedPoint(middle) + "|" + roundedPoint(last);
-    }
-
-    private String roundedPoint(RouteGeometryPointDTO point) {
-        return String.format("%.4f,%.4f", point.getLatitude(), point.getLongitude());
+        return RouteSimilarity.isSameRoute(first.routePath(), second.routePath());
     }
 
     private Map<String, Object> waypoint(VirtualStop stop) {

@@ -46,6 +46,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -295,7 +296,7 @@ class TransportServiceRouteCreationTest {
     }
 
     @Test
-    void listRouteCandidates_sortsByCoveredStopCount() {
+    void listRouteCandidates_keepsGoogleOrderAndMarksRecommended() {
         User driver = buildUser(21L, "Demo Surucu");
         DriverProfile driverProfile = buildApprovedDriver(driver);
         RouteCandidateRequestDTO request = new RouteCandidateRequestDTO();
@@ -338,12 +339,15 @@ class TransportServiceRouteCreationTest {
 
         List<RouteCandidateResponseDTO> candidates = transportService.listRouteCandidates(driver, request);
 
+        // Google'ın ilk rotası (önerilen) durak kapsamı az olsa bile başta ve işaretli kalır
         assertEquals(2, candidates.size());
-        assertEquals("GOOGLE_ROUTES_AVOID_HIGHWAYS", candidates.getFirst().getSource());
-        assertEquals(5, candidates.getFirst().getCoveredStopCount());
-        assertEquals("GOOGLE_ROUTES", candidates.get(1).getSource());
-        assertEquals(0, candidates.get(1).getCoveredStopCount());
-        assertEquals("Durak kapsami yok; otoban agirlikli olabilir.", candidates.get(1).getWarning());
+        assertEquals("GOOGLE_ROUTES", candidates.getFirst().getSource());
+        assertTrue(candidates.getFirst().isRecommended());
+        assertEquals(0, candidates.getFirst().getCoveredStopCount());
+        assertEquals("Durak kapsami yok; otoban agirlikli olabilir.", candidates.getFirst().getWarning());
+        assertEquals("GOOGLE_ROUTES_AVOID_HIGHWAYS", candidates.get(1).getSource());
+        assertFalse(candidates.get(1).isRecommended());
+        assertEquals(5, candidates.get(1).getCoveredStopCount());
     }
 
     @Test
