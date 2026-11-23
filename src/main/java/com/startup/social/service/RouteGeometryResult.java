@@ -9,6 +9,20 @@ public record RouteGeometryResult(
         List<RouteGeometryPointDTO> routePath,
         Integer distanceMeters,
         Integer durationSeconds,
-        String provider
+        String provider,
+        // Rotanın durak konamayan parçaları (otoyol/rampa). Bilinmiyorsa boş → her yere durak konabilir.
+        List<NoStopRange> noStopRanges
 ) {
+
+    public RouteGeometryResult {
+        noStopRanges = noStopRanges == null ? List.of() : List.copyOf(noStopRanges);
+    }
+
+    public RouteGeometryResult(String encodedPolyline,
+                               List<RouteGeometryPointDTO> routePath,
+                               Integer distanceMeters,
+                               Integer durationSeconds,
+                               String provider) {
+        this(encodedPolyline, routePath, distanceMeters, durationSeconds, provider, List.of());
+    }
 }

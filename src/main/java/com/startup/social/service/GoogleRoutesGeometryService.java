@@ -25,7 +25,11 @@ public class GoogleRoutesGeometryService implements RouteGeometryService {
     private static final String FALLBACK_PROVIDER = "LOCAL_ROUTE_FALLBACK";
     /** Sürücüye en fazla bu kadar rota gösterilir (Google Maps gibi: 1 öneri + 2 alternatif). */
     private static final int MAX_CANDIDATES = 3;
-    private static final String FIELD_MASK = "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline";
+    // Adım verisi (talimat + adım çizgisi) otoyol/rampa parçalarını bulmak için: oralara durak konmaz.
+    private static final String FIELD_MASK = "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,"
+            + "routes.legs.steps.polyline.encodedPolyline,routes.legs.steps.navigationInstruction";
+    // Otoyol parçasının iki ucuna eklenen pay: kavşak/köprü altı gibi tam sınırdaki noktalara da durak konmasın.
+    private static final double NO_STOP_EDGE_BUFFER_METERS = 40;
 
     private final RestClient restClient;
     private final String apiKey;
@@ -110,12 +114,14 @@ public class GoogleRoutesGeometryService implements RouteGeometryService {
             if (encodedPolyline == null || encodedPolyline.isBlank()) {
                 continue;
             }
+            List<RouteGeometryPointDTO> routePath = decodePolyline(encodedPolyline);
             routeResults.add(new RouteGeometryResult(
                     encodedPolyline,
-                    decodePolyline(encodedPolyline),
+                    routePath,
                     route.path("distanceMeters").isNumber() ? route.path("distanceMeters").asInt() : null,
                     parseDurationSeconds(route.path("duration").asText(null)),
-                    provider
+                    provider,
+                    noStopRanges(route, pathLengthMeters(routePath))
             ));
         }
 
@@ -176,6 +182,7 @@ public class GoogleRoutesGeometryService implements RouteGeometryService {
         if (avoidHighways) {
             request.put("routeModifiers", Map.of("avoidHighways", true));
         }
+        request.put("languageCode", "tr");
         request.put("polylineQuality", "HIGH_QUALITY");
         request.put("polylineEncoding", "ENCODED_POLYLINE");
         return request;
@@ -230,6 +237,57 @@ public class GoogleRoutesGeometryService implements RouteGeometryService {
         } catch (NumberFormatException exception) {
             return null;
         }
+    }
+
+    /**
+     * Rotanın otoyol/rampa parçalarını, rotanın başından itibaren metre olarak çıkarır.
+     *
+     * Her adımın kendi çizgisi var; adımları sırayla uç uca ekleyip her adımın nerede başlayıp
+     * bittiğini ölçüyoruz. Adım çizgileri toplamı, ana rota çizgisinden birkaç metre farklı
+     * olabildiği için aralıklar ana rota uzunluğuna oranlanır.
+     */
+    private List<NoStopRange> noStopRanges(JsonNode route, double routeLengthMeters) {
+        List<double[]> raw = new ArrayList<>();
+        double stepsLength = 0;
+        for (JsonNode leg : route.path("legs")) {
+            for (JsonNode step : leg.path("steps")) {
+                String stepPolyline = step.path("polyline").path("encodedPolyline").asText("");
+                double stepLength = stepPolyline.isBlank() ? 0 : pathLengthMeters(decodePolyline(stepPolyline));
+                JsonNode instruction = step.path("navigationInstruction");
+                if (RoadClassifier.isNoStopStep(instruction.path("maneuver").asText(null), instruction.path("instructions").asText(null))) {
+                    raw.add(new double[]{stepsLength, stepsLength + stepLength});
+                }
+                stepsLength += stepLength;
+            }
+        }
+        if (raw.isEmpty() || stepsLength <= 0 || routeLengthMeters <= 0) {
+            return List.of();
+        }
+
+        double scale = routeLengthMeters / stepsLength;
+        List<NoStopRange> merged = new ArrayList<>();
+        for (double[] range : raw) {
+            double start = Math.max(0, range[0] * scale - NO_STOP_EDGE_BUFFER_METERS);
+            double end = Math.min(routeLengthMeters, range[1] * scale + NO_STOP_EDGE_BUFFER_METERS);
+            NoStopRange last = merged.isEmpty() ? null : merged.getLast();
+            if (last != null && start <= last.endMeters()) {
+                // Rampa + otoyol + rampa gibi art arda gelen parçaları tek aralıkta birleştir
+                merged.set(merged.size() - 1, new NoStopRange(last.startMeters(), Math.max(last.endMeters(), end)));
+            } else {
+                merged.add(new NoStopRange(start, end));
+            }
+        }
+        return merged;
+    }
+
+    private double pathLengthMeters(List<RouteGeometryPointDTO> path) {
+        double length = 0;
+        for (int index = 0; index < path.size() - 1; index++) {
+            RouteGeometryPointDTO a = path.get(index);
+            RouteGeometryPointDTO b = path.get(index + 1);
+            length += RoutePolylineMatcher.distanceMeters(a.getLatitude(), a.getLongitude(), b.getLatitude(), b.getLongitude());
+        }
+        return length;
     }
 
     private List<RouteGeometryPointDTO> decodePolyline(String encodedPolyline) {

@@ -72,6 +72,8 @@ public class TransportService {
     private static final double TEMPORARY_STOP_COORDINATE_TOLERANCE = 0.00001;
     private static final TypeReference<List<RouteGeometryPointDTO>> ROUTE_PATH_TYPE = new TypeReference<>() {
     };
+    private static final TypeReference<List<NoStopRange>> NO_STOP_RANGES_TYPE = new TypeReference<>() {
+    };
     private static final TypeReference<List<Long>> LONG_LIST_TYPE = new TypeReference<>() {
     };
 
@@ -1055,10 +1057,12 @@ public class TransportService {
 
         if (routePath.size() >= 2) {
             for (VirtualStop stop : stops) {
-                RoutePolylineMatch match = RoutePolylineMatcher.findNearestPoint(
+                // Otoyolun yanındaki ama otoyoldan ulaşılamayan duraklar "kapsanan" sayılmasın
+                RoutePolylineMatch match = RoutePolylineMatcher.findNearestAllowedPoint(
                         routePath,
                         stop.getLatitude(),
-                        stop.getLongitude()
+                        stop.getLongitude(),
+                        geometry.noStopRanges()
                 );
                 if (match.distanceMeters() <= ROUTE_CANDIDATE_STOP_COVERAGE_METERS) {
                     if (stop.getId() != null) {
@@ -1177,15 +1181,20 @@ public class TransportService {
             return dto;
         }
 
-        RoutePolylineMatch pickupMatch = RoutePolylineMatcher.findNearestPoint(
+        // Biniş/iniş rotanın otoyol/rampa parçalarına düşmesin: en yakın İZİNLİ nokta.
+        // Uygun nokta uzaksa yürüme mesafesi büyür ve doğal olarak PICKUP_TOO_FAR olur.
+        List<NoStopRange> noStopRanges = readNoStopRanges(routeOffer);
+        RoutePolylineMatch pickupMatch = RoutePolylineMatcher.findNearestAllowedPoint(
                 routePath,
                 pickupSnap.latitude(),
-                pickupSnap.longitude()
+                pickupSnap.longitude(),
+                noStopRanges
         );
-        RoutePolylineMatch dropoffMatch = RoutePolylineMatcher.findNearestPoint(
+        RoutePolylineMatch dropoffMatch = RoutePolylineMatcher.findNearestAllowedPoint(
                 routePath,
                 destinationSnap.latitude(),
-                destinationSnap.longitude()
+                destinationSnap.longitude(),
+                noStopRanges
         );
 
         int pickupWalkMeters = (int) Math.round(RoutePolylineMatcher.distanceMeters(
@@ -1524,6 +1533,7 @@ public class TransportService {
     private void applyRouteGeometry(RouteOffer routeOffer, RouteGeometryResult routeGeometry) {
         routeOffer.setRouteEncodedPolyline(routeGeometry.encodedPolyline());
         routeOffer.setRoutePathJson(writeRoutePath(routeGeometry.routePath()));
+        routeOffer.setNoStopRangesJson(writeNoStopRanges(routeGeometry.noStopRanges()));
         routeOffer.setRouteDistanceMeters(routeGeometry.distanceMeters());
         routeOffer.setRouteDurationSeconds(routeGeometry.durationSeconds());
         routeOffer.setRoutingProvider(routeGeometry.provider());
@@ -1585,7 +1595,7 @@ public class TransportService {
             routeOffer.setRouteCandidateWarning(null);
         }
 
-        refreshApprovedRequestRouteMetrics(approvedRequests, routeGeometry.routePath());
+        refreshApprovedRequestRouteMetrics(approvedRequests, routeGeometry.routePath(), routeGeometry.noStopRanges());
         rideRequestRepository.saveAll(approvedRequests);
         return routeOfferRepository.save(routeOffer);
     }
@@ -1601,6 +1611,7 @@ public class TransportService {
         }
 
         Integer routeDistanceMeters = routeOffer.getRouteDistanceMeters();
+        List<NoStopRange> noStopRanges = readNoStopRanges(routeOffer);
         return rideRequestRepository.findAllByRouteOfferId(routeOffer.getId())
                 .stream()
                 .filter(request -> request.getStatus() == RideRequestStatus.APPROVED)
@@ -1613,10 +1624,11 @@ public class TransportService {
                     if (request.getOriginStop() == null) {
                         return false;
                     }
-                    RoutePolylineMatch pickupMatch = RoutePolylineMatcher.findNearestPoint(
+                    RoutePolylineMatch pickupMatch = RoutePolylineMatcher.findNearestAllowedPoint(
                             routePath,
                             request.getOriginStop().getLatitude(),
-                            request.getOriginStop().getLongitude()
+                            request.getOriginStop().getLongitude(),
+                            noStopRanges
                     );
                     return RoutePolylineMatcher.distanceMeters(
                             request.getOriginStop().getLatitude(),
@@ -1628,17 +1640,19 @@ public class TransportService {
     }
 
     private void refreshApprovedRequestRouteMetrics(List<RideRequest> approvedRequests,
-                                                    List<RouteGeometryPointDTO> routePath) {
+                                                    List<RouteGeometryPointDTO> routePath,
+                                                    List<NoStopRange> noStopRanges) {
         if (routePath == null || routePath.size() < 2) {
             return;
         }
 
         for (RideRequest request : approvedRequests) {
             if (request.getOriginStop() != null) {
-                RoutePolylineMatch pickupMatch = RoutePolylineMatcher.findNearestPoint(
+                RoutePolylineMatch pickupMatch = RoutePolylineMatcher.findNearestAllowedPoint(
                         routePath,
                         request.getOriginStop().getLatitude(),
-                        request.getOriginStop().getLongitude()
+                        request.getOriginStop().getLongitude(),
+                        noStopRanges
                 );
                 request.setPickupRouteOffsetMeters(pickupMatch.offsetMeters());
                 request.setPickupWalkMeters((int) Math.round(RoutePolylineMatcher.distanceMeters(
@@ -1654,10 +1668,11 @@ public class TransportService {
             }
 
             if (request.getDestinationStop() != null) {
-                RoutePolylineMatch dropoffMatch = RoutePolylineMatcher.findNearestPoint(
+                RoutePolylineMatch dropoffMatch = RoutePolylineMatcher.findNearestAllowedPoint(
                         routePath,
                         request.getDestinationStop().getLatitude(),
-                        request.getDestinationStop().getLongitude()
+                        request.getDestinationStop().getLongitude(),
+                        noStopRanges
                 );
                 request.setDropoffRouteOffsetMeters(dropoffMatch.offsetMeters());
                 request.setDestinationWalkMeters((int) Math.round(RoutePolylineMatcher.distanceMeters(
@@ -1707,6 +1722,26 @@ public class TransportService {
             return routePath == null ? List.of() : routePath;
         } catch (Exception exception) {
             return List.of();
+        }
+    }
+
+    private List<NoStopRange> readNoStopRanges(RouteOffer routeOffer) {
+        if (routeOffer.getNoStopRangesJson() == null || routeOffer.getNoStopRangesJson().isBlank()) {
+            return List.of();
+        }
+        try {
+            List<NoStopRange> ranges = objectMapper.readValue(routeOffer.getNoStopRangesJson(), NO_STOP_RANGES_TYPE);
+            return ranges == null ? List.of() : ranges;
+        } catch (Exception exception) {
+            return List.of();
+        }
+    }
+
+    private String writeNoStopRanges(List<NoStopRange> ranges) {
+        try {
+            return objectMapper.writeValueAsString(ranges == null ? List.of() : ranges);
+        } catch (Exception exception) {
+            return "[]";
         }
     }
 

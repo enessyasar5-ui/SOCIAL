@@ -78,6 +78,11 @@ public class RouteOffer {
     @Column(columnDefinition = "LONGTEXT")
     private String coveredStopIdsJson;
 
+    // Rotanın durak konamayan parçaları (otoyol/rampa), [{startMeters,endMeters}] JSON. Boş = kısıt yok.
+    @Lob
+    @Column(columnDefinition = "LONGTEXT")
+    private String noStopRangesJson;
+
     @Column
     private String routeCandidateSource;
 

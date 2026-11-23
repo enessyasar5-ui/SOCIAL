@@ -77,6 +77,45 @@ class GoogleRoutesGeometryServiceTest {
         server.verify();
     }
 
+    @Test
+    void computeRoute_marksMotorwayStepsAsNoStopRanges() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        GoogleRoutesGeometryService service = new GoogleRoutesGeometryService(builder, "https://routes.googleapis.com", "test-key");
+
+        // ~2226 m rota: 0–556 m mahalle yolu, 556–1670 m O-30 otoyolu, 1670–2226 m şehir caddesi
+        server.expect(requestTo("https://routes.googleapis.com/directions/v2:computeRoutes"))
+                .andExpect(method(POST))
+                .andRespond(withSuccess("""
+                        {
+                          "routes": [{
+                            "distanceMeters": 2226,
+                            "duration": "180s",
+                            "polyline": {"encodedPolyline": "???o}@?o}@"},
+                            "legs": [{
+                              "steps": [
+                                {"polyline": {"encodedPolyline": "???g^"},
+                                 "navigationInstruction": {"maneuver": "DEPART", "instructions": "Kumru Sk. yönünde ilerleyin"}},
+                                {"polyline": {"encodedPolyline": "?g^?o}@"},
+                                 "navigationInstruction": {"maneuver": "MERGE", "instructions": "İzmir Çevre Yolu/O-30/E87 girin"}},
+                                {"polyline": {"encodedPolyline": "?w|A?g^"},
+                                 "navigationInstruction": {"maneuver": "TURN_LEFT", "instructions": "İstiklal Cd. yönünde sola dönün"}}
+                              ]
+                            }]
+                          }]
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        RouteGeometryResult route = service.computeRoute(stop("Origin", 0.0, 0.0), stop("Destination", 0.0, 0.02), List.of());
+
+        assertEquals(1, route.noStopRanges().size());
+        NoStopRange motorway = route.noStopRanges().getFirst();
+        // Otoyol adımı 556–1670 m; iki uca 40 m pay eklenir
+        assertEquals(556 - 40, motorway.startMeters(), 5);
+        assertEquals(1670 + 40, motorway.endMeters(), 5);
+        server.verify();
+    }
+
     private VirtualStop stop(String name, double latitude, double longitude) {
         VirtualStop stop = new VirtualStop();
         stop.setName(name);
