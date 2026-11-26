@@ -37,6 +37,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.util.HashMap;
 import java.util.List;
@@ -236,7 +237,8 @@ class SocialApplicationSeedDataTest {
                 subscriptionPlanRepository,
                 subscriptionRepository,
                 passwordEncoder,
-                true
+                true,
+                org.mockito.Mockito.mock(PlatformTransactionManager.class)
         );
 
         runner.run();

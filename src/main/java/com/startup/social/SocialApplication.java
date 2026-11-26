@@ -44,6 +44,8 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -119,8 +121,11 @@ public class SocialApplication {
                                SubscriptionPlanRepository subscriptionPlanRepository,
                                SubscriptionRepository subscriptionRepository,
                                PasswordEncoder passwordEncoder,
-                               @Value("${app.seed.transport-demo.enabled:false}") boolean transportDemoSeedEnabled) {
-        return args -> {
+                               @Value("${app.seed.transport-demo.enabled:false}") boolean transportDemoSeedEnabled,
+                               PlatformTransactionManager transactionManager) {
+        // Tum seed tek transaction'da calisir; aksi halde (open-in-view=false) Event.packages gibi
+        // lazy iliskiler bos DB'de ilk acilista LazyInitializationException ile uygulamayi durdurur.
+        return args -> new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             Company company = companyRepository.findByCode("ARKASHOLLANDBV").orElseGet(() -> {
                 Company newCompany = new Company();
                 newCompany.setName("Arkas Holland BV");
@@ -254,7 +259,7 @@ public class SocialApplication {
                     route800Driver,
                     bayrakliPassenger
             );
-        };
+        });
     }
 
     private static Venue createVenue() {
