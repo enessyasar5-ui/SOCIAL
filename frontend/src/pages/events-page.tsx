@@ -6,6 +6,7 @@ import { useT } from '../lib/i18n';
 import { pointsFromTl } from '../lib/points';
 import { getEventImage } from '../mock/events';
 import { useAppStore } from '../store/app-store';
+import { UI_ANIMATIONS_ENABLED } from '../lib/motion';
 import type { TFunction } from '../lib/i18n';
 import type { EventResponse } from '../types/api';
 
@@ -139,11 +140,14 @@ export function EventsPage() {
         />
 
         {/* Tür çipleri */}
-        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        <div className="no-scrollbar motion-scroll -mx-4 flex snap-x snap-proximity scroll-px-4 gap-2 overflow-x-auto px-4 pb-1">
           <button
             type="button"
-            onClick={() => setTypeFilter('all')}
-            className={`flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-medium ${
+            onClick={(e) => {
+              setTypeFilter('all');
+              centerChip(e.currentTarget);
+            }}
+            className={`flex h-10 shrink-0 snap-start items-center rounded-full border px-4 text-sm font-medium ${
               typeFilter === 'all' ? 'border-[var(--kiremit)] bg-[var(--kiremit)] text-white' : 'border-[var(--kenar)] bg-[var(--kart)] text-[var(--baslik)]'
             }`}
           >
@@ -156,8 +160,11 @@ export function EventsPage() {
               <button
                 key={type}
                 type="button"
-                onClick={() => setTypeFilter(type)}
-                className={`flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium ${
+                onClick={(e) => {
+                  setTypeFilter(type);
+                  centerChip(e.currentTarget);
+                }}
+                className={`flex h-10 shrink-0 snap-start items-center gap-1.5 rounded-full border px-4 text-sm font-medium ${
                   active ? 'border-[var(--kiremit)] bg-[var(--kiremit)] text-white' : 'border-[var(--kenar)] bg-[var(--kart)] text-[var(--baslik)]'
                 }`}
               >
@@ -277,4 +284,13 @@ export function EventsPage() {
       </section>
     </div>
   );
+}
+
+/** Seçilen çipi şeridin ortasına kaydırır; animasyonlar kapalıysa anında getirir. */
+function centerChip(chip: HTMLElement) {
+  chip.scrollIntoView({
+    behavior: UI_ANIMATIONS_ENABLED ? 'smooth' : 'auto',
+    inline: 'center',
+    block: 'nearest',
+  });
 }

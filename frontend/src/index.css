@@ -49,6 +49,71 @@ input {
   --zemin: #1F1C19;
 }
 
+/* ---------------------------------------------------------------------------
+ * UI animasyonları
+ * Yalnızca <html data-motion="on"> iken çalışır (bkz. src/lib/motion.ts).
+ * Kapatmak: frontend/.env → VITE_UI_ANIMATIONS=off. "Hareketi azalt" tercihinde otomatik kapalı.
+ * --------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* base katmanında: bileşende verilen transition-* / active:* sınıfları her zaman önceliklidir. */
+  @layer base {
+    html[data-motion='on'] :is(button, a, [role='button'], input, select, textarea) {
+      transition:
+        background-color 180ms ease,
+        color 180ms ease,
+        border-color 180ms ease,
+        box-shadow 180ms ease,
+        opacity 180ms ease,
+        transform 140ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    /* Basınca hafif içe çökme; bırakınca yaylanarak geri döner. */
+    html[data-motion='on'] :is(button, a, [role='button']):not(:disabled):active {
+      transform: scale(0.96);
+    }
+  }
+
+  /* Tema / mod değişimi: ~300 ms boyunca tüm yüzeylerin rengi yumuşakça döner. */
+  html[data-motion='on'].motion-theme-switch,
+  html[data-motion='on'].motion-theme-switch *:not(.motion-slide),
+  html[data-motion='on'].motion-theme-switch *::before,
+  html[data-motion='on'].motion-theme-switch *::after {
+    transition:
+      background-color 280ms ease,
+      color 280ms ease,
+      border-color 280ms ease,
+      fill 280ms ease,
+      stroke 280ms ease !important;
+  }
+
+  /* Kayan seçim hapı ve anahtar topuzu: hafif yaylanarak yerine oturur. */
+  html[data-motion='on'] .motion-slide {
+    transition:
+      transform 340ms cubic-bezier(0.34, 1.36, 0.64, 1),
+      translate 340ms cubic-bezier(0.34, 1.36, 0.64, 1),
+      background-color 200ms ease;
+  }
+
+  /* Yatay şeritler: elle değil kodla yapılan kaydırmalar yumuşak olsun. */
+  html[data-motion='on'] .motion-scroll {
+    scroll-behavior: smooth;
+  }
+
+  /* Sekme/sayfa geçişi: yalnızca opaklık (transform, içerideki fixed panelleri bozardı). */
+  html[data-motion='on'] .motion-page {
+    animation: motion-page-in 220ms ease-out;
+  }
+}
+
+@keyframes motion-page-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* Yatay kaydırılan çip/şerit barlarında native scrollbar'ı gizle (mobil görünüm). */
 .no-scrollbar {
   -ms-overflow-style: none;

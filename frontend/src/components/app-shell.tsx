@@ -1,15 +1,17 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import axios from 'axios';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { fetchProfile } from '../lib/api';
 import { useAppStore } from '../store/app-store';
 import { useT } from '../lib/i18n';
 import { BottomNav } from './bottom-nav';
+import { runThemeSwitchTransition } from '../lib/motion';
 
 export function AppShell() {
   const t = useT();
   const navigate = useNavigate();
+  const location = useLocation();
   const token = useAppStore((state) => state.token);
   const mode = useAppStore((state) => state.mode);
   const theme = useAppStore((state) => state.theme);
@@ -47,14 +49,26 @@ export function AppShell() {
     }
   }, [mode, profileQuery.data, setMode, setProfile]);
 
+  // Tema veya Bireysel/Kurumsal mod değişince renkler bir anda değil, yumuşakça dönsün (ilk açılış hariç).
+  const isFirstRender = useRef(true);
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    runThemeSwitchTransition();
+  }, [theme, mode]);
+
   const resolvedProfile = profile ?? profileQuery.data ?? null;
 
+  // Tema tercihi her iki modda da geçerli: kurumsal modun koyu hali lacivert palet,
+  // açık hali bireysel modla aynı açık palet.
   const shellTheme =
-    mode === 'corporate'
-      ? 'corporate bg-[var(--corp-bg)] text-white'
-      : theme === 'dark'
-        ? 'dark-mode bg-[var(--koyu-zemin)] text-white'
-        : 'bg-[var(--zemin)] text-[var(--baslik)]';
+    theme === 'dark'
+      ? mode === 'corporate'
+        ? 'corporate bg-[var(--corp-bg)] text-white'
+        : 'dark-mode bg-[var(--koyu-zemin)] text-white'
+      : 'bg-[var(--zemin)] text-[var(--baslik)]';
 
   if (profileQuery.isLoading && !resolvedProfile) {
     return (
@@ -99,7 +113,9 @@ export function AppShell() {
           )}
         </header>
 
-        <Outlet context={{ profile: resolvedProfile }} />
+        <div key={location.pathname} className="motion-page">
+          <Outlet context={{ profile: resolvedProfile }} />
+        </div>
       </div>
 
       <BottomNav />

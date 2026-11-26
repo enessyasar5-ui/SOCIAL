@@ -273,7 +273,7 @@ export function EventDetailPage() {
                 <p className="mt-0.5 text-xs text-[var(--altmetin)]">{t('(en az {n} katılımcı almalısınız)', { n: MIN_CARPOOL_PLEDGE })}</p>
               </div>
               <span className={`mt-1 flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition ${byCar ? 'bg-[var(--adacayi)]' : 'bg-[var(--kenar)]'}`}>
-                <span className={`block h-5 w-5 rounded-full bg-white shadow transition ${byCar ? 'translate-x-4' : ''}`} />
+                <span className={`motion-slide block h-5 w-5 rounded-full bg-white shadow transition ${byCar ? 'translate-x-4' : ''}`} />
               </span>
             </div>
           </button>
