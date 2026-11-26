@@ -623,6 +623,9 @@ public class TransportService {
                         originStop.getId(),
                         destinationStop.getId()
                 )
+                // Etkinlige bagli rota ile normal rota (ayni duraklar) birbirinin uzerine yazilmasin.
+                .filter(existing -> java.util.Objects.equals(
+                        existing.getEvent() == null ? null : existing.getEvent().getId(), request.getEventId()))
                 .orElseGet(RouteOffer::new);
 
         routeOffer.setDriver(user);
