@@ -13,6 +13,7 @@ import com.startup.social.security.JwtUtil;
 import com.startup.social.security.LoginRateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -33,6 +34,8 @@ public class AuthController {
     private final JwtUtil jwtUtil;
     private final LoginRateLimiter loginRateLimiter;
     private final ClientIpResolver clientIpResolver;
+    private final int ipMaxFailures;
+    private final int pairMaxFailures;
 
     public AuthController(UserRepository userRepository,
                           PasswordEncoder passwordEncoder,
@@ -40,7 +43,11 @@ public class AuthController {
                           CompanyRepository companyRepository,
                           CompanyMembershipRepository companyMembershipRepository,
                           LoginRateLimiter loginRateLimiter,
-                          ClientIpResolver clientIpResolver) {
+                          ClientIpResolver clientIpResolver,
+                          @Value("${app.security.login.ip-max-failures:50}") int ipMaxFailures,
+                          @Value("${app.security.login.pair-max-failures:10}") int pairMaxFailures) {
+        this.ipMaxFailures = Math.max(1, ipMaxFailures);
+        this.pairMaxFailures = Math.max(1, pairMaxFailures);
         this.companyRepository = companyRepository;
         this.companyMembershipRepository = companyMembershipRepository;
         this.userRepository = userRepository;
@@ -84,12 +91,16 @@ public class AuthController {
     public ResponseEntity<?> login(@RequestBody @Valid AuthLoginRequestDTO request,
                                    HttpServletRequest httpRequest) {
         String email = normalizeEmail(request.getEmail());
-        String ipKey = "ip:" + clientIpResolver.resolve(httpRequest);
-        String emailKey = "email:" + email;
+        String clientIp = clientIpResolver.resolve(httpRequest);
+        String ipKey = "ip:" + clientIp;
+        String pairKey = "pair:" + clientIp + "|" + email;
 
-        // Kaba-kuvvet korumasi: IP basina VE hesap basina ayri sayac. Biri IP degistirse
-        // bile ayni hesaba sinirsiz deneme yapamaz.
-        if (loginRateLimiter.isBlocked(ipKey) || loginRateLimiter.isBlocked(emailKey)) {
+        // Kaba-kuvvet korumasi saldirganin kendisine uygulanir, hesaba degil:
+        //  - IP basina genis sinir (password spraying),
+        //  - IP + e-posta cifti basina dar sinir.
+        // Hesap basina kilit YOK: aksi halde biri kurbanin e-postasiyla bilerek yanlis deneyip
+        // kurbani kendi hesabindan kilitleyebilirdi.
+        if (loginRateLimiter.isBlocked(ipKey, ipMaxFailures) || loginRateLimiter.isBlocked(pairKey, pairMaxFailures)) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .body(Map.of("message", "Cok fazla basarisiz deneme. Lutfen biraz sonra tekrar deneyin."));
         }
@@ -99,13 +110,14 @@ public class AuthController {
         // Kullanici yok VEYA sifre yanlis ayni yanit: e-postanin kayitli olup olmadigini sizdirmayiz.
         if (userOpt.isEmpty() || !passwordEncoder.matches(request.getPassword(), userOpt.get().getPassword())) {
             loginRateLimiter.recordFailure(ipKey);
-            loginRateLimiter.recordFailure(emailKey);
+            loginRateLimiter.recordFailure(pairKey);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "E-posta veya sifre hatali."));
         }
 
-        loginRateLimiter.reset(ipKey);
-        loginRateLimiter.reset(emailKey);
+        // Yalnizca ciftin sayaci sifirlanir. IP sayaci SIFIRLANMAZ: tek gecerli hesabi olan saldirgan
+        // arada kendi hesabina girerek IP sinirini atlatamasin.
+        loginRateLimiter.reset(pairKey);
         String token = jwtUtil.generateToken(userOpt.get().getEmail());
         return ResponseEntity.ok(Map.of("token", token));
     }
