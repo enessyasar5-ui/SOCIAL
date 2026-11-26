@@ -23,6 +23,8 @@ public class TopicSubscriptionGuard {
 
     private static final Pattern TRIP_LOCATION = Pattern.compile("^/topic/trip/(\\d+)/location$");
     private static final Pattern DRIVER_INTENTS = Pattern.compile("^/topic/driver/(\\d+)/passenger-intents$");
+    /** Istemcinin SEND ile yazabilecegi TEK adres. Yetki (sürücü mü?) controller'da kontrol edilir. */
+    private static final Pattern SEND_TRIP_LOCATION = Pattern.compile("^/app/trip/\\d+/location$");
     private static final EnumSet<RideRequestStatus> LIVE_REQUEST =
             EnumSet.of(RideRequestStatus.PENDING, RideRequestStatus.APPROVED);
 
@@ -56,6 +58,18 @@ public class TopicSubscriptionGuard {
         }
 
         return false;
+    }
+
+    /**
+     * STOMP SEND izin listesi (varsayilan: kapali). Istemci /topic veya /queue kanallarina
+     * dogrudan yazamaz; yalnizca sunucunun kontrol ettigi /app uclarina mesaj gonderebilir.
+     * Yeni bir @MessageMapping eklendiginde buraya da eklenmelidir.
+     */
+    public boolean canSend(String email, String destination) {
+        if (email == null || destination == null) {
+            return false;
+        }
+        return SEND_TRIP_LOCATION.matcher(destination).matches();
     }
 
     /** Canli konum: yolculugun sürücüsü ve o rotada bekleyen/onayli talebi olan yolcular. */

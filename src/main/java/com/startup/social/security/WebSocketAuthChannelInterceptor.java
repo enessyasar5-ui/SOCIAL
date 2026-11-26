@@ -40,21 +40,49 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
             return message;
         }
 
-        if (accessor.getCommand() == StompCommand.SUBSCRIBE) {
-            Principal user = accessor.getUser();
-            if (user == null || !subscriptionGuard.canSubscribe(user.getName(), accessor.getDestination())) {
-                // Abonelik sessizce dusurulur (null = mesaj islenmez). Hata firlatmak tum
-                // baglantiyi kapatip istemciyi yeniden-baglanma dongusune sokardi.
-                log.warn("WebSocket abonelik reddedildi: user={} destination={}",
-                        user == null ? null : user.getName(), accessor.getDestination());
-                return null;
-            }
-            return message;
+        StompCommand command = accessor.getCommand();
+        if (command == null) {
+            return message; // kalp atisi vb. komutsuz cerceve
         }
 
-        if (accessor.getCommand() != StompCommand.CONNECT) {
-            return message;
+        switch (command) {
+            case CONNECT, STOMP -> {
+                // STOMP, CONNECT'in esanlamlisidir; ikisi de ayni kimlik kontrolunden gecer.
+                return authenticate(accessor, message);
+            }
+            case SUBSCRIBE -> {
+                Principal user = accessor.getUser();
+                if (user == null || !subscriptionGuard.canSubscribe(user.getName(), accessor.getDestination())) {
+                    // Sessizce dusurulur (null = islenmez). Hata firlatmak baglantiyi kapatip
+                    // istemciyi yeniden-baglanma dongusune sokardi.
+                    log.warn("WebSocket abonelik reddedildi: user={} destination={}",
+                            user == null ? null : user.getName(), accessor.getDestination());
+                    return null;
+                }
+                return message;
+            }
+            case SEND -> {
+                // Istemci /topic kanallarina dogrudan yazamaz; yalnizca izinli /app uclarina.
+                Principal user = accessor.getUser();
+                if (user == null || !subscriptionGuard.canSend(user.getName(), accessor.getDestination())) {
+                    log.warn("WebSocket SEND reddedildi: user={} destination={}",
+                            user == null ? null : user.getName(), accessor.getDestination());
+                    return null;
+                }
+                return message;
+            }
+            case UNSUBSCRIBE, DISCONNECT -> {
+                return message;
+            }
+            default -> {
+                // ACK/NACK/BEGIN/COMMIT/ABORT kullanilmiyor; sunucu tarafi komutlar istemciden gelmemeli.
+                log.warn("WebSocket komutu reddedildi: {}", command);
+                return null;
+            }
         }
+    }
+
+    private Message<?> authenticate(StompHeaderAccessor accessor, Message<?> message) {
 
         String authHeader = accessor.getFirstNativeHeader("Authorization");
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {

@@ -81,4 +81,21 @@ class TopicSubscriptionGuardTest {
         assertFalse(guard.canSubscribe("driver@x.com", "/topic/anything"));
         assertFalse(guard.canSubscribe("driver@x.com", "/topic/trip/abc/location"));
     }
+
+    @Test
+    void sendAllowedOnlyToTripLocationAppEndpoint() {
+        assertTrue(guard.canSend("driver@x.com", "/app/trip/9/location"));
+    }
+
+    @Test
+    void sendToBrokerTopicsIsDenied() {
+        assertFalse(guard.canSend("eve@x.com", "/topic/driver/4/passenger-intents"));
+        assertFalse(guard.canSend("eve@x.com", "/topic/trip/9/location"));
+        assertFalse(guard.canSend("eve@x.com", "/queue/anything"));
+        assertFalse(guard.canSend("eve@x.com", "/user/driver@x.com/queue/x"));
+        assertFalse(guard.canSend("eve@x.com", "/app/unknown"));
+        assertFalse(guard.canSend("eve@x.com", "/app/trip/9/location/../../x"));
+        assertFalse(guard.canSend(null, "/app/trip/9/location"));
+        assertFalse(guard.canSend("eve@x.com", null));
+    }
 }
