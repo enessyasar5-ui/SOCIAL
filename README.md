@@ -92,3 +92,7 @@ Seeded on startup:
 3. Add demo-safe empty states and walkthrough notes for every key screen.
 4. Tighten frontend data refresh and edge-case handling.
 5. Add Swagger/OpenAPI for faster AI onboarding.
+
+## Docker ports
+
+`docker-compose.yml` reads `FRONTEND_PORT` (8088) and `BACKEND_PORT` (8081, bound to 127.0.0.1 only) from `.env`. Run a second copy on the same machine with a different project name, e.g. `docker compose -p social-dev up -d --build`.

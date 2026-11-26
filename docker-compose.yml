@@ -1,4 +1,6 @@
 ﻿# Kullanim: docker compose up -d --build   ->  http://localhost:8088
+# Portlar .env ile degistirilebilir (FRONTEND_PORT, BACKEND_PORT); ayni makinede
+# ikinci bir kopya calistirmak icin farkli proje adi kullanin: docker compose -p <ad> up -d
 # Sirlar kok .env dosyasindan gelir (APP_DB_PASSWORD, APP_JWT_SECRET, APP_GOOGLE_MAPS_API_KEY).
 services:
   db:
@@ -20,16 +22,19 @@ services:
     environment:
       APP_DB_URL: jdbc:mysql://db:3306/social_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
       APP_JPA_SHOW_SQL: "false"
+      # X-Forwarded-For'a yalnizca Docker agindaki nginx'ten gelirse guvenilir
+      APP_TRUSTED_PROXIES: "172.16.0.0/12"
     depends_on:
       db: { condition: service_healthy }
+    # Backend disariya acik degil: yalnizca bu makineden erisilir; disaridan erisim nginx uzerinden.
     ports:
-      - "8081:8080"
+      - "127.0.0.1:${BACKEND_PORT:-8081}:8080"
 
   frontend:
     build: { context: ., dockerfile: docker/frontend.Dockerfile }
     depends_on: [backend]
     ports:
-      - "8088:80"
+      - "${FRONTEND_PORT:-8088}:80"
 
 volumes:
   db-data:
