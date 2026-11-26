@@ -56,6 +56,8 @@ public class SecurityConfig {
                         .requestMatchers("/ws/**").permitAll()
                         // Spring'in hata sayfasi: kapaliyken gercek 500'ler 403 gibi gorunuyordu
                         .requestMatchers("/error").permitAll()
+                        // Tarayicinin CSP ihlal raporlari (kimliksiz gelir; uc kendi icinde sinirli)
+                        .requestMatchers(HttpMethod.POST, "/api/security/csp-report").permitAll()
                         // Yonetici islemleri: surucu basvuru onayi + katalog (etkinlik/mekan) olusturma.
                         // Bu uclar eskiden herhangi bir girisli kullaniciya acikti; artik ROLE_ADMIN gerektiriyor.
                         .requestMatchers(HttpMethod.PATCH, "/api/drivers/applications/*/status").hasRole("ADMIN")
@@ -64,6 +66,12 @@ public class SecurityConfig {
                         // API semasi (springdoc) artik herkese acik degil, kimlik ister
                         .anyRequest().authenticated()
                 )
+                // API yanitlari JSON: hicbir sey yuklemesine/gomulmesine gerek yok.
+                // (nosniff, X-Frame-Options DENY ve no-store zaten Spring Security varsayilani.)
+                .headers(headers -> headers
+                        .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
+                        .referrerPolicy(ref -> ref.policy(
+                                org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
                 // Kimlik yok/gecersiz -> 401, kimlik var yetki yok -> 403 (ikisi de tek tip JSON)
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, e) ->

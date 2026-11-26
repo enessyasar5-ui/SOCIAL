@@ -33,6 +33,9 @@ services:
   frontend:
     build: { context: ., dockerfile: docker/frontend.Dockerfile }
     depends_on: [backend]
+    environment:
+      # HTTPS'e gecince doldurun (bos = HSTS gonderilmez)
+      APP_HSTS_VALUE: "${APP_HSTS_VALUE:-}"
     ports:
       - "${FRONTEND_PORT:-8088}:80"
 

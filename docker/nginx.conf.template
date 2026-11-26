@@ -4,6 +4,8 @@ server {
     listen 80;
     server_name _;
     root /usr/share/nginx/html;
+    # Yanitlarda nginx surumunu gosterme
+    server_tokens off;
 
     # Docker DNS: backend yeniden baslayip yeni IP alinca nginx eski IP'de takili kalmasin (502).
     resolver 127.0.0.11 valid=10s ipv6=off;
@@ -28,7 +30,12 @@ server {
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_read_timeout 3600s;
     }
+    # Sayfa ve statik dosyalar: guvenlik basliklari (CSP vb.) uygulamaya ozel dosyada.
+    # /api ve /ws yanitlarinin basliklarini backend (Spring Security) koyar.
     location / {
+        include /etc/nginx/snippets/security-headers.conf;
+        # HSTS yalnizca HTTPS'e gecince: .env'de APP_HSTS_VALUE="max-age=31536000; includeSubDomains" (bos = gonderilmez)
+        add_header Strict-Transport-Security "${APP_HSTS_VALUE}" always;
         try_files $uri $uri/ /index.html;
     }
 }
