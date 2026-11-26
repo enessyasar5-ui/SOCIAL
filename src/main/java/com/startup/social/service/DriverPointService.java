@@ -1,5 +1,10 @@
 package com.startup.social.service;
 
+import com.startup.social.exception.BadRequestException;
+import com.startup.social.exception.NotFoundException;
+import com.startup.social.exception.ForbiddenException;
+import com.startup.social.exception.ConflictException;
+
 import com.startup.social.dto.DriverPointRedemptionRequestDTO;
 import com.startup.social.entity.DriverPointTransaction;
 import com.startup.social.entity.DriverPointTransactionType;
@@ -44,7 +49,7 @@ public class DriverPointService {
     @Transactional
     public int awardPointsForCompletedRide(RideRequest rideRequest) {
         if (rideRequest.getStatus() != RideRequestStatus.COMPLETED) {
-            throw new IllegalStateException("Driver points can only be awarded after ride completion");
+            throw new ConflictException("Driver points can only be awarded after ride completion");
         }
 
         // Kotuye kullanim korumasi: yolcu binisi onaylamadiysa puan yok.
@@ -88,25 +93,25 @@ public class DriverPointService {
     @Transactional
     public DriverProfile redeemPoints(User user, DriverPointRedemptionRequestDTO request) {
         DriverProfile driverProfile = driverProfileRepository.findByUserId(user.getId())
-                .orElseThrow(() -> new IllegalStateException("Driver profile not found"));
+                .orElseThrow(() -> new ForbiddenException("DRIVER_PROFILE_REQUIRED", "Driver profile not found"));
 
         if (driverProfile.getStatus() != DriverApplicationStatus.APPROVED) {
-            throw new IllegalStateException("Driver must be approved before redeeming points");
+            throw new ForbiddenException("DRIVER_NOT_APPROVED", "Driver must be approved before redeeming points");
         }
 
         if (request.getPoints() <= 0) {
-            throw new IllegalArgumentException("Redeemed points must be greater than zero");
+            throw new BadRequestException("Redeemed points must be greater than zero");
         }
 
         if (driverProfile.getRewardPointBalance() < request.getPoints()) {
-            throw new IllegalStateException("Not enough driver points to redeem");
+            throw new ConflictException("NOT_ENOUGH_POINTS", "Not enough driver points to redeem");
         }
 
         Venue venue = venueRepository.findById(request.getVenueId())
-                .orElseThrow(() -> new IllegalArgumentException("Venue not found with id: " + request.getVenueId()));
+                .orElseThrow(() -> new NotFoundException("Venue not found with id: " + request.getVenueId()));
 
         if (!venue.isAcceptsDriverPoints()) {
-            throw new IllegalStateException("This venue does not accept driver points");
+            throw new ConflictException("This venue does not accept driver points");
         }
 
         driverProfile.setRewardPointBalance(driverProfile.getRewardPointBalance() - request.getPoints());

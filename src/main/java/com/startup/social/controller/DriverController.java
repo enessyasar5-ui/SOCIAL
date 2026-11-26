@@ -1,5 +1,7 @@
 package com.startup.social.controller;
 
+import com.startup.social.exception.EnumParam;
+
 import jakarta.validation.Valid;
 
 import com.startup.social.dto.DriverApplicationRequestDTO;
@@ -38,7 +40,7 @@ public class DriverController {
 
     @PatchMapping("/applications/{id}/status")
     public ResponseEntity<DriverProfileResponseDTO> updateStatus(@PathVariable Long id, @RequestParam String status) {
-        DriverApplicationStatus nextStatus = DriverApplicationStatus.valueOf(status.toUpperCase(Locale.ROOT));
+        DriverApplicationStatus nextStatus = EnumParam.parse(DriverApplicationStatus.class, status, "status");
         return ResponseEntity.ok(driverService.updateStatus(id, nextStatus));
     }
 

@@ -275,3 +275,21 @@ export async function acceptIntent(intentId: number) {
   const { data } = await api.post<RideRequestResponse>(`/api/intents/${intentId}/accept`);
   return data;
 }
+
+/** Sunucunun tek tip hata cevabı: {status, code, message, fieldErrors?, traceId?}. */
+export interface ApiErrorInfo {
+  status?: number;
+  code?: string;
+  message?: string;
+  traceId?: string;
+}
+
+export function apiError(err: unknown): ApiErrorInfo {
+  const resp = (err as { response?: { status?: number; data?: unknown } })?.response;
+  const data = resp?.data;
+  if (data && typeof data === 'object') {
+    const d = data as { code?: string; message?: string; traceId?: string };
+    return { status: resp?.status, code: d.code, message: d.message, traceId: d.traceId };
+  }
+  return { status: resp?.status, message: typeof data === 'string' ? data : (err as Error)?.message };
+}

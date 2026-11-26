@@ -1,5 +1,7 @@
 package com.startup.social.controller;
 
+import com.startup.social.exception.EnumParam;
+
 import jakarta.validation.Valid;
 
 import com.startup.social.dto.EventCreateRequestDTO;
@@ -32,7 +34,7 @@ public class EventController {
 
     @GetMapping
     public ResponseEntity<List<EventResponseDTO>> getAll(@RequestParam(defaultValue = "INDIVIDUAL") String context) {
-        ContextType contextType = ContextType.valueOf(context.toUpperCase(Locale.ROOT));
+        ContextType contextType = EnumParam.parse(ContextType.class, context, "context");
         return ResponseEntity.ok(eventService.findAll(contextType, userService.getCurrentUser()));
     }
 

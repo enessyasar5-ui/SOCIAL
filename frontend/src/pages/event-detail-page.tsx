@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
-import { createReservation, fetchEventDetail } from '../lib/api';
+import { apiError, createReservation, fetchEventDetail } from '../lib/api';
 import { useT } from '../lib/i18n';
 import type { TFunction } from '../lib/i18n';
 import { pointsFromTl } from '../lib/points';
@@ -55,15 +55,22 @@ function fromPrice(event: EventResponse) {
   return event.prepaidAmount;
 }
 
-function friendlyError(raw: string | undefined, t: TFunction): string {
-  const text = (raw ?? '').toLowerCase();
-  if (text.includes('capacity is full')) return t('Etkinlik dolu, yer kalmadı.');
-  if (text.includes('already has an active reservation')) return t('Bu etkinlik için zaten aktif bir rezervasyonun var.');
-  if (text.includes('date has already passed')) return t('Etkinlik tarihi geçmiş.');
-  if (text.includes('company membership')) return t('Bu kurumsal etkinlik için aktif şirket üyeliği gerekli.');
-  if (text.includes('package must be selected')) return t('Lütfen bir paket seç.');
-  if (text.includes('package not found')) return t('Seçilen paket bulunamadı, tekrar dene.');
-  return raw && raw.length < 160 ? raw : t('Rezervasyon tamamlanamadı. Lütfen tekrar dene.');
+const ERROR_TEXT: Record<string, string> = {
+  EVENT_FULL: 'Etkinlik dolu, yer kalmadı.',
+  ALREADY_RESERVED: 'Bu etkinlik için zaten aktif bir rezervasyonun var.',
+  EVENT_PAST: 'Etkinlik tarihi geçmiş.',
+  COMPANY_MEMBERSHIP_REQUIRED: 'Bu kurumsal etkinlik için aktif şirket üyeliği gerekli.',
+  OTHER_COMPANY: 'Bu kurumsal etkinlik için aktif şirket üyeliği gerekli.',
+  PACKAGE_REQUIRED: 'Lütfen bir paket seç.',
+};
+
+// Sunucu hata cevabındaki `code` alanına göre (mesaj metnine göre değil) kullanıcı mesajı seçilir.
+function friendlyError(err: unknown, t: TFunction): string {
+  const { status, code, message, traceId } = apiError(err);
+  if (code && ERROR_TEXT[code]) return t(ERROR_TEXT[code]);
+  if (status === 404) return t('Seçilen paket bulunamadı, tekrar dene.');
+  if (status === 500 && traceId) return t('Beklenmeyen bir hata oluştu (kod: {id}).', { id: traceId });
+  return message && message.length < 160 ? message : t('Rezervasyon tamamlanamadı. Lütfen tekrar dene.');
 }
 
 export function EventDetailPage() {
@@ -102,12 +109,7 @@ export function EventDetailPage() {
       await queryClient.invalidateQueries({ queryKey: ['reservations'] });
       await queryClient.invalidateQueries({ queryKey: ['event', id] });
     },
-    onError: (err: unknown) => {
-      const resp = (err as { response?: { data?: unknown } })?.response;
-      const data = resp?.data;
-      const raw = typeof data === 'string' ? data : (data as { message?: string })?.message;
-      setErrorMessage(friendlyError(raw ?? (err as Error)?.message, t));
-    },
+    onError: (err: unknown) => setErrorMessage(friendlyError(err, t)),
   });
 
   const remaining = event?.remainingCapacity ?? (event ? event.capacity - (event.reservedCount ?? 0) : 0);

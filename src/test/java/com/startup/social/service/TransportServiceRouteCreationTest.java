@@ -36,7 +36,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.web.server.ResponseStatusException;
+import com.startup.social.exception.ConflictException;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
@@ -479,13 +479,13 @@ class TransportServiceRouteCreationTest {
                 .thenReturn(List.of(route));
         when(virtualStopRepository.findAll()).thenReturn(List.of());
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        ConflictException exception = assertThrows(
+                ConflictException.class,
                 () -> transportService.createRouteOffer(driver, request)
         );
 
-        assertEquals(409, exception.getStatusCode().value());
-        assertEquals("CANDIDATE_EXPIRED", exception.getReason());
+        assertEquals(409, exception.getStatus().value());
+        assertEquals("CANDIDATE_EXPIRED", exception.getCode());
     }
 
     @Test

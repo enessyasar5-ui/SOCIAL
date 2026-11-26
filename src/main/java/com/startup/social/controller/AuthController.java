@@ -1,5 +1,7 @@
 package com.startup.social.controller;
 
+import com.startup.social.exception.ConflictException;
+
 import com.startup.social.dto.AuthLoginRequestDTO;
 import com.startup.social.dto.AuthRegisterRequestDTO;
 import com.startup.social.entity.CompanyMembership;
@@ -61,7 +63,7 @@ public class AuthController {
     public ResponseEntity<?> register(@RequestBody @Valid AuthRegisterRequestDTO request) {
         String email = normalizeEmail(request.getEmail());
         if (userRepository.findByEmail(email).isPresent()) {
-            return ResponseEntity.badRequest().body("Email already in use");
+            throw new ConflictException("EMAIL_IN_USE", "Email already in use");
         }
         User user = new User();
         user.setFullName(request.getFullName().trim());

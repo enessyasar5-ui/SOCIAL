@@ -1,5 +1,7 @@
 package com.startup.social.controller;
 
+import com.startup.social.exception.EnumParam;
+
 import jakarta.validation.Valid;
 
 import com.startup.social.dto.RideRequestCreateRequestDTO;
@@ -38,7 +40,7 @@ public class RouteController {
     @GetMapping
     public ResponseEntity<List<RouteOfferResponseDTO>> getRoutes(@RequestParam(defaultValue = "INDIVIDUAL") String context,
                                                                  @RequestParam(defaultValue = "false") boolean activeOnly) {
-        ContextType contextType = ContextType.valueOf(context.toUpperCase(Locale.ROOT));
+        ContextType contextType = EnumParam.parse(ContextType.class, context, "context");
         return ResponseEntity.ok(transportService.listRouteOffers(
                 contextType,
                 userService.getCurrentUser(),
@@ -106,7 +108,7 @@ public class RouteController {
     @PatchMapping("/requests/{id}/status")
     public ResponseEntity<RideRequestResponseDTO> updateRideRequestStatus(@PathVariable Long id,
                                                                           @RequestParam String status) {
-        RideRequestStatus nextStatus = RideRequestStatus.valueOf(status.toUpperCase(Locale.ROOT));
+        RideRequestStatus nextStatus = EnumParam.parse(RideRequestStatus.class, status, "status");
         return ResponseEntity.ok(transportService.updateRideRequestStatus(userService.getCurrentUser(), id, nextStatus));
     }
 }

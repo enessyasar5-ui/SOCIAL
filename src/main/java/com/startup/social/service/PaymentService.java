@@ -1,5 +1,10 @@
 package com.startup.social.service;
 
+import com.startup.social.exception.BadRequestException;
+import com.startup.social.exception.NotFoundException;
+import com.startup.social.exception.ForbiddenException;
+import com.startup.social.exception.ConflictException;
+
 import com.startup.social.dto.PaymentInitResponseDTO;
 import com.startup.social.dto.PaymentWebhookRequestDTO;
 import com.startup.social.entity.PaymentPurpose;
@@ -42,14 +47,14 @@ public class PaymentService {
     @Transactional
     public PaymentInitResponseDTO initializeEventCheckout(User user, Long reservationId) {
         Reservation reservation = reservationRepository.findById(reservationId)
-                .orElseThrow(() -> new IllegalArgumentException("Reservation not found with id: " + reservationId));
+                .orElseThrow(() -> new NotFoundException("Reservation not found with id: " + reservationId));
 
         if (!reservation.getUser().getId().equals(user.getId())) {
-            throw new IllegalStateException("You can only initialize payment for your own reservation");
+            throw new ForbiddenException("You can only initialize payment for your own reservation");
         }
 
         if (reservation.getStatus() != ReservationStatus.AWAITING_PAYMENT) {
-            throw new IllegalStateException("This reservation does not require payment");
+            throw new ConflictException("This reservation does not require payment");
         }
 
         PaymentTransaction transaction = paymentTransactionRepository.findByReservationId(reservationId)
@@ -63,7 +68,7 @@ public class PaymentService {
     @Transactional
     public void handlePaymentWebhook(PaymentWebhookRequestDTO request) {
         if (request.getConversationId() == null || request.getStatus() == null) {
-            throw new IllegalStateException("Webhook conversationId ve status içermelidir");
+            throw new BadRequestException("Webhook conversationId ve status içermelidir");
         }
         PaymentStatus paymentStatus = parseFinalStatus(request.getStatus());
 
@@ -108,7 +113,7 @@ public class PaymentService {
         } catch (IllegalArgumentException ignored) {
             // aşağıda tek tip hata
         }
-        throw new IllegalStateException("Unsupported payment status: " + raw);
+        throw new BadRequestException("Unsupported payment status: " + raw);
     }
 
     private PaymentTransaction createEventTransaction(Reservation reservation) {

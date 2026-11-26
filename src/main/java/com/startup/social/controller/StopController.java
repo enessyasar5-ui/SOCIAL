@@ -1,5 +1,7 @@
 package com.startup.social.controller;
 
+import com.startup.social.exception.EnumParam;
+
 import jakarta.validation.Valid;
 
 import com.startup.social.dto.StopSuggestionRequestDTO;
@@ -27,7 +29,7 @@ public class StopController {
 
     @GetMapping
     public ResponseEntity<List<VirtualStopResponseDTO>> getStops(@RequestParam(defaultValue = "INDIVIDUAL") String context) {
-        ContextType contextType = ContextType.valueOf(context.toUpperCase(Locale.ROOT));
+        ContextType contextType = EnumParam.parse(ContextType.class, context, "context");
         return ResponseEntity.ok(transportService.listStops(contextType, userService.getCurrentUser()));
     }
 
