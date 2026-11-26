@@ -51,7 +51,7 @@ export function ProfilePage() {
     },
   });
 
-  const stats = useMemo(() => {
+  const stats = useMemo<{ label: string; value: string; accent?: 'brick' | 'sage' }[]>(() => {
     const reservations = reservationsQuery.data ?? [];
     // Aktif rezervasyon = iptal/red/süresi dolmamış, hâlâ geçerli statüler. (Her iki modda gerçek.)
     const activeReservationStatuses = ['PENDING', 'APPROVED', 'AWAITING_PAYMENT', 'CONFIRMED'];

@@ -19,6 +19,7 @@ import {
   startRouteTrip,
   updatePassengerCommuteLocations,
   updateRideRequestStatus,
+  confirmBoarding,
   updateRouteSeats,
 } from '../lib/api';
 import { getStompClient } from '../lib/websocket';
@@ -1808,16 +1809,14 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
   const queryClient = useQueryClient();
   const profile = useAppStore((state) => state.profile);
   const [selectedRouteId, setSelectedRouteId] = useState<number | null>(null);
-  const [driverState, setDriverState] = useState<DriverPanelState>('request');
-  const [message, setMessage] = useState<string | null>(null);
+  // Not: sürücü tarafında bu iki state yazılıyor ama ekranda gösterilmiyor (bkz. docs/roadmap.md).
+  const [, setDriverState] = useState<DriverPanelState>('request');
+  const [, setMessage] = useState<string | null>(null);
   const [routeDraft, setRouteDraft] = useState(defaultDriverRouteDraft);
   const [routeCandidates, setRouteCandidates] = useState<RouteCandidateResponse[]>([]);
   const [selectedCandidateKey, setSelectedCandidateKey] = useState<string | null>(null);
   const [selectedCommuteDirection, setSelectedCommuteDirection] = useState<DriverCommuteDirection>('toWork');
   const [pickerTarget, setPickerTarget] = useState<DriverCommuteTarget | null>(null);
-  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | 'unsupported'>(() => (
-    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
-  ));
   const knownPendingRequestIdsRef = useRef<Set<number> | null>(null);
   const [tripSummary, setTripSummary] = useState<{ passengers: number; points: number; km: number } | null>(null);
   const [tripSeats, setTripSeats] = useState<number | null>(null);
@@ -1871,7 +1870,6 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
     [selectedRouteRequests],
   );
   const focusedPendingRequest = pendingRequests[0] ?? null;
-  const focusedApprovedRequest = approvedRequests[0] ?? null;
   const rewardPoints = selectedRoute?.rewardPointsPerPassenger
     ?? profile?.driverRewardPointsPerPassenger
     ?? 0;
@@ -2119,20 +2117,6 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
 
     void queryClient.invalidateQueries({ queryKey: ['transport', 'ride-requests', 'driver'] });
     openExternalUrl(googleMapsRouteUrl(selectedRoute, approvedRequests));
-  }
-
-  async function handleEnableNotifications() {
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      setNotificationPermission('unsupported');
-      setMessage(t('Bu tarayici bildirimleri desteklemiyor.'));
-      return;
-    }
-
-    const permission = await Notification.requestPermission();
-    setNotificationPermission(permission);
-    setMessage(permission === 'granted'
-      ? t('Yolcu talebi bildirimleri acildi.')
-      : t('Bildirim izni verilmedi. Talepler uygulamaya donunce yenilenir.'));
   }
 
   function commuteEndpoints(direction: DriverCommuteDirection) {
@@ -2495,6 +2479,15 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
       setMessage(t('Sanal durak kaydedilemedi.'));
     },
   });
+  const boardingMutation = useMutation({
+    mutationFn: (requestId: number) => confirmBoarding(requestId),
+    onSuccess: async () => {
+      setMessage(t('Biniş onaylandı. İyi yolculuklar!'));
+      await queryClient.invalidateQueries({ queryKey: ['transport'] });
+    },
+    onError: () => setMessage(t('Biniş onaylanamadı. Yolculuk başlamış olmalı.')),
+  });
+
   const cancelRequestMutation = useMutation({
     mutationFn: (requestId: number) => updateRideRequestStatus(requestId, 'CANCELLED'),
     onSuccess: async () => {
@@ -2629,9 +2622,13 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
     [matches],
   );
 
-  // Eşleşilen aktif sürüşün canlı konumunu dinle (sürücü nerede)
+  // Sürücünün canlı konumu yalnızca bu yolcunun o yolculukta canlı (bekleyen/onaylı) talebi
+  // varken dinlenir; hangi yolculuk olduğunu sunucu söyler (activeTripId). Sunucu da
+  // aboneliği aynı kurala göre yetkilendirir.
   const [driverLocation, setDriverLocation] = useState<LatLng | null>(null);
-  const trackedTripId = bestMatch?.activeTripId ?? null;
+  const trackedTripId = passengerRequests.find(
+    (r) => (r.status === 'APPROVED' || r.status === 'PENDING') && r.activeTripId,
+  )?.activeTripId ?? null;
   useEffect(() => {
     if (!trackedTripId) { setDriverLocation(null); return; }
     const client = getStompClient();
@@ -2749,6 +2746,22 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                     </span>
                   )}
                 </div>
+                {acceptedRequest.status === 'APPROVED' && acceptedRequest.activeTripId && (
+                  acceptedRequest.passengerBoarded ? (
+                    <p className="mt-2.5 rounded-[14px] border border-[var(--adacayi)]/40 bg-[rgba(122,139,118,0.12)] py-2.5 text-center text-sm font-semibold text-[var(--adacayi)]">
+                      {t('Biniş onaylandı ✓')}
+                    </p>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={boardingMutation.isPending}
+                      onClick={() => boardingMutation.mutate(acceptedRequest.id)}
+                      className="mt-2.5 w-full rounded-[14px] bg-[var(--adacayi)] py-3 text-sm font-bold text-white disabled:opacity-45"
+                    >
+                      {t('Araca bindim')}
+                    </button>
+                  )
+                )}
                 {canCancelRideRequest(acceptedRequest) && (
                   <button
                     type="button"

@@ -237,6 +237,12 @@ export async function updateRideRequestStatus(rideRequestId: number, status: str
   return data;
 }
 
+/** Yolcu "bindim" onayı — sürücü puanı bu onaya bağlı. */
+export async function confirmBoarding(rideRequestId: number) {
+  const { data } = await api.post<RideRequestResponse>(`/api/routes/requests/${rideRequestId}/boarding`);
+  return data;
+}
+
 export async function fetchStops(mode: AppMode) {
   const { data } = await api.get<VirtualStopResponse[]>('/api/stops', {
     params: { context: contextMap[mode] },
