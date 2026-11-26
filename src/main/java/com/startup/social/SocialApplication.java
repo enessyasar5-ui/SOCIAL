@@ -804,7 +804,7 @@ public class SocialApplication {
         List<RouteOffer> legacyRoutes = routeOfferRepository.findAllByOrderByDepartureTimeAsc().stream()
                 .filter(route -> route.getDriver() != null && route.getDriver().getId() != null)
                 .filter(route -> route.getDriver().getId().equals(driverUser.getId()))
-                .filter(route -> LEGACY_SEEDED_ROUTE_NOTES.contains(route.getNotes()))
+                .filter(route -> route.getNotes() != null && LEGACY_SEEDED_ROUTE_NOTES.contains(route.getNotes()))
                 .collect(Collectors.toList());
 
         if (legacyRoutes.isEmpty()) {
@@ -849,7 +849,8 @@ public class SocialApplication {
                 .filter(route -> route.getId() != null)
                 .filter(route -> route.getDriver() != null && route.getDriver().getId() != null)
                 .filter(route -> demoUserIds.contains(route.getDriver().getId())
-                        || LEGACY_SEEDED_ROUTE_NOTES.contains(route.getNotes()))
+                        // Set.of(...).contains(null) NPE firlatir: notsuz rota acilisi cokertmesin
+                        || (route.getNotes() != null && LEGACY_SEEDED_ROUTE_NOTES.contains(route.getNotes())))
                 .collect(Collectors.toList());
 
         List<RideRequest> demoRideRequests = demoRoutes.stream()
@@ -882,9 +883,9 @@ public class SocialApplication {
             routeOfferRepository.deleteAll(demoRoutes);
         }
 
-        List<VirtualStop> temporaryStops = virtualStopRepository.findAll().stream()
-                .filter(VirtualStop::isTemporaryStop)
-                .collect(Collectors.toList());
+        // Yalnizca kullanilmayan gecici duraklar: gercek kullanicilarin rotalari/talepleri bunlara
+        // bagli olabilir; silmeye calismak FK hatasiyla uygulamanin acilmasini engelliyordu.
+        List<VirtualStop> temporaryStops = virtualStopRepository.findUnreferencedTemporaryStops();
         if (!temporaryStops.isEmpty()) {
             virtualStopRepository.deleteAll(temporaryStops);
         }
@@ -934,9 +935,9 @@ public class SocialApplication {
             rideRequestRepository.deleteAll(scenarioRideRequests);
         }
 
-        List<VirtualStop> temporaryStops = virtualStopRepository.findAll().stream()
-                .filter(VirtualStop::isTemporaryStop)
-                .collect(Collectors.toList());
+        // Yalnizca kullanilmayan gecici duraklar: gercek kullanicilarin rotalari/talepleri bunlara
+        // bagli olabilir; silmeye calismak FK hatasiyla uygulamanin acilmasini engelliyordu.
+        List<VirtualStop> temporaryStops = virtualStopRepository.findUnreferencedTemporaryStops();
         if (!temporaryStops.isEmpty()) {
             virtualStopRepository.deleteAll(temporaryStops);
         }

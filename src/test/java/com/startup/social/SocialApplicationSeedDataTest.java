@@ -194,7 +194,7 @@ class SocialApplicationSeedDataTest {
             savedStops.put(stop.getName(), stop);
             return stop;
         });
-        when(virtualStopRepository.findAll()).thenReturn(List.of());
+        when(virtualStopRepository.findUnreferencedTemporaryStops()).thenReturn(List.of());
         when(routeOfferRepository.findAllByOrderByDepartureTimeAsc()).thenReturn(List.of());
         when(routeOfferRepository.findFirstByDriver_IdAndContextAndOriginStop_IdAndDestinationStop_IdOrderByDepartureTimeDesc(
                 route800Driver.getId(), ContextType.INDIVIDUAL, null, null
