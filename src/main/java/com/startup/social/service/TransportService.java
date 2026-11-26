@@ -205,6 +205,11 @@ public class TransportService {
                                                      double lng) {
         List<TripSession> activeSessions = tripSessionRepository
                 .findAllByStatusOrderByStartedAtDesc(TripSessionStatus.STARTED);
+        ContextType passengerContext = passenger.getActiveContext() == null
+                ? ContextType.INDIVIDUAL
+                : passenger.getActiveContext();
+        Optional<CompanyMembership> membership =
+                companyMembershipRepository.findFirstByUserIdAndActiveTrue(passenger.getId());
 
         for (TripSession session : activeSessions) {
             RouteOffer route = session.getRouteOffer();
@@ -212,6 +217,10 @@ public class TransportService {
 
             // If passenger specified a route, only notify that driver
             if (targetRoute != null && !route.getId().equals(targetRoute.getId())) continue;
+
+            // Baglam + sirket kapsami: kurumsal yolcu yalnizca kendi sirketinin sürücüsüne ulasir
+            if (route.getContext() != passengerContext
+                    || !routeVisibleToPassenger(route, passengerContext, membership)) continue;
 
             int distanceMeters = nearestDistanceToRoute(lat, lng, route);
             if (distanceMeters > PASSENGER_INTENT_NOTIFY_RADIUS_METERS) continue;
@@ -228,10 +237,11 @@ public class TransportService {
             notification.setRouteDestinationName(route.getDestinationStop() != null ? route.getDestinationStop().getName() : "");
             notification.setDistanceMeters(distanceMeters);
 
-            messagingTemplate.convertAndSend(
-                    "/topic/driver/" + route.getDriver().getId() + "/passenger-intents",
-                    notification
-            );
+            driverProfileRepository.findByUserId(route.getDriver().getId())
+                    .ifPresent(profile -> messagingTemplate.convertAndSend(
+                            IntentNotificationScope.driverIntentTopic(profile.getId()),
+                            notification
+                    ));
         }
     }
 
@@ -283,6 +293,7 @@ public class TransportService {
                     return !route.isCompanyOnly();
                 })
                 .collect(Collectors.toList());
+        scopedRoutes = onlyApprovedDrivers(scopedRoutes);
 
         List<Long> routeIds = scopedRoutes.stream().map(RouteOffer::getId).collect(Collectors.toList());
         var activeTripsByRouteId = routeIds.isEmpty() ? java.util.Map.<Long, TripSession>of() : tripSessionRepository
@@ -331,8 +342,14 @@ public class TransportService {
                 request.getDestinationLongitude()
         );
 
-        return tripSessionRepository.findAllByStatusOrderByStartedAtDesc(TripSessionStatus.STARTED)
+        List<TripSession> activeSessions = tripSessionRepository.findAllByStatusOrderByStartedAtDesc(TripSessionStatus.STARTED);
+        java.util.Set<Long> approvedDriverIds = approvedDriverUserIds(activeSessions.stream()
+                .map(tripSession -> tripSession.getRouteOffer().getDriver().getId())
+                .collect(Collectors.toSet()));
+
+        return activeSessions
                 .stream()
+                .filter(tripSession -> approvedDriverIds.contains(tripSession.getRouteOffer().getDriver().getId()))
                 .filter(tripSession -> tripSession.getRouteOffer().getContext() == context)
                 .filter(tripSession -> !tripSession.getRouteOffer().getDriver().getId().equals(user.getId()))
                 .filter(tripSession -> routeVisibleToPassenger(tripSession.getRouteOffer(), context, membership))
@@ -653,12 +670,18 @@ public class TransportService {
 
     @Transactional
     public RideRequestResponseDTO createRideRequest(User user, RideRequestCreateRequestDTO request) {
-        RouteOffer routeOffer = routeOfferRepository.findById(request.getRouteOfferId())
+        // Kilitli okuma: koltuk sayimi ile talep kaydi arasinda baska talep araya giremez.
+        RouteOffer routeOffer = routeOfferRepository.findByIdForUpdate(request.getRouteOfferId())
                 .orElseThrow(() -> new IllegalArgumentException("Route offer not found with id: " + request.getRouteOfferId()));
         int requestedSeats = normalizeRequestedSeats(request.getRequestedSeats());
 
         if (routeOffer.getDriver().getId().equals(user.getId())) {
             throw new IllegalStateException("Driver cannot create a ride request for their own route");
+        }
+
+        // Askiya alinmis / reddedilmis sürücü yolcu alamaz.
+        if (approvedDriverUserIds(java.util.Set.of(routeOffer.getDriver().getId())).isEmpty()) {
+            throw new IllegalStateException("This driver is not currently accepting passengers");
         }
 
         TripSession activeTrip = tripSessionRepository.findFirstByRouteOffer_IdAndStatusOrderByStartedAtDesc(routeOffer.getId(), TripSessionStatus.STARTED)
@@ -757,6 +780,30 @@ public class TransportService {
         return rideRequests.stream()
                 .map(this::toRideRequestResponse)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Yolcu "bindim" onayi. Yalnizca talebin yolcusu, onayli talepte ve yolculuk aktifken verebilir.
+     * Puan bu onaya baglidir; boylece sürücü tek basina "tamamlandi" diyerek puan toplayamaz.
+     */
+    @Transactional
+    public RideRequestResponseDTO confirmBoarding(User user, Long rideRequestId) {
+        RideRequest rideRequest = rideRequestRepository.findById(rideRequestId)
+                .orElseThrow(() -> new IllegalArgumentException("Ride request not found with id: " + rideRequestId));
+
+        if (!rideRequest.getPassenger().getId().equals(user.getId())) {
+            throw new IllegalStateException("Only the passenger can confirm boarding");
+        }
+        ensureCurrentStatus(rideRequest, RideRequestStatus.APPROVED, "Only approved ride requests can be boarded");
+        tripSessionRepository
+                .findFirstByRouteOffer_IdAndStatusOrderByStartedAtDesc(rideRequest.getRouteOffer().getId(), TripSessionStatus.STARTED)
+                .orElseThrow(() -> new IllegalStateException("Boarding can only be confirmed during an active trip"));
+
+        if (rideRequest.getPassengerBoardedAt() == null) {
+            rideRequest.setPassengerBoardedAt(LocalDateTime.now());
+            rideRequest = rideRequestRepository.save(rideRequest);
+        }
+        return toRideRequestResponse(rideRequest);
     }
 
     @Transactional
@@ -1910,6 +1957,12 @@ public class TransportService {
         dto.setPassengerId(rideRequest.getPassenger().getId());
         dto.setPassengerName(rideRequest.getPassenger().getFullName());
         dto.setStatus(rideRequest.getStatus().name());
+        dto.setPassengerBoarded(rideRequest.getPassengerBoardedAt() != null);
+        if (EnumSet.of(RideRequestStatus.PENDING, RideRequestStatus.APPROVED).contains(rideRequest.getStatus())) {
+            tripSessionRepository
+                    .findFirstByRouteOffer_IdAndStatusOrderByStartedAtDesc(routeOffer.getId(), TripSessionStatus.STARTED)
+                    .ifPresent(trip -> dto.setActiveTripId(trip.getId()));
+        }
         dto.setDriverName(routeOffer.getDriver().getFullName());
         findDriverProfile(routeOffer.getDriver().getId())
                 .map(DriverProfile::getVehicleProfile)
@@ -1955,6 +2008,26 @@ public class TransportService {
             return value;
         }
         return value.substring(0, 1).toUpperCase(Locale.ROOT) + value.substring(1);
+    }
+
+    /** Verilen kullanicilardan sürücü profili ONAYLI olanlarin ID'leri. */
+    private java.util.Set<Long> approvedDriverUserIds(java.util.Collection<Long> driverUserIds) {
+        if (driverUserIds.isEmpty()) {
+            return java.util.Set.of();
+        }
+        return driverProfileRepository.findAllByUser_IdIn(driverUserIds).stream()
+                .filter(profile -> profile.getStatus() == DriverApplicationStatus.APPROVED)
+                .map(profile -> profile.getUser().getId())
+                .collect(Collectors.toSet());
+    }
+
+    private List<RouteOffer> onlyApprovedDrivers(List<RouteOffer> routes) {
+        java.util.Set<Long> approved = approvedDriverUserIds(routes.stream()
+                .map(route -> route.getDriver().getId())
+                .collect(Collectors.toSet()));
+        return routes.stream()
+                .filter(route -> approved.contains(route.getDriver().getId()))
+                .collect(Collectors.toList());
     }
 
     private Optional<DriverProfile> findDriverProfile(Long userId) {

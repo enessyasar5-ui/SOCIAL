@@ -1,5 +1,7 @@
 package com.startup.social.controller;
 
+import jakarta.validation.Valid;
+
 import com.startup.social.dto.RideRequestCreateRequestDTO;
 import com.startup.social.dto.RideRequestResponseDTO;
 import com.startup.social.dto.RouteCandidateRequestDTO;
@@ -50,7 +52,7 @@ public class RouteController {
     }
 
     @PostMapping
-    public ResponseEntity<RouteOfferResponseDTO> createRoute(@RequestBody RouteOfferRequestDTO request) {
+    public ResponseEntity<RouteOfferResponseDTO> createRoute(@RequestBody @Valid RouteOfferRequestDTO request) {
         return ResponseEntity.ok(transportService.createRouteOffer(userService.getCurrentUser(), request));
     }
 
@@ -71,28 +73,34 @@ public class RouteController {
     }
 
     @PostMapping("/preview")
-    public ResponseEntity<RoutePreviewResponseDTO> previewRoute(@RequestBody RoutePreviewRequestDTO request) {
+    public ResponseEntity<RoutePreviewResponseDTO> previewRoute(@RequestBody @Valid RoutePreviewRequestDTO request) {
         return ResponseEntity.ok(transportService.previewRoute(userService.getCurrentUser(), request));
     }
 
     @PostMapping("/candidates")
-    public ResponseEntity<List<RouteCandidateResponseDTO>> getRouteCandidates(@RequestBody RouteCandidateRequestDTO request) {
+    public ResponseEntity<List<RouteCandidateResponseDTO>> getRouteCandidates(@RequestBody @Valid RouteCandidateRequestDTO request) {
         return ResponseEntity.ok(transportService.listRouteCandidates(userService.getCurrentUser(), request));
     }
 
     @PostMapping("/matches")
-    public ResponseEntity<List<RouteMatchResponseDTO>> matchRoutes(@RequestBody RouteMatchRequestDTO request) {
+    public ResponseEntity<List<RouteMatchResponseDTO>> matchRoutes(@RequestBody @Valid RouteMatchRequestDTO request) {
         return ResponseEntity.ok(transportService.listRouteMatches(userService.getCurrentUser(), request));
     }
 
     @PostMapping("/requests")
-    public ResponseEntity<RideRequestResponseDTO> createRideRequest(@RequestBody RideRequestCreateRequestDTO request) {
+    public ResponseEntity<RideRequestResponseDTO> createRideRequest(@RequestBody @Valid RideRequestCreateRequestDTO request) {
         return ResponseEntity.ok(transportService.createRideRequest(userService.getCurrentUser(), request));
     }
 
     @GetMapping("/requests")
     public ResponseEntity<List<RideRequestResponseDTO>> getRelevantRideRequests() {
         return ResponseEntity.ok(transportService.listRelevantRideRequests(userService.getCurrentUser()));
+    }
+
+    /** Yolcu "bindim" onayi — sürücü puani bu onaya bağlı. */
+    @PostMapping("/requests/{id}/boarding")
+    public ResponseEntity<RideRequestResponseDTO> confirmBoarding(@PathVariable Long id) {
+        return ResponseEntity.ok(transportService.confirmBoarding(userService.getCurrentUser(), id));
     }
 
     @PatchMapping("/requests/{id}/status")

@@ -7,7 +7,6 @@ import lombok.Setter;
 @Setter
 public class PaymentInitResponseDTO {
     private Long reservationId;
-    private String conversationId;
     private String paymentProvider;
     private String status;
     private String paymentPageUrl;

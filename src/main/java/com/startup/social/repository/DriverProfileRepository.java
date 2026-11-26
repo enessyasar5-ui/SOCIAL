@@ -13,4 +13,7 @@ public interface DriverProfileRepository extends JpaRepository<DriverProfile, Lo
     Optional<DriverProfile> findByUserId(Long userId);
 
     List<DriverProfile> findAllByUser_IdIn(Collection<Long> userIds);
+
+    /** WebSocket abonelik yetkisi: bu sürücü profili bu kullaniciya mi ait? */
+    boolean existsByIdAndUser_EmailIgnoreCase(Long id, String email);
 }

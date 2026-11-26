@@ -7,7 +7,6 @@ import lombok.Setter;
 @Setter
 public class SubscriptionCheckoutResponseDTO {
     private Long subscriptionId;
-    private String conversationId;
     private String status;
     private String checkoutUrl;
 }

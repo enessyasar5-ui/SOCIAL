@@ -1,5 +1,7 @@
 package com.startup.social.controller;
 
+import jakarta.validation.Valid;
+
 import com.startup.social.dto.EventCreateRequestDTO;
 import com.startup.social.dto.EventResponseDTO;
 import com.startup.social.entity.ContextType;
@@ -24,7 +26,7 @@ public class EventController {
     }
 
     @PostMapping
-    public ResponseEntity<EventResponseDTO> create(@RequestBody EventCreateRequestDTO request) {
+    public ResponseEntity<EventResponseDTO> create(@RequestBody @Valid EventCreateRequestDTO request) {
         return ResponseEntity.ok(eventService.save(request, userService.getCurrentUser()));
     }
 

@@ -1,5 +1,7 @@
 package com.startup.social.controller;
 
+import jakarta.validation.Valid;
+
 import com.startup.social.dto.PassengerIntentRequestDTO;
 import com.startup.social.dto.PassengerIntentResponseDTO;
 import com.startup.social.dto.RideRequestCreateRequestDTO;
@@ -30,7 +32,7 @@ public class PassengerIntentController {
     /** Yolcu niyetini oluşturur. Aktif sürücülere WebSocket push tetiklenir. */
     @PostMapping
     public ResponseEntity<PassengerIntentResponseDTO> createIntent(
-            @RequestBody PassengerIntentRequestDTO request) {
+            @RequestBody @Valid PassengerIntentRequestDTO request) {
         return ResponseEntity.ok(
                 intentService.createIntent(userService.getCurrentUser(), request));
     }

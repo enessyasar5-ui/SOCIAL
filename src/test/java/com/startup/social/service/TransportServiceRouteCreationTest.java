@@ -492,6 +492,7 @@ class TransportServiceRouteCreationTest {
     void createRideRequest_usesPassengerSelectedStopsWithoutGeometryValidation() {
         User driver = buildUser(21L, "Demo Surucu");
         User passenger = buildUser(34L, "Demo Yolcu");
+        approveDrivers(driver);
 
         VirtualStop routeOrigin = buildStop(1L, "Kadikoy Rihtim", 40.9927, 29.0277, 150);
         VirtualStop selectedOrigin = buildStop(2L, "Ayrilik Cesmesi", 41.0050, 29.0222, 200);
@@ -523,7 +524,7 @@ class TransportServiceRouteCreationTest {
         activeSubscription.setStartDate(LocalDateTime.now().minusDays(1));
         activeSubscription.setEndDate(LocalDateTime.now().plusDays(2));
 
-        when(routeOfferRepository.findById(routeOffer.getId())).thenReturn(Optional.of(routeOffer));
+        when(routeOfferRepository.findByIdForUpdate(routeOffer.getId())).thenReturn(Optional.of(routeOffer));
         when(tripSessionRepository.findFirstByRouteOffer_IdAndStatusOrderByStartedAtDesc(routeOffer.getId(), TripSessionStatus.STARTED))
                 .thenReturn(Optional.of(activeTrip));
         when(rideRequestRepository.findAllByRouteOfferId(routeOffer.getId())).thenReturn(List.of());
@@ -556,6 +557,7 @@ class TransportServiceRouteCreationTest {
     void listRouteMatches_returnsDistanceMetricsForActiveRoutes() throws Exception {
         User driver = buildUser(21L, "Aktif Surucu");
         User passenger = buildUser(34L, "Demo Yolcu");
+        approveDrivers(driver);
         VirtualStop routeOrigin = buildStop(1L, "Baslangic", 0.0, 0.0, 150);
         VirtualStop routeDestination = buildStop(2L, "Varis", 0.0, 0.02, 150);
 
@@ -617,6 +619,7 @@ class TransportServiceRouteCreationTest {
     void createRideRequest_withCoordinatesPersistsRouteMatchedStopsAndDistances() throws Exception {
         User driver = buildUser(21L, "Aktif Surucu");
         User passenger = buildUser(34L, "Demo Yolcu");
+        approveDrivers(driver);
         VirtualStop routeOrigin = buildStop(1L, "Baslangic", 0.0, 0.0, 150);
         VirtualStop routeDestination = buildStop(2L, "Varis", 0.0, 0.02, 150);
 
@@ -655,7 +658,7 @@ class TransportServiceRouteCreationTest {
         RouteGeometryResult routeGeometry = new RouteGeometryResult("encoded-route", routePath, 2_226, 300, "GOOGLE_ROUTES");
         AtomicLong stopId = new AtomicLong(100L);
 
-        when(routeOfferRepository.findById(routeOffer.getId())).thenReturn(Optional.of(routeOffer));
+        when(routeOfferRepository.findByIdForUpdate(routeOffer.getId())).thenReturn(Optional.of(routeOffer));
         when(tripSessionRepository.findFirstByRouteOffer_IdAndStatusOrderByStartedAtDesc(routeOffer.getId(), TripSessionStatus.STARTED))
                 .thenReturn(Optional.of(activeTrip));
         when(subscriptionRepository.findFirstByUserIdAndStatusOrderByEndDateDesc(passenger.getId(), "ACTIVE"))
@@ -732,5 +735,19 @@ class TransportServiceRouteCreationTest {
         stop.setRadiusMeters(radiusMeters);
         stop.setActive(true);
         return stop;
+    }
+
+    /** Verilen sürücüleri ONAYLI profil olarak tanit (onayli-sürücü filtresi icin). */
+    private void approveDrivers(User... drivers) {
+        java.util.List<com.startup.social.entity.DriverProfile> profiles = new java.util.ArrayList<>();
+        for (User driver : drivers) {
+            com.startup.social.entity.DriverProfile profile = new com.startup.social.entity.DriverProfile();
+            profile.setUser(driver);
+            profile.setStatus(com.startup.social.entity.DriverApplicationStatus.APPROVED);
+            profiles.add(profile);
+        }
+        org.mockito.Mockito.lenient()
+                .when(driverProfileRepository.findAllByUser_IdIn(org.mockito.ArgumentMatchers.anyCollection()))
+                .thenReturn(profiles);
     }
 }

@@ -1,5 +1,7 @@
 package com.startup.social.controller;
 
+import jakarta.validation.Valid;
+
 import com.startup.social.dto.VenueCreateRequestDTO;
 import com.startup.social.dto.VenueResponseDTO;
 import com.startup.social.service.VenueService;
@@ -19,7 +21,7 @@ public class VenueController {
     }
 
     @PostMapping
-    public ResponseEntity<VenueResponseDTO> create(@RequestBody VenueCreateRequestDTO request) {
+    public ResponseEntity<VenueResponseDTO> create(@RequestBody @Valid VenueCreateRequestDTO request) {
         return ResponseEntity.ok(venueService.save(request));
     }
 

@@ -1,5 +1,13 @@
 package com.startup.social.repository;
 
+import org.springframework.data.repository.query.Param;
+
+import org.springframework.data.jpa.repository.Query;
+
+import org.springframework.data.jpa.repository.Lock;
+
+import jakarta.persistence.LockModeType;
+
 import com.startup.social.entity.RouteOffer;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -19,4 +27,9 @@ public interface RouteOfferRepository extends JpaRepository<RouteOffer, Long> {
             Long originStopId,
             Long destinationStopId
     );
+
+    /** Koltuk kontrolu icin satir kilidi: ayni rotaya es zamanli talepler sirayla islenir. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from RouteOffer r where r.id = :id")
+    Optional<RouteOffer> findByIdForUpdate(@Param("id") Long id);
 }

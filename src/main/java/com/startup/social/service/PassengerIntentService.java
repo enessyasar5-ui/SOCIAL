@@ -35,15 +35,18 @@ public class PassengerIntentService {
     private final TripSessionRepository tripSessionRepository;
     private final SimpMessagingTemplate messagingTemplate;
     private final ObjectMapper objectMapper;
+    private final IntentNotificationScope notificationScope;
 
     public PassengerIntentService(PassengerIntentRepository intentRepository,
                                   TripSessionRepository tripSessionRepository,
                                   SimpMessagingTemplate messagingTemplate,
-                                  ObjectMapper objectMapper) {
+                                  ObjectMapper objectMapper,
+                                  IntentNotificationScope notificationScope) {
         this.intentRepository = intentRepository;
         this.tripSessionRepository = tripSessionRepository;
         this.messagingTemplate = messagingTemplate;
         this.objectMapper = objectMapper;
+        this.notificationScope = notificationScope;
     }
 
     /**
@@ -164,7 +167,12 @@ public class PassengerIntentService {
                 .findAllByStatusAndContextAndExpiresAtAfter(
                         PassengerIntentStatus.OPEN, route.getContext(), LocalDateTime.now());
 
+        Optional<String> driverTopic = notificationScope.topicForRouteDriver(route);
+
         for (PassengerIntent intent : openIntents) {
+            // Kurumsal niyet yalnizca ayni sirketin sürücüsüyle eslesir
+            if (!notificationScope.passengerMayReach(intent.getPassenger(), intent.getContext(), route)) continue;
+
             IntentRouteMatch match = evaluateMatch(intent, route);
             if (!match.qualifies()) continue;
 
@@ -191,9 +199,7 @@ public class PassengerIntentService {
             notification.setRouteDestinationName(route.getDestinationStop() != null ? route.getDestinationStop().getName() : "");
             notification.setDistanceMeters(match.pickupDistanceMeters());
 
-            messagingTemplate.convertAndSend(
-                    "/topic/driver/" + route.getDriver().getId() + "/passenger-intents",
-                    notification);
+            driverTopic.ifPresent(topic -> messagingTemplate.convertAndSend(topic, notification));
         }
     }
 
@@ -235,7 +241,7 @@ public class PassengerIntentService {
         for (TripSession session : activeSessions) {
             RouteOffer route = session.getRouteOffer();
             if (route == null || route.getDriver() == null) continue;
-            if (route.getContext() != intent.getContext()) continue;
+            if (!notificationScope.passengerMayReach(passenger, intent.getContext(), route)) continue;
 
             IntentRouteMatch match = evaluateMatch(intent, route);
             if (!match.qualifies()) continue;
@@ -253,9 +259,8 @@ public class PassengerIntentService {
             notification.setRouteDestinationName(route.getDestinationStop() != null ? route.getDestinationStop().getName() : "");
             notification.setDistanceMeters(match.pickupDistanceMeters());
 
-            messagingTemplate.convertAndSend(
-                    "/topic/driver/" + route.getDriver().getId() + "/passenger-intents",
-                    notification);
+            notificationScope.topicForRouteDriver(route)
+                    .ifPresent(topic -> messagingTemplate.convertAndSend(topic, notification));
         }
     }
 

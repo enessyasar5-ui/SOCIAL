@@ -50,6 +50,10 @@ public class RideRequestResponseDTO {
     private String matchQuality;
     private String matchProvider;
     private LocalDateTime createdAt;
+    /** Yolcu biniş onayı verdi mi (sunucu belirler). */
+    private boolean passengerBoarded;
+    /** Bu talebin rotasında şu an aktif yolculuk varsa ID'si (canlı konum kanalı için). */
+    private Long activeTripId;
     private int driverRewardPointsAwarded;
     private int driverRewardPointBalance;
 }

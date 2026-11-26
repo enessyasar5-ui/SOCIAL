@@ -59,36 +59,56 @@ public class PaymentService {
         return toResponse(transaction, reservationId);
     }
 
+    /** İmzası doğrulanmış sağlayıcı bildirimi (controller imzayı kontrol eder). */
     @Transactional
     public void handlePaymentWebhook(PaymentWebhookRequestDTO request) {
-        PaymentStatus paymentStatus = PaymentStatus.valueOf(request.getStatus().toUpperCase(Locale.ROOT));
+        if (request.getConversationId() == null || request.getStatus() == null) {
+            throw new IllegalStateException("Webhook conversationId ve status içermelidir");
+        }
+        PaymentStatus paymentStatus = parseFinalStatus(request.getStatus());
 
         paymentTransactionRepository.findByConversationId(request.getConversationId())
-                .ifPresent(transaction -> {
-                    transaction.setStatus(paymentStatus);
-                    transaction.setProviderPaymentId(request.getProviderPaymentId());
-                    transaction.setUpdatedAt(LocalDateTime.now());
-                    paymentTransactionRepository.save(transaction);
-
-                    Reservation reservation = transaction.getReservation();
-                    if (reservation != null) {
-                        reservation.setStatus(paymentStatus == PaymentStatus.SUCCEEDED
-                                ? ReservationStatus.CONFIRMED
-                                : ReservationStatus.PAYMENT_FAILED);
-                        reservation.setUpdatedAt(LocalDateTime.now());
-                        reservationRepository.save(reservation);
-                    }
-                });
+                .ifPresent(transaction -> applyEventPaymentResult(transaction, paymentStatus, request.getProviderPaymentId()));
 
         subscriptionTransactionRepository.findByConversationId(request.getConversationId())
-                .ifPresent(transaction -> {
-                    transaction.setStatus(paymentStatus);
-                    subscriptionTransactionRepository.save(transaction);
+                .ifPresent(transaction -> applySubscriptionPaymentResult(transaction, paymentStatus));
+    }
 
-                    Subscription subscription = transaction.getSubscription();
-                    subscription.setStatus(paymentStatus == PaymentStatus.SUCCEEDED ? "ACTIVE" : "PAYMENT_FAILED");
-                    subscriptionRepository.save(subscription);
-                });
+    private void applyEventPaymentResult(PaymentTransaction transaction, PaymentStatus paymentStatus, String providerPaymentId) {
+        transaction.setStatus(paymentStatus);
+        transaction.setProviderPaymentId(providerPaymentId);
+        transaction.setUpdatedAt(LocalDateTime.now());
+        paymentTransactionRepository.save(transaction);
+
+        Reservation reservation = transaction.getReservation();
+        if (reservation != null) {
+            reservation.setStatus(paymentStatus == PaymentStatus.SUCCEEDED
+                    ? ReservationStatus.CONFIRMED
+                    : ReservationStatus.PAYMENT_FAILED);
+            reservation.setUpdatedAt(LocalDateTime.now());
+            reservationRepository.save(reservation);
+        }
+    }
+
+    private void applySubscriptionPaymentResult(SubscriptionTransaction transaction, PaymentStatus paymentStatus) {
+        transaction.setStatus(paymentStatus);
+        subscriptionTransactionRepository.save(transaction);
+
+        Subscription subscription = transaction.getSubscription();
+        subscription.setStatus(paymentStatus == PaymentStatus.SUCCEEDED ? "ACTIVE" : "PAYMENT_FAILED");
+        subscriptionRepository.save(subscription);
+    }
+
+    private static PaymentStatus parseFinalStatus(String raw) {
+        try {
+            PaymentStatus status = PaymentStatus.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+            if (status == PaymentStatus.SUCCEEDED || status == PaymentStatus.FAILED) {
+                return status;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // aşağıda tek tip hata
+        }
+        throw new IllegalStateException("Unsupported payment status: " + raw);
     }
 
     private PaymentTransaction createEventTransaction(Reservation reservation) {
@@ -99,7 +119,8 @@ public class PaymentService {
         transaction.setStatus(PaymentStatus.REQUIRES_ACTION);
         transaction.setPurpose(PaymentPurpose.EVENT);
         transaction.setPaidPrice(reservation.getAmountToPay());
-        transaction.setPaymentPageUrl("https://sandbox.iyzico.com/mock-checkout/" + transaction.getConversationId());
+        // Sahte ödeme sayfası adresi: iç eşleştirme anahtarını (conversationId) içermez.
+        transaction.setPaymentPageUrl("https://sandbox.iyzico.com/mock-checkout/" + UUID.randomUUID());
         transaction.setCreatedAt(LocalDateTime.now());
         transaction.setUpdatedAt(LocalDateTime.now());
         return paymentTransactionRepository.save(transaction);
@@ -108,7 +129,6 @@ public class PaymentService {
     private PaymentInitResponseDTO toResponse(PaymentTransaction transaction, Long reservationId) {
         PaymentInitResponseDTO response = new PaymentInitResponseDTO();
         response.setReservationId(reservationId);
-        response.setConversationId(transaction.getConversationId());
         response.setPaymentProvider(transaction.getPaymentProvider());
         response.setStatus(transaction.getStatus().name());
         response.setPaymentPageUrl(transaction.getPaymentPageUrl());

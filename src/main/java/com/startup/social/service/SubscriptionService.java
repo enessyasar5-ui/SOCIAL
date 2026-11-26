@@ -60,13 +60,13 @@ public class SubscriptionService {
         transaction.setConversationId(UUID.randomUUID().toString());
         transaction.setStatus(PaymentStatus.REQUIRES_ACTION);
         transaction.setPaidPrice(plan.getPrice());
-        transaction.setCheckoutUrl("https://sandbox.iyzico.com/mock-checkout/subscription/" + transaction.getConversationId());
+        // Sahte ödeme sayfası adresi: iç eşleştirme anahtarını (conversationId) içermez.
+        transaction.setCheckoutUrl("https://sandbox.iyzico.com/mock-checkout/subscription/" + UUID.randomUUID());
         transaction.setCreatedAt(LocalDateTime.now());
         subscriptionTransactionRepository.save(transaction);
 
         SubscriptionCheckoutResponseDTO response = new SubscriptionCheckoutResponseDTO();
         response.setSubscriptionId(savedSubscription.getId());
-        response.setConversationId(transaction.getConversationId());
         response.setStatus(transaction.getStatus().name());
         response.setCheckoutUrl(transaction.getCheckoutUrl());
         return response;

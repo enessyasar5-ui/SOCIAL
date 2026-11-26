@@ -1,5 +1,7 @@
 package com.startup.social.controller;
 
+import jakarta.validation.Valid;
+
 import com.startup.social.dto.StopSuggestionRequestDTO;
 import com.startup.social.dto.VirtualStopResponseDTO;
 import com.startup.social.entity.ContextType;
@@ -30,7 +32,7 @@ public class StopController {
     }
 
     @PostMapping("/suggestions")
-    public ResponseEntity<VirtualStopResponseDTO> suggestStop(@RequestBody StopSuggestionRequestDTO request) {
+    public ResponseEntity<VirtualStopResponseDTO> suggestStop(@RequestBody @Valid StopSuggestionRequestDTO request) {
         return ResponseEntity.ok(transportService.createStopSuggestion(userService.getCurrentUser(), request));
     }
 }

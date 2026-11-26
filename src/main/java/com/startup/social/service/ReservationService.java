@@ -41,7 +41,8 @@ public class ReservationService {
 
     @Transactional
     public ReservationResponseDTO makeReservation(User user, Long eventId, Long packageId, boolean arrivalByCar) {
-        Event event = eventRepository.findById(eventId)
+        // Kilitli okuma: kapasite sayimi ile kayit arasinda baska rezervasyon araya giremez.
+        Event event = eventRepository.findByIdForUpdate(eventId)
                 .orElseThrow(() -> new IllegalArgumentException("Event not found with id: " + eventId));
 
         validateCompanyAccess(user, event);

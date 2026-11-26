@@ -130,6 +130,7 @@ class TransportServiceTripSessionTest {
         User viewer = buildUser(88L, "Yolcu");
         User activeDriver = buildUser(7L, "Aktif Surucu");
         User inactiveDriver = buildUser(8L, "Pasif Surucu");
+        approveDrivers(activeDriver, inactiveDriver);
 
         RouteOffer activeRoute = buildRoute(41L, activeDriver);
         RouteOffer inactiveRoute = buildRoute(42L, inactiveDriver);
@@ -199,6 +200,7 @@ class TransportServiceTripSessionTest {
     void listRouteOffers_doesNotRequireDestinationGeometryClassificationAfterMapReset() {
         User viewer = buildUser(88L, "Yolcu");
         User driver = buildUser(7L, "Aktif Surucu");
+        approveDrivers(driver);
         RouteOffer route = buildRoute(41L, driver);
 
         when(companyMembershipRepository.findFirstByUserIdAndActiveTrue(viewer.getId())).thenReturn(Optional.empty());
@@ -256,5 +258,19 @@ class TransportServiceTripSessionTest {
         routeOffer.setRouteEncodedPolyline("encoded-route-" + id);
         routeOffer.setRoutingProvider("GOOGLE_ROUTES");
         return routeOffer;
+    }
+
+    /** Verilen sürücüleri ONAYLI profil olarak tanit (onayli-sürücü filtresi icin). */
+    private void approveDrivers(User... drivers) {
+        java.util.List<com.startup.social.entity.DriverProfile> profiles = new java.util.ArrayList<>();
+        for (User driver : drivers) {
+            com.startup.social.entity.DriverProfile profile = new com.startup.social.entity.DriverProfile();
+            profile.setUser(driver);
+            profile.setStatus(com.startup.social.entity.DriverApplicationStatus.APPROVED);
+            profiles.add(profile);
+        }
+        org.mockito.Mockito.lenient()
+                .when(driverProfileRepository.findAllByUser_IdIn(org.mockito.ArgumentMatchers.anyCollection()))
+                .thenReturn(profiles);
     }
 }

@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class DriverPointService {
 
     public static final int DEFAULT_POINTS_PER_PASSENGER = 10;
+    public static final int MAX_POINTS_PER_PASSENGER = 100;
 
     private final DriverProfileRepository driverProfileRepository;
     private final DriverPointTransactionRepository driverPointTransactionRepository;
@@ -44,6 +45,11 @@ public class DriverPointService {
     public int awardPointsForCompletedRide(RideRequest rideRequest) {
         if (rideRequest.getStatus() != RideRequestStatus.COMPLETED) {
             throw new IllegalStateException("Driver points can only be awarded after ride completion");
+        }
+
+        // Kotuye kullanim korumasi: yolcu binisi onaylamadiysa puan yok.
+        if (rideRequest.getPassengerBoardedAt() == null) {
+            return 0;
         }
 
         DriverProfile driverProfile = driverProfileRepository.findByUserId(rideRequest.getRouteOffer().getDriver().getId())
@@ -123,6 +129,6 @@ public class DriverPointService {
         if (requestedPointsPerPassenger == null || requestedPointsPerPassenger <= 0) {
             return DEFAULT_POINTS_PER_PASSENGER;
         }
-        return requestedPointsPerPassenger;
+        return Math.min(requestedPointsPerPassenger, MAX_POINTS_PER_PASSENGER);
     }
 }

@@ -1,5 +1,7 @@
 package com.startup.social.controller;
 
+import jakarta.validation.Valid;
+
 import com.startup.social.dto.SubscriptionPlanResponseDTO;
 import com.startup.social.dto.SubscriptionCheckoutRequestDTO;
 import com.startup.social.dto.SubscriptionCheckoutResponseDTO;
@@ -28,7 +30,7 @@ public class SubscriptionController {
     }
 
     @PostMapping("/checkout/init")
-    public ResponseEntity<SubscriptionCheckoutResponseDTO> initCheckout(@RequestBody SubscriptionCheckoutRequestDTO request) {
+    public ResponseEntity<SubscriptionCheckoutResponseDTO> initCheckout(@RequestBody @Valid SubscriptionCheckoutRequestDTO request) {
         return ResponseEntity.ok(subscriptionService.initializeCheckout(userService.getCurrentUser(), request.getPlanId()));
     }
 }
