@@ -165,6 +165,66 @@ Bunlar sadece `APP_SEED_TRANSPORT_DEMO_ENABLED=true` iken çalışan koddaydı:
 
 ---
 
+## Ek açıklama A: WebSocket'te arayüzde ne oluyordu?
+
+WebSocket iki iş için kullanılıyor:
+- **Canlı konum:** Sürücü "Yola çık" deyince telefonu ~4 saniyede bir konum gönderiyor; talebi olan yolcu
+  haritada arabanın ilerlediğini görüyor (`/topic/trip/{yolculuk}/location`).
+- **Yolcu bildirimi:** Yolcu "Burada bekliyorum" deyince yakındaki sürücünün telefonu titriyor ve
+  "X durağında bekliyor" kartı açılıyor (`/topic/driver/{sürücü}/passenger-intents`). Bildirimde yolcunun adı
+  ve beklediği yerin koordinatı var.
+
+Aşağıdaki açıkların hiçbiri normal arayüzde bir butonla tetiklenmiyordu. Hepsi, hesap açmış birinin tarayıcı
+konsolunda birkaç satır kod çalıştırmasıyla mümkündü. Sadece E maddesi normal kullanımda görünüyordu.
+
+| | Önceden ne oluyordu | Şimdi |
+|---|---|---|
+| A | Kanal adındaki yolculuk numarasını değiştiren biri, o an yoldaki **herhangi bir sürücünün canlı konumunu** izleyebiliyordu. | Sadece o yolculuğun sürücüsü ve o yolculukta bekleyen ya da onaylı talebi olan yolcu dinleyebiliyor (başlık 3). |
+| B | Sürücü numarasını değiştiren biri, başka sürücülere giden **yolcu adlarını ve bekleme noktalarını** görebiliyordu. | Kanalı sadece sahibi olan sürücü dinleyebiliyor (başlık 3). |
+| C | Konum gönderme sunucuda sürücü kontrolünden geçiyordu, ama mesaj doğrudan `/topic/...` adresine yazılırsa kontrol atlanıyordu. Yolcunun haritasında araba başka bir yere ışınlanabiliyor, sürücüye olmayan bir yolcunun "bekliyorum" bildirimi düşürülebiliyordu. | İstemci sadece `/app/trip/{id}/location` adresine yazabiliyor; bu adres sürücü kontrolünden geçiyor (başlık 6). |
+| D | `CONNECT` yerine `STOMP` komutuyla bağlanan biri token kontrolünü atlıyordu. | İki komut da token istiyor (başlık 6). |
+| E | Yolcu "Burada bekliyorum" diyordu ama sürücünün telefonunda hiçbir şey olmuyordu; sunucu kullanıcı numarasına, uygulama sürücü profili numarasına bakıyordu. | İki taraf aynı numarayı kullanıyor (başlık 3). |
+
+## Ek açıklama B: Tam olarak neler gizlendi?
+
+1. **nginx sürümü:** `Server` başlığında ve hata sayfalarında tam sürüm (ör. `nginx/1.27.x`) yazıyordu;
+   saldırgan o sürümün bilinen açıklarını arayabilirdi. Artık sadece `nginx` yazıyor (`server_tokens off`).
+2. **Sunucu hata ayrıntıları:** Yanıtta tablo/sütun adı, SQL parçası, Java sınıf adı ya da iz kaydı yok.
+   Kullanıcı sadece altı alan görüyor: zaman, durum, hata türü, `code`, genel mesaj, `traceId`.
+   `traceId` rastgele; içinde kullanıcı, tarih, sunucu ya da veritabanı bilgisi yok. Tek işi logda ilgili
+   satırı bulmak (başlık 10).
+3. **Ödeme işleminin iç numarası** (`conversationId`) kullanıcıya dönmüyor; webhook taklidinde işe yarayabilecek
+   bir bilgiydi (başlık 3).
+4. **Log'a giden kişisel veri:** Ham SQL mesajı, sorgu dizesi, başlıklar, gövde ve CSP raporlarındaki
+   `?token=...` gibi adres parametreleri loga yazılmıyor.
+5. **Başka sitelere giden adres:** `Referrer-Policy` sayesinde sitemizden çıkan kullanıcının bulunduğu
+   sayfanın tam adresi değil, sadece alan adımız karşı siteye gidiyor.
+
+## Ek açıklama C: CSP ve diğer başlıklar neyi engelliyor?
+
+CSP, sunucunun her sayfayla tarayıcıya gönderdiği bir izin listesi: "bu sitede şu adreslerden gelen kod,
+görsel ve bağlantılar çalışabilir, gerisini engelle." Bir gün kullanıcı adına, etkinlik açıklamasına ya da
+bozuk bir npm paketine zararlı kod sızsa bile tarayıcı onu çalıştırmaz; çalışsa da token'ı listede olmayan bir
+sunucuya gönderemez. Yani hata yapsak bile hasarı durduran ikinci kilit.
+
+| Ne | İzin verilen yer |
+|---|---|
+| Kod (script) | Site ve Google Maps |
+| Görseller | Site, picsum, Google harita görselleri |
+| Veri bağlantıları (API, WebSocket) | Site ve Google Maps |
+| Yazı tipleri | Site ve Google Fonts |
+| Başka sitenin içine gömülme | Hiçbir yer |
+| Eski eklentiler (Flash vb.) | Hiçbiri |
+
+Diğer başlıklar:
+- `X-Frame-Options: DENY`: Site başka bir sitenin içine görünmez katman olarak gömülüp kullanıcıya fark
+  ettirmeden butona bastırılamaz (clickjacking).
+- `X-Content-Type-Options: nosniff`: "Resim" diye yüklenen bir dosya kod gibi çalıştırılamaz.
+- `Permissions-Policy`: Konum sadece bizim siteye açık; kamera, mikrofon, ödeme ve USB tamamen kapalı.
+- `Cross-Origin-Opener-Policy`: Sitemizi yeni sekmede açan başka bir site o sekmeye erişemez.
+
+---
+
 ## Bilinen açık noktalar (bu dalda çözülmedi)
 - **Araçla gelme indirimi:** `byCar=true` gönderen herkes ücretli etkinlikte %50 indirim alıyor; sunucu
   kontrol etmiyor.
