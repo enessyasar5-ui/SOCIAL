@@ -4,6 +4,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { login, register } from '../lib/api';
 import { useAppStore } from '../store/app-store';
 import { useT } from '../lib/i18n';
+import { Logo } from '../components/logo';
 
 const inputClass =
   'h-[42px] rounded-[14px] border border-[var(--kenar)] bg-[var(--kart)] px-4 text-sm text-[var(--baslik)] outline-none placeholder:text-[var(--altmetin)]';
@@ -67,9 +68,7 @@ export function AuthPage() {
       </div>
 
       <section className="space-y-5 px-2 pt-8 text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--kart)] text-xl font-semibold text-[var(--baslik)]">
-          S
-        </div>
+        <Logo className="mx-auto h-14 w-auto" />
         <div className="space-y-2">
           <h1 className="text-[28px] font-semibold text-[var(--baslik)]">{t('Hos geldin')}</h1>
           <p className="text-sm text-[var(--altmetin)]">{t('Devam etmek icin giris yap')}</p>
@@ -81,7 +80,7 @@ export function AuthPage() {
           <button
             type="button"
             className={`h-10 flex-1 rounded-[12px] text-sm font-medium ${
-              !isRegister ? 'bg-[var(--kiremit)] text-white' : 'text-[var(--altmetin)]'
+              !isRegister ? 'bg-[var(--ana)] text-[var(--ana-yazi)]' : 'text-[var(--altmetin)]'
             }`}
             onClick={() => {
               setMessage(null);
@@ -93,7 +92,7 @@ export function AuthPage() {
           <button
             type="button"
             className={`h-10 flex-1 rounded-[12px] text-sm font-medium ${
-              isRegister ? 'bg-[var(--kiremit)] text-white' : 'text-[var(--altmetin)]'
+              isRegister ? 'bg-[var(--ana)] text-[var(--ana-yazi)]' : 'text-[var(--altmetin)]'
             }`}
             onClick={() => {
               setMessage(null);
@@ -146,7 +145,7 @@ export function AuthPage() {
 
         <button
           type="button"
-          className="h-[42px] w-full rounded-[14px] bg-[var(--kiremit)] text-sm font-semibold text-white"
+          className="h-[42px] w-full rounded-[14px] bg-[var(--ana)] text-sm font-semibold text-[var(--ana-yazi)]"
           onClick={() =>
             isRegister
               ? registerMutation.mutate({ ...form, email: form.email.trim().toLowerCase() })

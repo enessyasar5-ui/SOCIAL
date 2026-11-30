@@ -75,10 +75,10 @@ function ScarcityBadge({ event }: { event: EventResponse }) {
   const t = useT();
   const remaining = remainingOf(event);
   if (remaining <= 0) {
-    return <span className="rounded-full bg-[var(--kiremit)] px-2.5 py-1 text-[11px] font-semibold text-white">{t('Dolu')}</span>;
+    return <span className="rounded-full bg-[var(--baslik)] px-2.5 py-1 text-[11px] font-semibold text-[var(--kart)]">{t('Dolu')}</span>;
   }
   if (isLowStock(event)) {
-    return <span className="rounded-full bg-[var(--kiremit)] px-2.5 py-1 text-[11px] font-semibold text-white">{t('Son {remaining} yer', { remaining })}</span>;
+    return <span className="rounded-full bg-[var(--vurgu)] px-2.5 py-1 text-[11px] font-semibold text-[var(--vurgu-yazi)]">{t('Son {remaining} yer', { remaining })}</span>;
   }
   return <span className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-1 text-[11px] font-medium text-[var(--baslik)]">{t('{remaining} yer', { remaining })}</span>;
 }
@@ -144,7 +144,7 @@ export function EventsPage() {
             type="button"
             onClick={() => setTypeFilter('all')}
             className={`flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-medium ${
-              typeFilter === 'all' ? 'border-[var(--kiremit)] bg-[var(--kiremit)] text-white' : 'border-[var(--kenar)] bg-[var(--kart)] text-[var(--baslik)]'
+              typeFilter === 'all' ? 'border-[var(--ana)] bg-[var(--ana)] text-[var(--ana-yazi)]' : 'border-[var(--kenar)] bg-[var(--kart)] text-[var(--baslik)]'
             }`}
           >
             {t('Tümü')}
@@ -158,7 +158,7 @@ export function EventsPage() {
                 type="button"
                 onClick={() => setTypeFilter(type)}
                 className={`flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium ${
-                  active ? 'border-[var(--kiremit)] bg-[var(--kiremit)] text-white' : 'border-[var(--kenar)] bg-[var(--kart)] text-[var(--baslik)]'
+                  active ? 'border-[var(--ana)] bg-[var(--ana)] text-[var(--ana-yazi)]' : 'border-[var(--kenar)] bg-[var(--kart)] text-[var(--baslik)]'
                 }`}
               >
                 <span>{meta.icon}</span>
@@ -169,7 +169,7 @@ export function EventsPage() {
         </div>
 
         {banner ? (
-          <div className="rounded-[14px] border border-[var(--adacayi)]/40 bg-[var(--kart)] px-4 py-3 text-sm text-[var(--baslik)]">
+          <div className="rounded-[14px] border border-[var(--ikincil)]/40 bg-[var(--kart)] px-4 py-3 text-sm text-[var(--baslik)]">
             {banner}
           </div>
         ) : null}
@@ -259,7 +259,7 @@ export function EventsPage() {
                   <span className="text-xs">{typeMeta(event.type).icon}</span>
                   <span className="text-[11px] text-[var(--altmetin)]">{t(typeMeta(event.type).label)}</span>
                   {event.chainLabel ? (
-                    <span className="rounded-full bg-[rgba(217,108,74,0.12)] px-2 py-0.5 text-[10px] font-semibold text-[var(--kiremit)]">{t('Zincir')}</span>
+                    <span className="rounded-full bg-[rgba(217,108,74,0.12)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ana-metin)]">{t('Zincir')}</span>
                   ) : null}
                 </div>
                 <h3 className="truncate text-[15px] font-semibold text-[var(--baslik)]">{event.title}</h3>

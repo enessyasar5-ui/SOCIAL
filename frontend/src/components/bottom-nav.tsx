@@ -24,7 +24,7 @@ export function BottomNav() {
           to={tab.to}
           className={({ isActive }) =>
             `flex h-full flex-1 items-center justify-center text-sm font-medium ${
-              isActive ? 'text-[var(--kiremit)]' : 'text-[var(--altmetin)]'
+              isActive ? 'text-[var(--ana-metin)]' : 'text-[var(--altmetin)]'
             }`
           }
         >

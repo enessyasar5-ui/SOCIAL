@@ -89,7 +89,7 @@ export function AppShell() {
           <span>9:41</span>
           {mode === 'corporate' ? (
             <div className="flex items-center gap-2 rounded-full border border-[var(--kenar)] px-3 py-1">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--kiremit)] text-[10px] font-semibold text-white">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--ana)] text-[10px] font-semibold text-[var(--ana-yazi)]">
                 {resolvedProfile?.companyName?.slice(0, 1) ?? 'K'}
               </span>
               <span className="text-[11px]">{t('{sirket} kilitli', { sirket: resolvedProfile?.companyName ?? t('Sirket') })}</span>

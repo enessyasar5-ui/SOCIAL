@@ -89,12 +89,12 @@ function MapBackdrop({ mapSlot }: { mapSlot?: ReactNode }) {
 }
 
 function SectionTitle({ children, count, tone = 'default' }: { children: ReactNode; count?: number; tone?: 'default' | 'accent' | 'sage' }) {
-  const color = tone === 'accent' ? 'text-[var(--kiremit)]' : tone === 'sage' ? 'text-[var(--adacayi)]' : 'text-[var(--altmetin)]';
+  const color = tone === 'accent' ? 'text-[var(--ana-metin)]' : tone === 'sage' ? 'text-[var(--ikincil)]' : 'text-[var(--altmetin)]';
   return (
     <div className="flex items-center gap-2">
       <p className={`text-[11px] font-semibold uppercase tracking-[0.16em] ${color}`}>{children}</p>
       {count !== undefined && count > 0 && (
-        <span className="rounded-full bg-[var(--kiremit)] px-2 py-0.5 text-[10px] font-bold text-white">{count}</span>
+        <span className="rounded-full bg-[var(--vurgu)] px-2 py-0.5 text-[10px] font-bold text-[var(--vurgu-yazi)]">{count}</span>
       )}
     </div>
   );
@@ -124,7 +124,7 @@ function WaitCountdown() {
   const m = Math.floor(secs / 60);
   const s = secs % 60;
   return (
-    <span className="rounded-full bg-[rgba(217,108,74,0.12)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--kiremit)]">
+    <span className="rounded-full bg-[rgba(217,108,74,0.12)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ana-metin)]">
       {t('Bekleniyor')} {m}:{String(s).padStart(2, '0')}
     </span>
   );
@@ -169,7 +169,7 @@ export function DriverIdleScreen({
       {/* Alt sheet */}
       <div className={`${SHEET} p-4`}>
         {!commuteReady && (
-          <div className="mb-3 rounded-[16px] border border-[var(--kiremit)]/25 bg-[rgba(217,108,74,0.08)] px-4 py-3 text-sm text-[var(--baslik)]">
+          <div className="mb-3 rounded-[16px] border border-[var(--ana)]/25 bg-[rgba(217,108,74,0.08)] px-4 py-3 text-sm text-[var(--baslik)]">
             {t('Sürüşe başlamak için önce ev ve iş konumunu kaydet.')}
           </div>
         )}
@@ -180,7 +180,7 @@ export function DriverIdleScreen({
             type="button"
             onClick={onGoToWork}
             disabled={!commuteReady || candidatesLoading}
-            className="flex flex-col gap-1 rounded-[18px] bg-[var(--kiremit)] px-4 py-4 text-left text-white shadow-sm transition active:scale-[0.98] disabled:opacity-45"
+            className="flex flex-col gap-1 rounded-[18px] bg-[var(--ana)] px-4 py-4 text-left text-[var(--ana-yazi)] shadow-sm transition active:scale-[0.98] disabled:opacity-45"
           >
             <span className="text-2xl">💼</span>
             <span className="text-sm font-bold">{candidatesLoading && selectedDirection === 'toWork' ? t('Hesaplanıyor…') : t('İşe Git')}</span>
@@ -190,7 +190,7 @@ export function DriverIdleScreen({
             type="button"
             onClick={onGoHome}
             disabled={!commuteReady || candidatesLoading}
-            className="flex flex-col gap-1 rounded-[18px] bg-[var(--adacayi)] px-4 py-4 text-left text-white shadow-sm transition active:scale-[0.98] disabled:opacity-45"
+            className="flex flex-col gap-1 rounded-[18px] bg-[var(--ikincil)] px-4 py-4 text-left text-white shadow-sm transition active:scale-[0.98] disabled:opacity-45"
           >
             <span className="text-2xl">🏠</span>
             <span className="text-sm font-bold">{candidatesLoading && selectedDirection === 'toHome' ? t('Hesaplanıyor…') : t('Eve Dön')}</span>
@@ -214,7 +214,7 @@ export function DriverIdleScreen({
                 <span className="block text-xs font-semibold text-[var(--baslik)]">{label}</span>
                 <span className="block truncate text-[11px] text-[var(--altmetin)]">{location?.address ?? t('Seçilmedi')}</span>
               </span>
-              <span className="shrink-0 text-[11px] font-semibold text-[var(--kiremit)]">{t('Düzenle')}</span>
+              <span className="shrink-0 text-[11px] font-semibold text-[var(--ana-metin)]">{t('Düzenle')}</span>
             </button>
           ))}
         </div>
@@ -255,7 +255,7 @@ export function DriverRouteSelectionScreen({
 
       {/* Üst çubuk */}
       <div className="absolute left-0 right-0 top-0 z-30 flex items-center justify-between bg-gradient-to-b from-[var(--kart)] to-transparent px-4 pb-6 pt-11">
-        <button type="button" onClick={onBack} className="rounded-full bg-[var(--kart)]/90 px-3 py-1.5 text-sm font-semibold text-[var(--kiremit)] backdrop-blur">{t('← Geri')}</button>
+        <button type="button" onClick={onBack} className="rounded-full bg-[var(--kart)]/90 px-3 py-1.5 text-sm font-semibold text-[var(--ana-metin)] backdrop-blur">{t('← Geri')}</button>
         <div className="rounded-full bg-[var(--kart)]/90 px-4 py-1.5 text-sm font-semibold text-[var(--baslik)] backdrop-blur">{dirLabel}</div>
       </div>
 
@@ -293,13 +293,13 @@ export function DriverRouteSelectionScreen({
                 type="button"
                 onClick={() => onSelect(candidate)}
                 className={`w-full rounded-[18px] border p-3.5 text-left transition ${
-                  selected ? 'border-[var(--kiremit)] bg-[rgba(217,108,74,0.10)]' : 'border-[var(--kenar)] bg-[var(--zemin)]'
+                  selected ? 'border-[var(--ana)] bg-[rgba(217,108,74,0.10)]' : 'border-[var(--kenar)] bg-[var(--zemin)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                      selected ? 'bg-[var(--kiremit)] text-white' : 'border border-[var(--kenar)] bg-[var(--kart)] text-[var(--baslik)]'
+                      selected ? 'bg-[var(--ana)] text-[var(--ana-yazi)]' : 'border border-[var(--kenar)] bg-[var(--kart)] text-[var(--baslik)]'
                     }`}>
                       {index + 1}
                     </span>
@@ -307,7 +307,7 @@ export function DriverRouteSelectionScreen({
                       <p className="text-sm font-semibold text-[var(--baslik)]">
                         {candidate.recommended ? t('Önerilen rota') : t('Alternatif {n}', { n: index })}
                         {candidate.recommended && (
-                          <span className="ml-2 rounded-full bg-[rgba(45,106,79,0.12)] px-2 py-0.5 text-[10px] font-bold text-[#2D6A4F]">{t('Google önerisi')}</span>
+                          <span className="ml-2 rounded-full bg-[var(--ana)]/12 px-2 py-0.5 text-[10px] font-bold text-[var(--ana-metin)]">{t('Google önerisi')}</span>
                         )}
                         {deviation > 0 && <span className="ml-2 text-xs font-normal text-[var(--altmetin)]">{t('+{deviation} dk', { deviation })}</span>}
                       </p>
@@ -317,13 +317,13 @@ export function DriverRouteSelectionScreen({
                     </div>
                   </div>
                   <span className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold ${
-                    selected ? 'bg-[var(--kiremit)] text-white' : 'bg-[var(--kart)] text-[var(--altmetin)]'
+                    selected ? 'bg-[var(--ana)] text-[var(--ana-yazi)]' : 'bg-[var(--kart)] text-[var(--altmetin)]'
                   }`}>
                     {selected ? t('✓ Seçili') : t('Seç')}
                   </span>
                 </div>
                 {candidate.warning && (
-                  <p className="mt-2 text-[11px] text-[var(--kiremit)]">{candidate.warning}</p>
+                  <p className="mt-2 text-[11px] text-[var(--ana-metin)]">{candidate.warning}</p>
                 )}
               </button>
             );
@@ -343,7 +343,7 @@ export function DriverRouteSelectionScreen({
             type="button"
             disabled={!hasSelection || saving}
             onClick={onConfirm}
-            className="w-full rounded-[18px] bg-[#2D6A4F] py-4 text-base font-bold text-white shadow-lg disabled:opacity-40"
+            className="w-full rounded-[18px] bg-[var(--ana)] py-4 text-base font-bold text-[var(--ana-yazi)] shadow-lg disabled:opacity-40"
           >
             {saving ? t('Başlatılıyor…') : t('▶ Sürüşü Başlat · {seatCount} koltuk', { seatCount })}
           </button>
@@ -408,13 +408,13 @@ export function DriverActiveTripScreen({
       {/* Üst durum çubuğu */}
       <div className="absolute left-0 right-0 top-0 z-30 px-3 pt-11">
         <div className="flex items-center gap-2 rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)]/92 px-3 py-2 shadow-sm backdrop-blur">
-          <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[var(--adacayi)]" />
+          <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[var(--ikincil)]" />
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--adacayi)]">{t('Canlı sürüş')}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ikincil)]">{t('Canlı sürüş')}</p>
             <p className="truncate text-xs font-semibold text-[var(--baslik)]">{route.originStopName} → {route.destinationStopName}</p>
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${isFull ? 'bg-[var(--kiremit)] text-white' : 'border border-[var(--kenar)] bg-[var(--zemin)] text-[var(--baslik)]'}`}>
+            <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${isFull ? 'bg-[var(--ana)] text-[var(--ana-yazi)]' : 'border border-[var(--kenar)] bg-[var(--zemin)] text-[var(--baslik)]'}`}>
               🪑 {filledSeats}/{seatCount}
             </span>
           </div>
@@ -430,15 +430,15 @@ export function DriverActiveTripScreen({
               <SectionTitle tone="accent" count={(effectivePending ? 1 : 0) + intents.length}>{t('Bekleyen talepler')}</SectionTitle>
 
               {effectivePending && (
-                <article className="mt-2 rounded-[16px] border border-[var(--kiremit)]/30 bg-[rgba(217,108,74,0.06)] p-3.5">
+                <article className="mt-2 rounded-[16px] border border-[var(--ana)]/30 bg-[rgba(217,108,74,0.06)] p-3.5">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--corp-accent),var(--adacayi))] text-sm font-semibold text-white">{initials(effectivePending.passengerName)}</span>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--corp-accent),var(--ikincil))] text-sm font-semibold text-white">{initials(effectivePending.passengerName)}</span>
                     <div className="min-w-0 flex-1">
                       <h3 className="text-sm font-semibold text-[var(--baslik)]">{effectivePending.passengerName}</h3>
                       <p className="text-[11px] text-[var(--altmetin)]">{t('{quality} eşleşme', { quality: qualityLabel(t, effectivePending.matchQuality) })}{extraPending > 0 ? t(' · +{extraPending} talep daha', { extraPending }) : ''}</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-lg font-bold text-[var(--adacayi)]">+{rewardPoints}</p>
+                      <p className="inline-block rounded-full bg-[var(--vurgu)] px-2.5 py-0.5 text-base font-bold text-[var(--vurgu-yazi)]">+{rewardPoints}</p>
                       <p className="text-[10px] text-[var(--altmetin)]">{POINT_BRAND}</p>
                     </div>
                   </div>
@@ -455,23 +455,23 @@ export function DriverActiveTripScreen({
                     </div>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2">
-                    <button type="button" disabled={statusLoading} onClick={() => onAccept(effectivePending.id)} className="rounded-[14px] bg-[var(--kiremit)] py-3 text-sm font-semibold text-white disabled:opacity-45">{t('Kabul et')}</button>
+                    <button type="button" disabled={statusLoading} onClick={() => onAccept(effectivePending.id)} className="rounded-[14px] bg-[var(--ana)] py-3 text-sm font-semibold text-[var(--ana-yazi)] disabled:opacity-45">{t('Kabul et')}</button>
                     <button type="button" disabled={statusLoading} onClick={() => onReject(effectivePending.id)} className="rounded-[14px] border border-[var(--kenar)] bg-[var(--zemin)] py-3 text-sm font-semibold text-[var(--altmetin)] disabled:opacity-45">{t('Reddet')}</button>
                   </div>
                 </article>
               )}
 
               {intents.map((intent) => (
-                <div key={intent.intentId} className="mt-2 flex items-center justify-between gap-2 rounded-[14px] border border-[#2563EB]/25 bg-[#2563EB]/5 px-3 py-2.5">
+                <div key={intent.intentId} className="mt-2 flex items-center justify-between gap-2 rounded-[14px] border border-[var(--vurgu)]/50 bg-[var(--vurgu)]/10 px-3 py-2.5">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-xs font-bold text-white">{intent.passengerName.charAt(0).toUpperCase()}</span>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--vurgu)] text-xs font-bold text-[var(--vurgu-yazi)]">{intent.passengerName.charAt(0).toUpperCase()}</span>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-[var(--baslik)]">{intent.passengerName}</p>
                       <p className="truncate text-[11px] text-[var(--altmetin)]">{t('Rota üstünde')} · {intent.stopName} · {t('{meters} uzakta', { meters: metersLabel(intent.distanceMeters) })}</p>
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <button onClick={() => onAcceptIntent(intent.intentId)} className="rounded-full bg-[#2563EB] px-3 py-1 text-[11px] font-semibold text-white">{t('Kabul')}</button>
+                    <button onClick={() => onAcceptIntent(intent.intentId)} className="rounded-full bg-[var(--vurgu)] px-3 py-1 text-[11px] font-semibold text-[var(--vurgu-yazi)]">{t('Kabul')}</button>
                     <button onClick={() => onDismissIntent(intent.intentId)} className="text-xs text-[var(--altmetin)]">✕</button>
                   </div>
                 </div>
@@ -483,7 +483,7 @@ export function DriverActiveTripScreen({
               {nextStop ? (
                 <div className="mt-2 rounded-[16px] border border-[var(--kenar)] bg-[var(--zemin)] p-3.5">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--kiremit)] text-xs font-bold text-white">{nextStopNo}</span>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--ana)] text-xs font-bold text-[var(--ana-yazi)]">{nextStopNo}</span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-[var(--baslik)]">{nextStop.originStopName}</p>
                       <p className="text-[11px] text-[var(--altmetin)]">{nextStop.passengerName} · 🚶 {stopDistanceLabel(t, nextStop.pickupWalkMeters)} · ⏱ ~{minutesLabel(route.routeDurationSeconds)}</p>
@@ -510,7 +510,7 @@ export function DriverActiveTripScreen({
                   const isNext = !passed && request.id === nextStop?.id;
                   return (
                     <div key={request.id} className={`flex items-center gap-3 px-3.5 py-3 ${index > 0 ? 'border-t border-[var(--kenar)]' : ''} ${passed ? 'opacity-45' : ''}`}>
-                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white shadow-sm ${passed ? 'bg-[var(--altmetin)]' : isNext ? 'bg-[var(--kiremit)]' : 'bg-[var(--adacayi)]'}`}>
+                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-[var(--ana-yazi)] shadow-sm ${passed ? 'bg-[var(--altmetin)]' : isNext ? 'bg-[var(--ana)]' : 'bg-[var(--ikincil)]'}`}>
                         {passed ? '✓' : index + 1}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -522,7 +522,7 @@ export function DriverActiveTripScreen({
                             {waitingStopId === request.id ? (
                               <WaitCountdown />
                             ) : (
-                              <button onClick={() => setWaitingStopId(request.id)} className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--kiremit)]">{t('Bekle')}</button>
+                              <button onClick={() => setWaitingStopId(request.id)} className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ana-metin)]">{t('Bekle')}</button>
                             )}
                             <button onClick={() => { setPassedStopIds((p) => new Set(p).add(request.id)); setWaitingStopId(null); }} className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--altmetin)]">{t('Gelmedi · devam')}</button>
                           </div>
@@ -598,7 +598,7 @@ export function TripSummaryScreen({ passengers, points, km, onDone }: SummaryPro
               <p className="text-[10px] text-[var(--altmetin)]">{t('Yolcu')}</p>
             </div>
             <div className="rounded-[16px] bg-[var(--zemin)] p-3">
-              <p className="text-lg font-bold text-[var(--adacayi)]">+{points}</p>
+              <p className="text-lg font-bold text-[var(--ikincil)]">+{points}</p>
               <p className="text-[10px] text-[var(--altmetin)]">{POINT_BRAND}</p>
             </div>
             <div className="rounded-[16px] bg-[var(--zemin)] p-3">
@@ -606,7 +606,7 @@ export function TripSummaryScreen({ passengers, points, km, onDone }: SummaryPro
               <p className="text-[10px] text-[var(--altmetin)]">{t('Mesafe')}</p>
             </div>
           </div>
-          <button type="button" onClick={onDone} className="mt-5 w-full rounded-[16px] bg-[var(--kiremit)] py-3.5 text-sm font-semibold text-white">{t('Tamam')}</button>
+          <button type="button" onClick={onDone} className="mt-5 w-full rounded-[16px] bg-[var(--ana)] py-3.5 text-sm font-semibold text-[var(--ana-yazi)]">{t('Tamam')}</button>
         </div>
       </div>
     </div>

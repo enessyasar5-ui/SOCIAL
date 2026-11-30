@@ -80,6 +80,8 @@ export const TRANSPORT_VIEWS_EN: Record<string, string> = {
   'Rota bulunamadı': 'No route found',
   'Ev/iş konumlarını kontrol edip tekrar dene.': 'Check your home/work locations and try again.',
   'Önerilen rota': 'Recommended route',
+  'Sürücüler aranamadı (hata {status}). Tekrar dene.': 'Could not search drivers (error {status}). Try again.',
+  'Sunucuya ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.': 'Could not reach the server. Check your connection and try again.',
   'Nereye gidiyorsun, {name}?': 'Where to, {name}?',
   'İşe': 'To work',
   'Eve': 'Home',

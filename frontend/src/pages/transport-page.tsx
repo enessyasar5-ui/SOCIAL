@@ -22,6 +22,7 @@ import {
   updateRouteSeats,
 } from '../lib/api';
 import { getStompClient } from '../lib/websocket';
+import { BRAND } from '../lib/brand';
 import { t, useT } from '../lib/i18n';
 import type { PlaceSuggestion } from '../types/api';
 import { useAppStore } from '../store/app-store';
@@ -812,13 +813,13 @@ function FallbackRouteMap({
           <polyline
             points={routePolyline(routePoints)}
             fill="none"
-            stroke="var(--kiremit)"
+            stroke="var(--ana)"
             strokeWidth="2.4"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         ) : (
-          <path d="M12 78 C30 40 51 64 88 20" stroke="var(--kiremit)" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+          <path d="M12 78 C30 40 51 64 88 20" stroke="var(--ana)" strokeWidth="2.4" fill="none" strokeLinecap="round" />
         )}
 
         {routePoints.length >= 2
@@ -826,7 +827,7 @@ function FallbackRouteMap({
             .filter((marker) => marker.kind === 'origin' || marker.kind === 'destination')
             .map((marker) => {
               const markerPosition = routeMarker(marker.point, routePoints);
-              const fill = marker.kind === 'origin' ? 'var(--corp-accent)' : 'var(--adacayi)';
+              const fill = marker.kind === 'origin' ? 'var(--corp-accent)' : 'var(--ikincil)';
               return (
                 <g key={marker.id}>
                   <circle cx={markerPosition.x} cy={markerPosition.y} r="3.2" fill={fill} />
@@ -847,8 +848,8 @@ function FallbackRouteMap({
               const labelY = clamp(pickup.y - 5, 9, 88);
             return (
               <g key={marker.id}>
-                <circle cx={pickup.x} cy={pickup.y} r="7.2" fill="var(--kiremit)" opacity="0.22" />
-                <circle cx={pickup.x} cy={pickup.y} r="4.6" fill="var(--kiremit)" stroke="white" strokeWidth="0.7" />
+                <circle cx={pickup.x} cy={pickup.y} r="7.2" fill="var(--ana)" opacity="0.22" />
+                <circle cx={pickup.x} cy={pickup.y} r="4.6" fill="var(--ana)" stroke="white" strokeWidth="0.7" />
                 <text x={pickup.x} y={pickup.y + 1.5} textAnchor="middle" fontSize="4.2" fontWeight="700" fill="white">
                   {marker.label}
                 </text>
@@ -920,12 +921,12 @@ function routePillText(candidate: RouteCandidateResponse) {
 function routePillIcon(g: any, text: string, selected: boolean) {
   const width = Math.round(18 + text.length * 7.2);
   const height = 26;
-  const fill = selected ? '#D96C4A' : '#FFFFFF';
-  const color = selected ? '#FFFFFF' : '#3B4252';
-  const stroke = selected ? '#FFFFFF' : '#9AA2B5';
+  const fill = selected ? BRAND.ana : '#FFFFFF';
+  const color = selected ? '#FFFFFF' : BRAND.murekkep;
+  const stroke = selected ? '#FFFFFF' : BRAND.pasif;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">`
     + `<rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`
-    + `<text x="50%" y="17.5" text-anchor="middle" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="700" fill="${color}">${text}</text>`
+    + `<text x="50%" y="17.5" text-anchor="middle" font-family="Onest,Segoe UI,Arial,sans-serif" font-size="12" font-weight="700" fill="${color}">${text}</text>`
     + '</svg>';
   return {
     url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`,
@@ -1016,7 +1017,7 @@ function DriverLiveMap({
           disableDefaultUI: true,
           gestureHandling: 'greedy',
           clickableIcons: false,
-          backgroundColor: '#F7F1E8',
+          backgroundColor: BRAND.haritaZemin,
         });
         mapRef.current = map;
 
@@ -1040,7 +1041,7 @@ function DriverLiveMap({
           const line = new g.Polyline({
             path: altPath,
             map,
-            strokeColor: '#8A94A6',
+            strokeColor: BRAND.alternatif,
             strokeOpacity: 0.55,
             strokeWeight: 7,
             zIndex: 1,
@@ -1088,7 +1089,7 @@ function DriverLiveMap({
           routeLineRef.current = new g.Polyline({
             path,
             map,
-            strokeColor: '#D96C4A',
+            strokeColor: BRAND.ana,
             strokeOpacity: 0.95,
             strokeWeight: 6,
             zIndex: 10, // silik alternatiflerin üstünde
@@ -1123,7 +1124,7 @@ function DriverLiveMap({
               title: mp.title,
               icon: {
                 path: g.SymbolPath.CIRCLE,
-                fillColor: mp.kind === 'origin' ? '#445E91' : mp.kind === 'destination' ? '#7A8B76' : '#D96C4A',
+                fillColor: mp.kind === 'origin' ? BRAND.amber : mp.kind === 'destination' ? BRAND.murekkep : BRAND.ana,
                 fillOpacity: 1,
                 strokeColor: '#ffffff',
                 strokeWeight: isStop ? 3 : 2,
@@ -1189,7 +1190,7 @@ function DriverLiveMap({
       title: `${intent.passengerName} — ${intent.stopName}`,
       icon: {
         path: g.SymbolPath.CIRCLE,
-        fillColor: '#2563EB',
+        fillColor: BRAND.vurgu,
         fillOpacity: 0.9,
         strokeColor: '#ffffff',
         strokeWeight: 2.5,
@@ -1211,9 +1212,9 @@ function DriverLiveMap({
         title: t('Bekleyen biniş'),
         icon: {
           path: g.SymbolPath.CIRCLE,
-          fillColor: '#D96C4A',
+          fillColor: BRAND.ana,
           fillOpacity: 0.25,
-          strokeColor: '#D96C4A',
+          strokeColor: BRAND.ana,
           strokeWeight: 2,
           scale: 16,
         },
@@ -1236,7 +1237,7 @@ function DriverLiveMap({
             zIndex: 9999,
             icon: {
               path: g.SymbolPath.CIRCLE,
-              fillColor: '#2A4A6A',
+              fillColor: BRAND.ikincil,
               fillOpacity: 1,
               strokeColor: '#ffffff',
               strokeWeight: 3,
@@ -1342,7 +1343,7 @@ function PassengerDragMap({
           disableDefaultUI: true,
           gestureHandling: 'greedy',
           clickableIcons: false,
-          backgroundColor: '#F7F1E8',
+          backgroundColor: BRAND.haritaZemin,
         });
         mapRef.current = map;
 
@@ -1375,7 +1376,7 @@ function PassengerDragMap({
             routePath.forEach((point) => bounds.extend(googlePoint(point)));
             routePolylineRef.current = new googleMaps.Polyline({
               path: routePath.map(googlePoint), map,
-              strokeColor: '#D96C4A', strokeOpacity: 0.95, strokeWeight: 5,
+              strokeColor: BRAND.ana, strokeOpacity: 0.95, strokeWeight: 5,
             });
           }
 
@@ -1388,12 +1389,12 @@ function PassengerDragMap({
               icon: { path: googleMaps.SymbolPath.CIRCLE, fillColor: color, fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2, scale: 9 },
             }));
           };
-          mk(snappedPickup, 'B', '#D96C4A');
-          mk(snappedDropoff, 'H', '#7A8B76');
+          mk(snappedPickup, 'B', BRAND.ana);
+          mk(snappedDropoff, 'H', BRAND.murekkep);
 
           // Gerçek uçlar (sen / varış) — küçük noktalar
-          snapMarkersRef.current.push(new googleMaps.Marker({ map, position: googlePoint(pickup), title: t('Sen'), zIndex: 35, icon: { path: googleMaps.SymbolPath.CIRCLE, fillColor: '#2A4A6A', fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2, scale: 6 } }));
-          snapMarkersRef.current.push(new googleMaps.Marker({ map, position: googlePoint(destination), title: t('Varış'), zIndex: 35, icon: { path: googleMaps.SymbolPath.CIRCLE, fillColor: '#1E3A8A', fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2, scale: 6 } }));
+          snapMarkersRef.current.push(new googleMaps.Marker({ map, position: googlePoint(pickup), title: t('Sen'), zIndex: 35, icon: { path: googleMaps.SymbolPath.CIRCLE, fillColor: BRAND.ikincil, fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2, scale: 6 } }));
+          snapMarkersRef.current.push(new googleMaps.Marker({ map, position: googlePoint(destination), title: t('Varış'), zIndex: 35, icon: { path: googleMaps.SymbolPath.CIRCLE, fillColor: BRAND.murekkep, fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2, scale: 6 } }));
           bounds.extend(googlePoint(pickup));
           bounds.extend(googlePoint(destination));
 
@@ -1421,12 +1422,12 @@ function PassengerDragMap({
           pickupMarkerRef.current = new googleMaps.Marker({
             map, draggable: false, position: googlePoint(pickup),
             label: { text: 'B', color: '#ffffff', fontWeight: '700' }, title: t('Biniş'),
-            icon: { path: googleMaps.SymbolPath.CIRCLE, fillColor: activePin === 'pickup' ? '#D96C4A' : '#AFA79C', fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 3, scale: activePin === 'pickup' ? 15 : 12 },
+            icon: { path: googleMaps.SymbolPath.CIRCLE, fillColor: activePin === 'pickup' ? BRAND.ana : BRAND.pasif, fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 3, scale: activePin === 'pickup' ? 15 : 12 },
           });
           destinationMarkerRef.current = new googleMaps.Marker({
             map, draggable: false, position: googlePoint(destination),
             label: { text: 'H', color: '#ffffff', fontWeight: '700' }, title: t('Hedef'),
-            icon: { path: googleMaps.SymbolPath.CIRCLE, fillColor: activePin === 'destination' ? '#7A8B76' : '#AFA79C', fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 3, scale: activePin === 'destination' ? 15 : 12 },
+            icon: { path: googleMaps.SymbolPath.CIRCLE, fillColor: activePin === 'destination' ? BRAND.murekkep : BRAND.pasif, fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 3, scale: activePin === 'destination' ? 15 : 12 },
           });
           bounds.extend(googlePoint(pickup));
           bounds.extend(googlePoint(destination));
@@ -1477,7 +1478,7 @@ function PassengerDragMap({
         zIndex: 50,
         icon: {
           path: googleMaps.SymbolPath.CIRCLE,
-          fillColor: '#2A4A6A',
+          fillColor: BRAND.ikincil,
           fillOpacity: 1,
           strokeColor: '#ffffff',
           strokeWeight: 3,
@@ -1561,26 +1562,26 @@ function PassengerDragMap({
       >
         <defs>
           <linearGradient id="transport-passenger-map" x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0%" stopColor="#F9F6F0" />
-            <stop offset="52%" stopColor="#EFECE6" />
-            <stop offset="100%" stopColor="#E7E0D4" />
+            <stop offset="0%" style={{ stopColor: 'var(--zemin)' }} />
+            <stop offset="52%" style={{ stopColor: 'var(--kart)' }} />
+            <stop offset="100%" style={{ stopColor: 'var(--kenar)' }} />
           </linearGradient>
         </defs>
         <rect width="100" height="100" fill="url(#transport-passenger-map)" />
         <path d="M0 18 H100 M0 42 H100 M0 67 H100 M0 88 H100 M15 0 V100 M38 0 V100 M62 0 V100 M84 0 V100" stroke="var(--kenar)" strokeWidth="0.35" opacity="0.8" />
         <path d="M7 76 C24 61 35 63 49 47 C65 28 78 30 94 16" stroke="var(--kenar)" strokeWidth="2.2" fill="none" strokeLinecap="round" opacity="0.55" />
         <path d="M12 28 C28 32 42 24 57 38 S83 54 92 38" stroke="var(--kenar)" strokeWidth="1.6" fill="none" strokeLinecap="round" opacity="0.45" />
-        <line x1={pickupPoint.x} y1={pickupPoint.y} x2={destinationPoint.x} y2={destinationPoint.y} stroke="var(--kiremit)" strokeDasharray="2 2" strokeWidth="0.9" opacity="0.8" />
+        <line x1={pickupPoint.x} y1={pickupPoint.y} x2={destinationPoint.x} y2={destinationPoint.y} stroke="var(--ana)" strokeDasharray="2 2" strokeWidth="0.9" opacity="0.8" />
 
         <g onPointerDown={(event) => handlePointerDown(event, 'pickup')} className="cursor-grab">
-          <circle cx={pickupPoint.x} cy={pickupPoint.y} r="7.5" fill="var(--kiremit)" opacity="0.2" />
-          <circle cx={pickupPoint.x} cy={pickupPoint.y} r="4.2" fill="var(--kiremit)" />
+          <circle cx={pickupPoint.x} cy={pickupPoint.y} r="7.5" fill="var(--ana)" opacity="0.2" />
+          <circle cx={pickupPoint.x} cy={pickupPoint.y} r="4.2" fill="var(--ana)" />
           <circle cx={pickupPoint.x} cy={pickupPoint.y} r="1.6" fill="var(--kart)" />
         </g>
 
         <g onPointerDown={(event) => handlePointerDown(event, 'destination')} className="cursor-grab">
-          <circle cx={destinationPoint.x} cy={destinationPoint.y} r="7.5" fill="var(--adacayi)" opacity="0.2" />
-          <circle cx={destinationPoint.x} cy={destinationPoint.y} r="4.2" fill="var(--adacayi)" />
+          <circle cx={destinationPoint.x} cy={destinationPoint.y} r="7.5" fill="var(--ikincil)" opacity="0.2" />
+          <circle cx={destinationPoint.x} cy={destinationPoint.y} r="4.2" fill="var(--ikincil)" />
           <circle cx={destinationPoint.x} cy={destinationPoint.y} r="1.6" fill="var(--kart)" />
         </g>
       </svg>
@@ -1662,7 +1663,7 @@ function DriverCommuteLocationPicker({
           disableDefaultUI: true,
           gestureHandling: 'greedy',
           clickableIcons: false,
-          backgroundColor: '#F7F1E8',
+          backgroundColor: BRAND.haritaZemin,
         });
         mapRef.current = map;
         markerRef.current = new g.Marker({
@@ -1672,7 +1673,7 @@ function DriverCommuteLocationPicker({
           title: fallbackAddress,
           icon: {
             path: g.SymbolPath.CIRCLE,
-            fillColor: target === 'home' ? '#445E91' : '#D96C4A',
+            fillColor: target === 'home' ? BRAND.amber : BRAND.ana,
             fillOpacity: 1,
             strokeColor: '#ffffff',
             strokeWeight: 3,
@@ -1792,7 +1793,7 @@ function DriverCommuteLocationPicker({
               type="button"
               disabled={saving}
               onClick={() => onSave(selectedLocation)}
-              className="rounded-[16px] bg-[var(--kiremit)] px-4 py-3 text-sm font-semibold text-white disabled:opacity-45"
+              className="rounded-[16px] bg-[var(--ana)] px-4 py-3 text-sm font-semibold text-[var(--ana-yazi)] disabled:opacity-45"
             >
               {saving ? t('Kaydediliyor') : t('Kaydet')}
             </button>
@@ -2235,8 +2236,8 @@ function DriverTransportView({ mode }: { mode: AppMode }) {
 
   const homeWorkMarkers = useMemo<DriverLiveMapMarker[]>(() => {
     const arr: DriverLiveMapMarker[] = [];
-    if (homeLocation) arr.push({ id: t('Ev'), point: { latitude: homeLocation.latitude, longitude: homeLocation.longitude }, color: '#445E91', label: 'E' });
-    if (workLocation) arr.push({ id: t('İş'), point: { latitude: workLocation.latitude, longitude: workLocation.longitude }, color: '#7A8B76', label: 'İ' });
+    if (homeLocation) arr.push({ id: t('Ev'), point: { latitude: homeLocation.latitude, longitude: homeLocation.longitude }, color: BRAND.amber, label: 'E' });
+    if (workLocation) arr.push({ id: t('İş'), point: { latitude: workLocation.latitude, longitude: workLocation.longitude }, color: BRAND.murekkep, label: 'İ' });
     return arr;
   }, [homeLocation?.latitude, homeLocation?.longitude, workLocation?.latitude, workLocation?.longitude]);
 
@@ -2453,6 +2454,13 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
       setMessage(matches.length > 0
         ? t('Aktif suruculer olculdu. Her kartta binise ve hedefe kalan mesafe gorunur.')
         : t('Bu hedef icin aktif surucu bulunamadi.'));
+    },
+    // Eskiden hata sessizdi: bağlantı koptuğunda liste boş kalıyor, yolcu "sürücü yok" sanıyordu.
+    onError: (err: unknown) => {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      setMessage(status
+        ? t('Sürücüler aranamadı (hata {status}). Tekrar dene.', { status })
+        : t('Sunucuya ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.'));
     },
   });
 
@@ -2712,18 +2720,18 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
           <div className="space-y-4 pb-2">
             {/* ── Kabul edilen talep (sadeleştirilmiş): biniş/iniş + araç ── */}
             {acceptedRequest && (
-              <section className="rounded-[18px] border border-[var(--adacayi)]/40 bg-[rgba(122,139,118,0.08)] p-4">
+              <section className="rounded-[18px] border border-[var(--ikincil)]/40 bg-[rgba(122,139,118,0.08)] p-4">
                 <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--adacayi)]" />
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--adacayi)]">{t('Sürücü kabul etti')}</p>
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--ikincil)]" />
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--ikincil)]">{t('Sürücü kabul etti')}</p>
                 </div>
                 <div className="mt-3 space-y-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--kiremit)] text-[13px] leading-none" title={t('Biniş')}>📍</span>
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--ana)] text-[13px] leading-none" title={t('Biniş')}>📍</span>
                     <p className="truncate text-sm font-semibold text-[var(--baslik)]">{acceptedRequest.originStopName}</p>
                   </div>
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--adacayi)] text-[13px] leading-none" title={t('Hedef')}>🏁</span>
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--ikincil)] text-[13px] leading-none" title={t('Hedef')}>🏁</span>
                     <p className="truncate text-sm font-semibold text-[var(--baslik)]">{acceptedRequest.destinationStopName}</p>
                   </div>
                 </div>
@@ -2764,8 +2772,8 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
 
             {/* ── Snap onay modu: seçilen eşleşmeyi canlı haritada onayla ── */}
             {!acceptedRequest && confirmMatch && (
-              <section className="rounded-[18px] border border-[var(--kiremit)]/40 bg-[rgba(217,108,74,0.06)] p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--kiremit)]">{t('Durağı onayla')}</p>
+              <section className="rounded-[18px] border border-[var(--ana)]/40 bg-[rgba(217,108,74,0.06)] p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--ana-metin)]">{t('Durağı onayla')}</p>
                 <h3 className="mt-1 text-base font-semibold text-[var(--baslik)]">{confirmMatch.driverName}</h3>
                 <p className="text-xs text-[var(--altmetin)]">{confirmMatch.routeOriginStopName} {'->'} {confirmMatch.routeDestinationStopName}</p>
                 <p className="mt-2 text-xs text-[var(--altmetin)]">
@@ -2790,7 +2798,7 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                     type="button"
                     disabled={createRequestMutation.isPending}
                     onClick={() => handleCreateRequest(confirmMatch)}
-                    className="rounded-[14px] bg-[var(--kiremit)] py-3 text-sm font-semibold text-white disabled:opacity-50"
+                    className="rounded-[14px] bg-[var(--ana)] py-3 text-sm font-semibold text-[var(--ana-yazi)] disabled:opacity-50"
                   >
                     {createRequestMutation.isPending ? t('Gönderiliyor…') : t('Onayla ve talep gönder')}
                   </button>
@@ -2803,7 +2811,7 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                   </button>
                 </div>
                 {message && (
-                  <p className="mt-2 rounded-[12px] border border-[var(--kiremit)]/30 bg-[var(--kart)] px-3 py-2 text-xs text-[var(--kiremit)]">{message}</p>
+                  <p className="mt-2 rounded-[12px] border border-[var(--ana)]/30 bg-[var(--kart)] px-3 py-2 text-xs text-[var(--ana-metin)]">{message}</p>
                 )}
               </section>
             )}
@@ -2818,14 +2826,14 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                   <button
                     type="button"
                     onClick={() => handleTripPreset('toWork')}
-                    className="rounded-[16px] bg-[var(--kiremit)] py-4 text-base font-bold text-white active:scale-[0.98]"
+                    className="rounded-[16px] bg-[var(--ana)] py-4 text-base font-bold text-[var(--ana-yazi)] active:scale-[0.98]"
                   >
                     {t('İşe')}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleTripPreset('toHome')}
-                    className="rounded-[16px] bg-[var(--adacayi)] py-4 text-base font-bold text-white active:scale-[0.98]"
+                    className="rounded-[16px] bg-[var(--ikincil)] py-4 text-base font-bold text-white active:scale-[0.98]"
                   >
                     {t('Eve')}
                   </button>
@@ -2836,7 +2844,7 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                       key={target}
                       type="button"
                       onClick={() => setPickerTarget(target)}
-                      className="rounded-[12px] border border-[var(--kenar)] bg-[var(--zemin)] py-2 text-[11px] font-semibold text-[var(--kiremit)]"
+                      className="rounded-[12px] border border-[var(--kenar)] bg-[var(--zemin)] py-2 text-[11px] font-semibold text-[var(--ana-metin)]"
                     >
                       {target === 'home' ? t('Ev konumunu düzenle') : t('İş konumunu düzenle')}
                     </button>
@@ -2862,7 +2870,7 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                   type="button"
                   onClick={handleSaveVirtualStopAndMatch}
                   disabled={searching}
-                  className="mt-4 w-full rounded-[16px] bg-[var(--kiremit)] py-4 text-sm font-bold text-white disabled:opacity-60"
+                  className="mt-4 w-full rounded-[16px] bg-[var(--ana)] py-4 text-sm font-bold text-[var(--ana-yazi)] disabled:opacity-60"
                 >
                   {searching ? t('Sürücüler ölçülüyor…') : t('Sürücüleri bul')}
                 </button>
@@ -2881,7 +2889,7 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                   {matches.map((match) => (
                     <article
                       key={match.routeOfferId}
-                      className={`rounded-[16px] border p-3.5 ${match.routeOfferId === (selectedRouteOfferId ?? bestMatch?.routeOfferId) ? 'border-[var(--kiremit)] bg-[rgba(217,108,74,0.06)]' : 'border-[var(--kenar)] bg-[var(--zemin)]'}`}
+                      className={`rounded-[16px] border p-3.5 ${match.routeOfferId === (selectedRouteOfferId ?? bestMatch?.routeOfferId) ? 'border-[var(--ana)] bg-[rgba(217,108,74,0.06)]' : 'border-[var(--kenar)] bg-[var(--zemin)]'}`}
                     >
                       <button type="button" className="w-full text-left" onClick={() => setSelectedRouteOfferId(match.routeOfferId)}>
                         <div className="flex items-start justify-between gap-2">
@@ -2889,7 +2897,7 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                             <h3 className="truncate text-sm font-semibold text-[var(--baslik)]">{match.driverName}</h3>
                             <p className="truncate text-[11px] text-[var(--altmetin)]">{match.routeOriginStopName} {'->'} {match.routeDestinationStopName}</p>
                           </div>
-                          <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${match.requestable ? 'bg-[rgba(122,139,118,0.15)] text-[var(--adacayi)]' : 'bg-[rgba(217,108,74,0.12)] text-[var(--kiremit)]'}`}>
+                          <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${match.requestable ? 'bg-[rgba(122,139,118,0.15)] text-[var(--ikincil)]' : 'bg-[rgba(217,108,74,0.12)] text-[var(--ana-metin)]'}`}>
                             {match.requestable ? qualityLabel(match.matchQuality) : rejectionLabel(match.rejectionReason)}
                           </span>
                         </div>
@@ -2908,8 +2916,8 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                             disabled={!match.requestable || alreadyRequested}
                             onClick={() => { setSelectedRouteOfferId(match.routeOfferId); setConfirmMatch(match); setSheetState('half'); }}
                             className={`mt-2.5 w-full rounded-[12px] py-2.5 text-sm font-semibold disabled:opacity-60 ${alreadyRequested
-                              ? 'border border-[var(--adacayi)] bg-[rgba(122,139,118,0.12)] text-[var(--adacayi)]'
-                              : 'bg-[var(--kiremit)] text-white disabled:bg-[var(--altmetin)]'}`}
+                              ? 'border border-[var(--ikincil)] bg-[rgba(122,139,118,0.12)] text-[var(--ikincil)]'
+                              : 'bg-[var(--ana)] text-[var(--ana-yazi)] disabled:bg-[var(--altmetin)]'}`}
                           >
                             {alreadyRequested
                               ? t('✓ Talep gönderildi · onay bekleniyor')

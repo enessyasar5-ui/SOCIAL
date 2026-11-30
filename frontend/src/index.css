@@ -1,17 +1,29 @@
 @import "tailwindcss";
 
+/*
+ * Atla! renk sistemi — kaynak: docs/design-tokens.md (Figma: "Atla! — Marka & Logo").
+ * Gündüz = "Taş" (nötr taş grisi + beyaz kart), Gece = "Gece" (koyu zeytin-siyahı).
+ * Kural: yeşil (--ana) ekranın ~%10'u — ana buton, aktif sekme, rota, olumlu durum.
+ * Büyük yüzeyleri yeşile boyama; yapıyı --baslik (mürekkep) taşır.
+ */
 :root {
-  --zemin: #F9F6F0;
-  --kart: #EFECE6;
-  --kenar: #D1CCC5;
-  --baslik: #2D2A26;
-  --altmetin: #5C5852;
-  --kiremit: #D96C4A;
-  --adacayi: #7A8B76;
-  --koyu-zemin: #1C1A17;
-  --koyu-kart: #2A2723;
-  --corp-bg: #1C2A3A;
-  --corp-accent: #2A4A6A;
+  --zemin: #F2F2EE;        /* sayfa zemini / kart içi gömme yüzey */
+  --kart: #FFFFFF;         /* kart yüzeyi */
+  --kenar: #E3E3DD;        /* çizgi / kenarlık */
+  --baslik: #1B2116;       /* ana metin (mürekkep) */
+  --altmetin: #6B6F66;     /* ikincil metin */
+  --ana: #557A2B;          /* marka yeşili: ana buton, aktif durum */
+  --ana-yazi: #FFFFFF;     /* --ana zemin üstündeki yazı */
+  --ana-metin: #557A2B;    /* yeşil yazı/ikon (gece modunda aynı tonun açığı) */
+  --ikincil: #3F5C1F;      /* koyu zeytin: tasarruf/karbon, ikinci tip vurgu */
+  --vurgu: #F2B33D;        /* güneş sarısı: küçük rozet/etiket, varış pini */
+  --vurgu-yazi: #1B2116;   /* --vurgu zemin üstündeki yazı */
+  --koyu-zemin: #0C0D0C;   /* gece modu sayfa zemini (nötr siyah) */
+  --koyu-kart: #171917;
+  --corp-bg: #0C0D0C;      /* kurumsal mod (koyu) sayfa zemini */
+  --corp-accent: #1F221F;  /* kurumsal mod alt menü / koyu yüzey */
+  --font-govde: "Onest", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-baslik: "Bricolage Grotesque", "Onest", system-ui, sans-serif;
 }
 
 html,
@@ -22,9 +34,17 @@ body,
 
 body {
   margin: 0;
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-govde);
   background: var(--zemin);
   color: var(--baslik);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+.font-baslik {
+  font-family: var(--font-baslik);
+  letter-spacing: -0.02em;
 }
 
 button,
@@ -32,21 +52,17 @@ input {
   font: inherit;
 }
 
-.corporate {
-  --baslik: #F5F2EC;
-  --altmetin: #C4CED9;
-  --kart: #2A2723;
-  --kenar: rgba(209, 204, 197, 0.24);
-  /* Koyu temada inset yüzey: karttan biraz daha koyu, açık yazıyla okunur. */
-  --zemin: #1F1C19;
-}
-
+.corporate,
 .dark-mode {
-  --baslik: #F5F2EC;
-  --altmetin: #C4CED9;
-  --kart: #2A2723;
-  --kenar: rgba(209, 204, 197, 0.24);
-  --zemin: #1F1C19;
+  --baslik: #F1F3EF;
+  --altmetin: #9CA09A;
+  --kart: #171917;
+  --kenar: rgba(255, 255, 255, 0.09);
+  /* Gece: yüzeyler nötr siyah (yeşil tonu yok); renk yalnızca yeşil vurgulardan gelir. */
+  --zemin: #111211;
+  /* Yeşil iki modda da AYNI (#557A2B) — sadece yeşil yazı, koyu zeminde okunsun diye aynı tonun açığı. */
+  --ana-metin: #9DBB77;
+  --ikincil: #5E7F3A;
 }
 
 /* Yatay kaydırılan çip/şerit barlarında native scrollbar'ı gizle (mobil görünüm). */

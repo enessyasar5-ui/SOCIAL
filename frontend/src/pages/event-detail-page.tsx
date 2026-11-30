@@ -188,13 +188,13 @@ export function EventDetailPage() {
       <section className="space-y-2 rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-4">
         <div className="flex items-center justify-between text-sm">
           <span className="text-[var(--altmetin)]">{t('Doluluk')}</span>
-          <span className={`font-semibold ${isFull ? 'text-[var(--kiremit)]' : 'text-[var(--baslik)]'}`}>
+          <span className={`font-semibold ${isFull ? 'text-[var(--ana-metin)]' : 'text-[var(--baslik)]'}`}>
             {isFull ? t('Dolu') : t('{remaining} yer kaldı', { remaining })}
           </span>
         </div>
         <div className="h-2 rounded-full bg-[var(--kenar)]">
           <div
-            className={`h-2 rounded-full ${isFull ? 'bg-[var(--kiremit)]' : 'bg-[var(--adacayi)]'}`}
+            className={`h-2 rounded-full ${isFull ? 'bg-[var(--ana)]' : 'bg-[var(--ikincil)]'}`}
             style={{ width: `${occupancyPercent}%` }}
           />
         </div>
@@ -213,7 +213,7 @@ export function EventDetailPage() {
           <div className="flex items-center gap-2">
             <h2 className="text-[17px] font-semibold text-[var(--baslik)]">{t('Akış planı')}</h2>
             {event.chainLabel ? (
-              <span className="rounded-full bg-[var(--kiremit)] px-2.5 py-0.5 text-[10px] font-semibold text-white">{t('Zincir')}</span>
+              <span className="rounded-full bg-[var(--ana)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--ana-yazi)]">{t('Zincir')}</span>
             ) : null}
           </div>
           {event.chainLabel ? <p className="-mt-1 text-sm text-[var(--altmetin)]">{event.chainLabel}</p> : null}
@@ -225,7 +225,7 @@ export function EventDetailPage() {
                 <div key={stage.id} className="flex gap-3">
                   {/* Zaman çizgisi */}
                   <div className="flex flex-col items-center">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--kiremit)] text-xs font-semibold text-white">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--ana)] text-xs font-semibold text-[var(--ana-yazi)]">
                       {index + 1}
                     </span>
                     {!last ? <span className="my-1 w-0.5 flex-1 bg-[var(--kenar)]" /> : null}
@@ -238,7 +238,7 @@ export function EventDetailPage() {
                     </div>
                     {stage.venue ? <p className="text-sm text-[var(--baslik)]">{stage.venue}</p> : null}
                     {stage.note ? <p className="text-sm text-[var(--altmetin)]">{stage.note}</p> : null}
-                    {stage.transfer ? <p className="mt-1 text-xs text-[var(--adacayi)]">↪ {stage.transfer}</p> : null}
+                    {stage.transfer ? <p className="mt-1 text-xs text-[var(--ikincil)]">↪ {stage.transfer}</p> : null}
                   </div>
                 </div>
               );
@@ -260,7 +260,7 @@ export function EventDetailPage() {
             type="button"
             onClick={() => setByCar((v) => !v)}
             className={`w-full rounded-[16px] border p-4 text-left transition ${
-              byCar ? 'border-[var(--adacayi)] bg-[rgba(122,139,118,0.12)]' : 'border-[var(--kenar)] bg-[var(--kart)]'
+              byCar ? 'border-[var(--ikincil)] bg-[rgba(122,139,118,0.12)]' : 'border-[var(--kenar)] bg-[var(--kart)]'
             }`}
           >
             <div className="flex items-start gap-3">
@@ -268,11 +268,11 @@ export function EventDetailPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <strong className="text-sm font-semibold text-[var(--baslik)]">{t('Arabamla geleceğim')}</strong>
-                  <span className="rounded-full bg-[var(--adacayi)] px-2 py-0.5 text-[10px] font-bold text-white">{t('%50 indirim')}</span>
+                  <span className="rounded-full bg-[var(--vurgu)] px-2 py-0.5 text-[10px] font-bold text-[var(--vurgu-yazi)]">{t('%50 indirim')}</span>
                 </div>
                 <p className="mt-0.5 text-xs text-[var(--altmetin)]">{t('(en az {n} katılımcı almalısınız)', { n: MIN_CARPOOL_PLEDGE })}</p>
               </div>
-              <span className={`mt-1 flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition ${byCar ? 'bg-[var(--adacayi)]' : 'bg-[var(--kenar)]'}`}>
+              <span className={`mt-1 flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition ${byCar ? 'bg-[var(--ikincil)]' : 'bg-[var(--kenar)]'}`}>
                 <span className={`block h-5 w-5 rounded-full bg-white shadow transition ${byCar ? 'translate-x-4' : ''}`} />
               </span>
             </div>
@@ -286,7 +286,7 @@ export function EventDetailPage() {
                 type="button"
                 onClick={() => setSelectedPackageId(pkg.id)}
                 className={`w-full rounded-[16px] border p-4 text-left transition ${
-                  active ? 'border-[var(--kiremit)] bg-[rgba(217,108,74,0.06)]' : 'border-[var(--kenar)] bg-[var(--kart)]'
+                  active ? 'border-[var(--ana)] bg-[rgba(217,108,74,0.06)]' : 'border-[var(--kenar)] bg-[var(--kart)]'
                 }`}
               >
                 <div className="flex items-start justify-between gap-4">
@@ -294,7 +294,7 @@ export function EventDetailPage() {
                     <div className="flex items-center gap-2">
                       <strong className="text-sm font-semibold text-[var(--baslik)]">{pkg.name}</strong>
                       {pkg.recommended ? (
-                        <span className="rounded-full border border-[var(--kiremit)] px-2 py-0.5 text-[10px] font-semibold text-[var(--kiremit)]">{t('Önerilen')}</span>
+                        <span className="rounded-full border border-[var(--ana)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ana-metin)]">{t('Önerilen')}</span>
                       ) : null}
                     </div>
                     {pkg.description ? <p className="text-sm text-[var(--altmetin)]">{pkg.description}</p> : null}
@@ -305,7 +305,7 @@ export function EventDetailPage() {
                       <span className="text-sm font-semibold text-[var(--baslik)]">{tl(byCar ? pkg.price * CAR_DISCOUNT_RATE : pkg.price)}</span>
                       <span className="block text-[11px] text-[var(--altmetin)]">{pointsFromTl(byCar ? pkg.price * CAR_DISCOUNT_RATE : pkg.price)}</span>
                     </div>
-                    <span className={`h-5 w-5 rounded-full border-2 ${active ? 'border-[var(--kiremit)] bg-[var(--kiremit)]' : 'border-[var(--kenar)]'}`} />
+                    <span className={`h-5 w-5 rounded-full border-2 ${active ? 'border-[var(--ana)] bg-[var(--ana)]' : 'border-[var(--kenar)]'}`} />
                   </div>
                 </div>
               </button>
@@ -319,7 +319,7 @@ export function EventDetailPage() {
         <section className="rounded-[16px] border border-[var(--kenar)] bg-[var(--kart)] p-4">
           <div className="flex items-center justify-between gap-3">
             <strong className="text-sm font-semibold text-[var(--baslik)]">{t('Şirket kapsamı')}</strong>
-            <span className="rounded-full border border-[var(--adacayi)] px-3 py-1 text-xs font-semibold text-[var(--adacayi)]">{t('Dahil')}</span>
+            <span className="rounded-full border border-[var(--ikincil)] px-3 py-1 text-xs font-semibold text-[var(--ikincil)]">{t('Dahil')}</span>
           </div>
           <p className="mt-2 text-sm text-[var(--altmetin)]">{t('Bu etkinlikte ödeme kullanıcıdan alınmaz; katılım şirket planına dahildir.')}</p>
         </section>
@@ -329,7 +329,7 @@ export function EventDetailPage() {
       {result ? (
         <section
           className={`rounded-[16px] border p-4 ${
-            result.paymentRequired ? 'border-[var(--kiremit)] bg-[rgba(217,108,74,0.06)]' : 'border-[var(--adacayi)] bg-[rgba(122,139,118,0.08)]'
+            result.paymentRequired ? 'border-[var(--ana)] bg-[rgba(217,108,74,0.06)]' : 'border-[var(--ikincil)] bg-[rgba(122,139,118,0.08)]'
           }`}
         >
           <strong className="text-sm font-semibold text-[var(--baslik)]">
@@ -338,7 +338,7 @@ export function EventDetailPage() {
           <div className="mt-2 space-y-1 text-sm text-[var(--altmetin)]">
             {result.packageName ? <p>{t('Paket:')} {result.packageName}</p> : null}
             {result.arrivalByCar ? (
-              <p className="text-[var(--adacayi)]">{t('🚗 Araçla katılım · %50 indirim uygulandı (en az {n} katılımcı taahhüdü)', { n: MIN_CARPOOL_PLEDGE })}</p>
+              <p className="text-[var(--ikincil)]">{t('🚗 Araçla katılım · %50 indirim uygulandı (en az {n} katılımcı taahhüdü)', { n: MIN_CARPOOL_PLEDGE })}</p>
             ) : null}
             {result.paymentRequired ? (
               <p>{t('Ödenecek tutar:')} <span className="font-semibold text-[var(--baslik)]">{tl(result.amountToPay)} / {pointsFromTl(result.amountToPay)}</span></p>
@@ -357,7 +357,7 @@ export function EventDetailPage() {
       ) : null}
 
       {errorMessage ? (
-        <p className="rounded-[12px] border border-[var(--kiremit)]/30 bg-[var(--kart)] px-3 py-2 text-sm text-[var(--kiremit)]">{errorMessage}</p>
+        <p className="rounded-[12px] border border-[var(--ana)]/30 bg-[var(--kart)] px-3 py-2 text-sm text-[var(--ana-metin)]">{errorMessage}</p>
       ) : null}
 
       {/* Sabit alt CTA (sonuç yokken) — alt navigasyonun üstünde */}
@@ -385,7 +385,7 @@ export function EventDetailPage() {
               type="button"
               disabled={reserveDisabled}
               onClick={() => reserveMutation.mutate()}
-              className="h-[50px] flex-1 rounded-[14px] bg-[var(--kiremit)] text-base font-bold text-white disabled:opacity-50"
+              className="h-[50px] flex-1 rounded-[14px] bg-[var(--ana)] text-base font-bold text-[var(--ana-yazi)] disabled:opacity-50"
             >
               {isFull
                 ? t('Etkinlik dolu')

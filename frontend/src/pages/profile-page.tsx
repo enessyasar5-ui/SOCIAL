@@ -66,10 +66,10 @@ export function ProfilePage() {
         .filter((event) => new Date(event.eventDate).getTime() > now).length;
       const co2Saved = 12 + (profile.id % 40); // placeholder kg
       return [
-        { label: t('Sıralama'), value: `#${companyRank}`, accent: 'brick' as const },
-        { label: t('Yaklaşan Etkinlik'), value: String(upcomingCompanyEvents), accent: 'sage' as const },
+        { label: t('Sıralama'), value: `#${companyRank}`, accent: 'ana' as const },
+        { label: t('Yaklaşan Etkinlik'), value: String(upcomingCompanyEvents), accent: 'ikincil' as const },
         activeReservationCard,
-        { label: t('CO2 Tasarrufu'), value: `${co2Saved} kg`, accent: 'sage' as const },
+        { label: t('CO2 Tasarrufu'), value: `${co2Saved} kg`, accent: 'ikincil' as const },
       ];
     }
 
@@ -80,10 +80,10 @@ export function ProfilePage() {
     const subscriptionDaysLeft = 10 + (profile.id % 16); // placeholder 10–25 gün
     const userRating = (4.3 + (profile.id % 7) / 10).toFixed(1); // placeholder rating 4.3–4.9
     return [
-      { label: POINT_BRAND, value: `${points} P`, accent: 'brick' as const },
-      { label: t('Abonelik'), value: t('{gun} gün', { gun: subscriptionDaysLeft }), accent: 'sage' as const },
+      { label: POINT_BRAND, value: `${points} P`, accent: 'puan' as const },
+      { label: t('Abonelik'), value: t('{gun} gün', { gun: subscriptionDaysLeft }), accent: 'ikincil' as const },
       activeReservationCard,
-      { label: t('Kullanıcı Puanı'), value: userRating, accent: 'sage' as const },
+      { label: t('Kullanıcı Puanı'), value: userRating, accent: 'ikincil' as const },
     ];
   }, [t, mode, profile.id, profile.driverRewardPointBalance, profile.driverRewardProgramEnabled, reservationsQuery.data, companyEventsQuery.data]);
 
@@ -131,7 +131,7 @@ export function ProfilePage() {
             <button
               type="button"
               className={`h-10 flex-1 rounded-[12px] text-sm font-medium ${
-                mode === 'individual' ? 'bg-[var(--kiremit)] text-white' : 'text-[var(--altmetin)]'
+                mode === 'individual' ? 'bg-[var(--ana)] text-[var(--ana-yazi)]' : 'text-[var(--altmetin)]'
               }`}
               onClick={() => handleModeChange('individual')}
               disabled={modeMutation.isPending}
@@ -141,7 +141,7 @@ export function ProfilePage() {
             <button
               type="button"
               className={`h-10 flex-1 rounded-[12px] text-sm font-medium ${
-                mode === 'corporate' ? 'bg-[var(--kiremit)] text-white' : 'text-[var(--altmetin)]'
+                mode === 'corporate' ? 'bg-[var(--ana)] text-[var(--ana-yazi)]' : 'text-[var(--altmetin)]'
               }`}
               onClick={() => handleModeChange('corporate')}
               disabled={modeMutation.isPending}
@@ -169,7 +169,7 @@ export function ProfilePage() {
               type="button"
               className={`h-8 rounded-[10px] px-3 text-xs font-medium ${
                 notificationsEnabled
-                  ? 'bg-[var(--adacayi)] text-white'
+                  ? 'bg-[var(--ikincil)] text-white'
                   : 'border border-[var(--kenar)] text-[var(--baslik)]'
               }`}
               onClick={toggleNotifications}
@@ -189,7 +189,7 @@ export function ProfilePage() {
                   key={item}
                   type="button"
                   className={`h-8 rounded-[10px] px-3 text-xs font-medium ${
-                    language === item ? 'bg-[var(--kiremit)] text-white' : 'text-[var(--altmetin)]'
+                    language === item ? 'bg-[var(--ana)] text-[var(--ana-yazi)]' : 'text-[var(--altmetin)]'
                   }`}
                   onClick={() => setLanguage(item)}
                 >
@@ -208,7 +208,7 @@ export function ProfilePage() {
               type="button"
               className={`h-8 rounded-[10px] px-3 text-xs font-medium ${
                 theme === 'dark'
-                  ? 'bg-[var(--adacayi)] text-white'
+                  ? 'bg-[var(--ikincil)] text-white'
                   : 'border border-[var(--kenar)] text-[var(--baslik)]'
               }`}
               onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
@@ -221,7 +221,7 @@ export function ProfilePage() {
 
       <button
         type="button"
-        className="h-[42px] w-full rounded-[14px] bg-[var(--kiremit)] text-sm font-semibold text-white"
+        className="h-[42px] w-full rounded-[14px] bg-[var(--ana)] text-sm font-semibold text-[var(--ana-yazi)]"
         onClick={handleLogout}
       >
         {t('Cikis yap')}
