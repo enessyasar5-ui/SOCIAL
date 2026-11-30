@@ -78,10 +78,17 @@ public class RouteOffer {
     @Column(columnDefinition = "LONGTEXT")
     private String coveredStopIdsJson;
 
-    // Rotanın durak konamayan parçaları (otoyol/rampa), [{startMeters,endMeters}] JSON. Boş = kısıt yok.
+    // Rotanın durak parçaları [{startMeters,endMeters,kind}] JSON (NO_STOP / BUS_STOP_ONLY / SIDE_STREET).
+    // Adımlar (routeStepsJson) varsa okunurken onlardan yeniden hesaplanır; bu alan eski rotalar için yedek.
     @Lob
     @Column(columnDefinition = "LONGTEXT")
     private String noStopRangesJson;
+
+    // Google rota adımları [{startMeters,endMeters,maneuver,instructions}] JSON. Durak kuralları değişince
+    // rota Google'a yeniden sorulmadan yeniden sınıflandırılır. "[]" = denendi, adım bulunamadı (eski rota).
+    @Lob
+    @Column(columnDefinition = "LONGTEXT")
+    private String routeStepsJson;
 
     @Column
     private String routeCandidateSource;

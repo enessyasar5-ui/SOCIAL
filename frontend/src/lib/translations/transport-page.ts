@@ -164,4 +164,11 @@ export const TRANSPORT_PAGE_EN: Record<string, string> = {
   'Henüz gönderdiğin talep yok.': 'You have not sent any requests yet.',
   'Biniş {pickup} · Hedef {dest}': 'Pickup {pickup} · Destination {dest}',
   'Talebi iptal et': 'Cancel request',
+  'Yakında aracın güvenle durabileceği nokta yok': 'No safe place for the car to stop nearby',
+  'ESHOT durağı: {name}': 'ESHOT bus stop: {name}',
+  'ESHOT durağı': 'ESHOT bus stop',
+  'Ana cadde üzeri': 'On the main road',
+  'Ara sokak': 'Side street',
+  'Binişe yürüyüş': 'Walk to pickup',
+  'İnişten yürüyüş': 'Walk from drop-off',
 };

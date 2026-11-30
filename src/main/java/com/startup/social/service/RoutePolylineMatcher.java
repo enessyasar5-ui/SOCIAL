@@ -68,18 +68,31 @@ public class RoutePolylineMatcher {
     }
 
     /**
-     * findNearestPoint gibi, ama durak konamayan parçaları (otoyol/rampa) ATLAR: dönen nokta rotanın
-     * izinli kısmındaki en yakın noktadır. Yolcu otoyolun dibinde olsa bile biniş, otoyola girmeden
-     * önceki/çıktıktan sonraki şehir yoluna düşer. Yasak aralık yoksa ya da rotanın tamamı yasaksa
-     * findNearestPoint ile aynı sonucu verir (eski davranış).
+     * findNearestPoint gibi, ama durak konamayan parçaları (otoyol/rampa/hızlı yol) ATLAR: dönen nokta rotanın
+     * izinli kısmındaki en yakın noktadır. Ara sokak parçaları burada serbest sayılır (tercih sırası
+     * StopPointSelector'ın işi). Yasak aralık yoksa ya da rotanın tamamı yasaksa findNearestPoint ile aynı
+     * sonucu verir (eski davranış; yolcu eşleştirmesi bu durumda StopPointSelector ile reddedilir).
      */
     public static RoutePolylineMatch findNearestAllowedPoint(List<RouteGeometryPointDTO> routePath,
                                                              double latitude,
                                                              double longitude,
                                                              List<NoStopRange> noStopRanges) {
-        if (noStopRanges == null || noStopRanges.isEmpty()) {
+        List<NoStopRange> blocking = noStopRanges == null ? List.of()
+                : noStopRanges.stream().filter(NoStopRange::blocksGeneralStops).toList();
+        if (blocking.isEmpty()) {
             return findNearestPoint(routePath, latitude, longitude);
         }
+        RoutePolylineMatch match = findNearestPointOutside(routePath, latitude, longitude, blocking);
+        return match != null ? match : findNearestPoint(routePath, latitude, longitude);
+    }
+
+    /**
+     * Rotanın {@code excluded} aralıkları DIŞINDA kalan kısmındaki en yakın nokta; hiç izinli parça yoksa null.
+     */
+    static RoutePolylineMatch findNearestPointOutside(List<RouteGeometryPointDTO> routePath,
+                                                      double latitude,
+                                                      double longitude,
+                                                      List<NoStopRange> excluded) {
         if (routePath == null || routePath.size() < 2) {
             throw new IllegalArgumentException("Route path must contain at least two points");
         }
@@ -96,7 +109,7 @@ public class RoutePolylineMatcher {
             }
 
             // Bu segmentin [0..1] oranı cinsinden izinli alt parçaları
-            for (double[] allowed : allowedRatios(traversedMeters, segmentMeters, noStopRanges)) {
+            for (double[] allowed : allowedRatios(traversedMeters, segmentMeters, excluded)) {
                 SegmentProjection projection = projectToSegment(
                         start, end, latitude, longitude, traversedMeters, segmentMeters, allowed[0], allowed[1]);
                 if (bestProjection == null || projection.distanceMeters() < bestProjection.distanceMeters()) {
@@ -107,7 +120,7 @@ public class RoutePolylineMatcher {
         }
 
         if (bestProjection == null) {
-            return findNearestPoint(routePath, latitude, longitude);
+            return null;
         }
         return new RoutePolylineMatch(
                 bestProjection.latitude(),

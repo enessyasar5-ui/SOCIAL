@@ -29,7 +29,6 @@ public class GoogleRoutesGeometryService implements RouteGeometryService {
     private static final String FIELD_MASK = "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,"
             + "routes.legs.steps.polyline.encodedPolyline,routes.legs.steps.navigationInstruction";
     // Otoyol parçasının iki ucuna eklenen pay: kavşak/köprü altı gibi tam sınırdaki noktalara da durak konmasın.
-    private static final double NO_STOP_EDGE_BUFFER_METERS = 40;
 
     private final RestClient restClient;
     private final String apiKey;
@@ -115,13 +114,16 @@ public class GoogleRoutesGeometryService implements RouteGeometryService {
                 continue;
             }
             List<RouteGeometryPointDTO> routePath = decodePolyline(encodedPolyline);
+            double routeLength = pathLengthMeters(routePath);
+            List<RouteStep> steps = routeSteps(route, routeLength);
             routeResults.add(new RouteGeometryResult(
                     encodedPolyline,
                     routePath,
                     route.path("distanceMeters").isNumber() ? route.path("distanceMeters").asInt() : null,
                     parseDurationSeconds(route.path("duration").asText(null)),
                     provider,
-                    noStopRanges(route, pathLengthMeters(routePath))
+                    RoadClassifier.ranges(steps, routeLength),
+                    steps
             ));
         }
 
@@ -240,44 +242,35 @@ public class GoogleRoutesGeometryService implements RouteGeometryService {
     }
 
     /**
-     * Rotanın otoyol/rampa parçalarını, rotanın başından itibaren metre olarak çıkarır.
+     * Rotanın adımlarını, rotanın başından itibaren metre olarak çıkarır (durak kuralları için).
      *
      * Her adımın kendi çizgisi var; adımları sırayla uç uca ekleyip her adımın nerede başlayıp
      * bittiğini ölçüyoruz. Adım çizgileri toplamı, ana rota çizgisinden birkaç metre farklı
-     * olabildiği için aralıklar ana rota uzunluğuna oranlanır.
+     * olabildiği için adımlar ana rota uzunluğuna oranlanır.
      */
-    private List<NoStopRange> noStopRanges(JsonNode route, double routeLengthMeters) {
-        List<double[]> raw = new ArrayList<>();
+    private List<RouteStep> routeSteps(JsonNode route, double routeLengthMeters) {
+        List<double[]> spans = new ArrayList<>();
+        List<String[]> texts = new ArrayList<>();
         double stepsLength = 0;
         for (JsonNode leg : route.path("legs")) {
             for (JsonNode step : leg.path("steps")) {
                 String stepPolyline = step.path("polyline").path("encodedPolyline").asText("");
                 double stepLength = stepPolyline.isBlank() ? 0 : pathLengthMeters(decodePolyline(stepPolyline));
                 JsonNode instruction = step.path("navigationInstruction");
-                if (RoadClassifier.isNoStopStep(instruction.path("maneuver").asText(null), instruction.path("instructions").asText(null))) {
-                    raw.add(new double[]{stepsLength, stepsLength + stepLength});
-                }
+                spans.add(new double[]{stepsLength, stepsLength + stepLength});
+                texts.add(new String[]{instruction.path("maneuver").asText(null), instruction.path("instructions").asText(null)});
                 stepsLength += stepLength;
             }
         }
-        if (raw.isEmpty() || stepsLength <= 0 || routeLengthMeters <= 0) {
+        if (spans.isEmpty() || stepsLength <= 0 || routeLengthMeters <= 0) {
             return List.of();
         }
-
         double scale = routeLengthMeters / stepsLength;
-        List<NoStopRange> merged = new ArrayList<>();
-        for (double[] range : raw) {
-            double start = Math.max(0, range[0] * scale - NO_STOP_EDGE_BUFFER_METERS);
-            double end = Math.min(routeLengthMeters, range[1] * scale + NO_STOP_EDGE_BUFFER_METERS);
-            NoStopRange last = merged.isEmpty() ? null : merged.getLast();
-            if (last != null && start <= last.endMeters()) {
-                // Rampa + otoyol + rampa gibi art arda gelen parçaları tek aralıkta birleştir
-                merged.set(merged.size() - 1, new NoStopRange(last.startMeters(), Math.max(last.endMeters(), end)));
-            } else {
-                merged.add(new NoStopRange(start, end));
-            }
+        List<RouteStep> steps = new ArrayList<>();
+        for (int index = 0; index < spans.size(); index++) {
+            steps.add(new RouteStep(spans.get(index)[0] * scale, spans.get(index)[1] * scale, texts.get(index)[0], texts.get(index)[1]));
         }
-        return merged;
+        return steps;
     }
 
     private double pathLengthMeters(List<RouteGeometryPointDTO> path) {

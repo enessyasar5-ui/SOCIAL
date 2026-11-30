@@ -96,6 +96,19 @@ public class TransportService {
     private final ObjectMapper objectMapper;
     private final SimpMessagingTemplate messagingTemplate;
     private final PassengerIntentService passengerIntentService;
+    // Setter ile: testler ve ESHOT verisi olmayan kurulumlar bunlarsız da çalışır.
+    private BusStopIndex busStopIndex;
+    private WalkingDistanceService walkingDistanceService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setBusStopIndex(BusStopIndex busStopIndex) {
+        this.busStopIndex = busStopIndex;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setWalkingDistanceService(WalkingDistanceService walkingDistanceService) {
+        this.walkingDistanceService = walkingDistanceService;
+    }
 
     public TransportService(VirtualStopRepository virtualStopRepository,
                             StopSuggestionRepository stopSuggestionRepository,
@@ -1235,21 +1248,32 @@ public class TransportService {
             return dto;
         }
 
-        // Biniş/iniş rotanın otoyol/rampa parçalarına düşmesin: en yakın İZİNLİ nokta.
-        // Uygun nokta uzaksa yürüme mesafesi büyür ve doğal olarak PICKUP_TOO_FAR olur.
+        // Biniş/iniş noktası: önce rotadaki ESHOT durağı, sonra ana cadde, son çare ara sokak.
+        // Otoyol/rampa/kavşak/köprü/tünel kesin yasak; hızlı yollarda yalnızca durak cebi (bkz. StopPointSelector).
         List<NoStopRange> noStopRanges = readNoStopRanges(routeOffer);
-        RoutePolylineMatch pickupMatch = RoutePolylineMatcher.findNearestAllowedPoint(
-                routePath,
-                pickupSnap.latitude(),
-                pickupSnap.longitude(),
-                noStopRanges
-        );
-        RoutePolylineMatch dropoffMatch = RoutePolylineMatcher.findNearestAllowedPoint(
-                routePath,
-                destinationSnap.latitude(),
-                destinationSnap.longitude(),
-                noStopRanges
-        );
+        Optional<StopPointSelector.StopPoint> pickupPoint = StopPointSelector.select(
+                routePath, noStopRanges,
+                nearbyBusStops(request.getPickupLatitude(), request.getPickupLongitude(), maxPickupWalkMeters),
+                request.getPickupLatitude(), request.getPickupLongitude(), maxPickupWalkMeters);
+        Optional<StopPointSelector.StopPoint> dropoffPoint = StopPointSelector.select(
+                routePath, noStopRanges,
+                nearbyBusStops(request.getDestinationLatitude(), request.getDestinationLongitude(), maxDestinationWalkMeters),
+                request.getDestinationLatitude(), request.getDestinationLongitude(), maxDestinationWalkMeters);
+        if (pickupPoint.isEmpty() || dropoffPoint.isEmpty()) {
+            dto.setRequestable(false);
+            dto.setRejectionReason("NO_SAFE_STOP_POINT");
+            dto.setMatchQuality("UNAVAILABLE");
+            return dto;
+        }
+        StopPointSelector.StopPoint pickup = pickupPoint.get();
+        StopPointSelector.StopPoint dropoff = dropoffPoint.get();
+        RoutePolylineMatch pickupMatch = new RoutePolylineMatch(pickup.latitude(), pickup.longitude(), pickup.walkMeters(), pickup.offsetMeters());
+        RoutePolylineMatch dropoffMatch = new RoutePolylineMatch(dropoff.latitude(), dropoff.longitude(), dropoff.walkMeters(), dropoff.offsetMeters());
+        dto.setPickupPointType(pickup.type().name());
+        dto.setPickupPointName(pickup.name());
+        dto.setDropoffPointType(dropoff.type().name());
+        dto.setDropoffPointName(dropoff.name());
+        dto.setWalkDistanceSource("STRAIGHT_LINE");
 
         int pickupWalkMeters = (int) Math.round(RoutePolylineMatcher.distanceMeters(
                 request.getPickupLatitude(),
@@ -1292,8 +1316,51 @@ public class TransportService {
                 maxPickupWalkMeters,
                 maxDestinationWalkMeters
         ));
+        if (dto.getRejectionReason() == null) {
+            applyRealWalkingDistances(dto, request, maxPickupWalkMeters, maxDestinationWalkMeters);
+        }
         dto.setRequestable(dto.getRejectionReason() == null);
         return dto;
+    }
+
+    /** Yürüme sınırı kuş uçuşu yarıçaptır; gerçek yaya yolu en fazla bu kadar uzun olabilir. */
+    private static final double MAX_WALK_DETOUR_FACTOR = 1.5;
+    private static final int MAX_WALK_DETOUR_EXTRA_METERS = 250;
+
+    private List<BusStopIndex.BusStop> nearbyBusStops(double latitude, double longitude, int radiusMeters) {
+        return busStopIndex == null ? List.of() : busStopIndex.within(latitude, longitude, radiusMeters);
+    }
+
+    /**
+     * Uygun görünen eşleşmede kuş uçuşu mesafeyi Google'ın gerçek yaya rotasıyla değiştirir.
+     * Gerçek yol çok uzunsa (otoyolun karşısı, karşıya geçit yok) eşleşme reddedilir.
+     */
+    private void applyRealWalkingDistances(RouteMatchResponseDTO dto,
+                                           RouteMatchRequestDTO request,
+                                           int maxPickupWalkMeters,
+                                           int maxDestinationWalkMeters) {
+        if (walkingDistanceService == null) {
+            return;
+        }
+        java.util.OptionalInt pickupWalk = walkingDistanceService.walkingMeters(
+                request.getPickupLatitude(), request.getPickupLongitude(), dto.getPickupLatitude(), dto.getPickupLongitude());
+        java.util.OptionalInt destinationWalk = walkingDistanceService.walkingMeters(
+                dto.getDropoffLatitude(), dto.getDropoffLongitude(), request.getDestinationLatitude(), request.getDestinationLongitude());
+        if (pickupWalk.isEmpty() || destinationWalk.isEmpty()) {
+            return;
+        }
+        dto.setPickupWalkMeters(pickupWalk.getAsInt());
+        dto.setDestinationWalkMeters(destinationWalk.getAsInt());
+        dto.setWalkDistanceSource("GOOGLE_WALKING");
+        if (pickupWalk.getAsInt() > walkLimit(maxPickupWalkMeters)) {
+            dto.setRejectionReason("PICKUP_TOO_FAR");
+        } else if (destinationWalk.getAsInt() > walkLimit(maxDestinationWalkMeters)) {
+            dto.setRejectionReason("DESTINATION_TOO_FAR");
+        }
+    }
+
+    private static int walkLimit(int maxStraightLineMeters) {
+        return (int) Math.max(maxStraightLineMeters * MAX_WALK_DETOUR_FACTOR, maxStraightLineMeters + MAX_WALK_DETOUR_EXTRA_METERS);
     }
 
     private RouteMatchResponseDTO baseRouteMatchResponse(RouteOffer routeOffer,
@@ -1553,6 +1620,7 @@ public class TransportService {
 
     private void ensureRouteGeometry(RouteOffer routeOffer) {
         if (routeOffer.getRouteEncodedPolyline() != null && !routeOffer.getRouteEncodedPolyline().isBlank()) {
+            backfillRouteSteps(routeOffer);
             if (approvedStopsNeedRouteRefresh(routeOffer)) {
                 refreshRouteGeometryWithApprovedStops(routeOffer, true);
             }
@@ -1588,6 +1656,7 @@ public class TransportService {
         routeOffer.setRouteEncodedPolyline(routeGeometry.encodedPolyline());
         routeOffer.setRoutePathJson(writeRoutePath(routeGeometry.routePath()));
         routeOffer.setNoStopRangesJson(writeNoStopRanges(routeGeometry.noStopRanges()));
+        routeOffer.setRouteStepsJson(writeRouteSteps(routeGeometry.steps()));
         routeOffer.setRouteDistanceMeters(routeGeometry.distanceMeters());
         routeOffer.setRouteDurationSeconds(routeGeometry.durationSeconds());
         routeOffer.setRoutingProvider(routeGeometry.provider());
@@ -1780,6 +1849,30 @@ public class TransportService {
     }
 
     private List<NoStopRange> readNoStopRanges(RouteOffer routeOffer) {
+        // Adımlar saklıysa güncel kurallarla yeniden sınıflandır (kural değişikliği eski rotalara da uygulanır).
+        List<RouteStep> steps = readRouteSteps(routeOffer);
+        if (!steps.isEmpty()) {
+            return RoadClassifier.ranges(steps, steps.getLast().endMeters());
+        }
+        if ("[]".equals(routeOffer.getRouteStepsJson())) {
+            // Eski rota, adımları bulunamadı: yolun tipini bilmiyoruz → güvenli taraf, yalnızca ESHOT duraklarında dur.
+            List<NoStopRange> legacy = new ArrayList<>(readLegacyNoStopRanges(routeOffer));
+            legacy.add(new NoStopRange(0, routePathLengthMeters(readRoutePath(routeOffer)) + 1, NoStopRange.Kind.BUS_STOP_ONLY));
+            return legacy;
+        }
+        return readLegacyNoStopRanges(routeOffer);
+    }
+
+    private static double routePathLengthMeters(List<RouteGeometryPointDTO> path) {
+        double length = 0;
+        for (int index = 0; index < path.size() - 1; index++) {
+            length += RoutePolylineMatcher.distanceMeters(path.get(index).getLatitude(), path.get(index).getLongitude(),
+                    path.get(index + 1).getLatitude(), path.get(index + 1).getLongitude());
+        }
+        return length;
+    }
+
+    private List<NoStopRange> readLegacyNoStopRanges(RouteOffer routeOffer) {
         if (routeOffer.getNoStopRangesJson() == null || routeOffer.getNoStopRangesJson().isBlank()) {
             return List.of();
         }
@@ -1789,6 +1882,58 @@ public class TransportService {
         } catch (Exception exception) {
             return List.of();
         }
+    }
+
+    private static final TypeReference<List<RouteStep>> ROUTE_STEPS_TYPE = new TypeReference<>() {
+    };
+
+    private List<RouteStep> readRouteSteps(RouteOffer routeOffer) {
+        if (routeOffer.getRouteStepsJson() == null || routeOffer.getRouteStepsJson().isBlank()) {
+            return List.of();
+        }
+        try {
+            List<RouteStep> steps = objectMapper.readValue(routeOffer.getRouteStepsJson(), ROUTE_STEPS_TYPE);
+            return steps == null ? List.of() : steps;
+        } catch (Exception exception) {
+            return List.of();
+        }
+    }
+
+    private String writeRouteSteps(List<RouteStep> steps) {
+        try {
+            return objectMapper.writeValueAsString(steps == null ? List.of() : steps);
+        } catch (Exception exception) {
+            return "[]";
+        }
+    }
+
+    /**
+     * Adımları saklanmadan önce oluşturulmuş (eski) Google rotası: aynı yolu Google'dan bir kez daha iste,
+     * çizgi aynıysa yalnızca adımlarını al (rotanın kendisi değişmez). Bulunamazsa "[]" yazılır, tekrar denenmez.
+     */
+    private void backfillRouteSteps(RouteOffer routeOffer) {
+        if (routeOffer.getRouteStepsJson() != null
+                || routeOffer.getRoutingProvider() == null
+                || !routeOffer.getRoutingProvider().startsWith("GOOGLE")
+                || routeOffer.getOriginStop() == null
+                || routeOffer.getDestinationStop() == null) {
+            return;
+        }
+        List<RouteGeometryPointDTO> currentPath = readRoutePath(routeOffer);
+        List<RouteStep> steps = List.of();
+        try {
+            for (RouteGeometryResult candidate : routeGeometryService.computeRouteCandidates(
+                    routeOffer.getOriginStop(), routeOffer.getDestinationStop(), List.of())) {
+                if (!candidate.steps().isEmpty() && RouteSimilarity.isSameRoute(currentPath, candidate.routePath())) {
+                    steps = candidate.steps();
+                    break;
+                }
+            }
+        } catch (RuntimeException exception) {
+            return; // ağ hatası: bir sonraki açılışta tekrar denenir
+        }
+        routeOffer.setRouteStepsJson(writeRouteSteps(steps));
+        routeOfferRepository.save(routeOffer);
     }
 
     private String writeNoStopRanges(List<NoStopRange> ranges) {

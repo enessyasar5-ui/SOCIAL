@@ -372,6 +372,13 @@ export interface RouteMatchResponse {
   dropoffLongitude?: number;
   pickupWalkMeters?: number;
   destinationWalkMeters?: number;
+  /** GOOGLE_WALKING = gerçek yaya rotası, STRAIGHT_LINE = kuş uçuşu */
+  walkDistanceSource?: 'GOOGLE_WALKING' | 'STRAIGHT_LINE';
+  /** BUS_STOP = ESHOT durağı, MAIN_STREET = ana cadde, SIDE_STREET = ara sokak */
+  pickupPointType?: 'BUS_STOP' | 'MAIN_STREET' | 'SIDE_STREET';
+  pickupPointName?: string | null;
+  dropoffPointType?: 'BUS_STOP' | 'MAIN_STREET' | 'SIDE_STREET';
+  dropoffPointName?: string | null;
   pickupRouteOffsetMeters?: number;
   dropoffRouteOffsetMeters?: number;
   pickupSnapProvider?: string;

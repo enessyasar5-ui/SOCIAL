@@ -108,11 +108,17 @@ class GoogleRoutesGeometryServiceTest {
 
         RouteGeometryResult route = service.computeRoute(stop("Origin", 0.0, 0.0), stop("Destination", 0.0, 0.02), List.of());
 
-        assertEquals(1, route.noStopRanges().size());
-        NoStopRange motorway = route.noStopRanges().getFirst();
-        // Otoyol adımı 556–1670 m; iki uca 40 m pay eklenir
+        List<NoStopRange> hard = route.noStopRanges().stream()
+                .filter(range -> range.kind() == NoStopRange.Kind.NO_STOP).toList();
+        assertEquals(1, hard.size());
+        NoStopRange motorway = hard.getFirst();
+        // Otoyol adımı 556–1670 m; iki uca 40 m pay eklenir (1670'teki dönüş noktası bu aralığın içinde kalır)
         assertEquals(556 - 40, motorway.startMeters(), 5);
         assertEquals(1670 + 40, motorway.endMeters(), 5);
+        // Kumru Sk. ara sokak olarak işaretlenir; adımlar yeniden sınıflandırma için saklanır
+        assertEquals(List.of(NoStopRange.Kind.SIDE_STREET), route.noStopRanges().stream()
+                .map(NoStopRange::kind).filter(kind -> kind == NoStopRange.Kind.SIDE_STREET).toList());
+        assertEquals(3, route.steps().size());
         server.verify();
     }
 

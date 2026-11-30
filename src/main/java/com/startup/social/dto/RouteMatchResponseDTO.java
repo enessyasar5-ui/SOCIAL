@@ -40,6 +40,13 @@ public class RouteMatchResponseDTO {
     private Double dropoffLongitude;
     private Integer pickupWalkMeters;
     private Integer destinationWalkMeters;
+    // Yürüme mesafesi nasıl ölçüldü: GOOGLE_WALKING (gerçek yaya rotası) ya da STRAIGHT_LINE (kuş uçuşu)
+    private String walkDistanceSource;
+    // Biniş/iniş noktasının türü: BUS_STOP (ESHOT durağı) / MAIN_STREET / SIDE_STREET; durak ise adı
+    private String pickupPointType;
+    private String pickupPointName;
+    private String dropoffPointType;
+    private String dropoffPointName;
     private Integer pickupRouteOffsetMeters;
     private Integer dropoffRouteOffsetMeters;
     private String pickupSnapProvider;

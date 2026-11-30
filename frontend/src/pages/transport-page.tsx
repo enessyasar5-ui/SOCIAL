@@ -262,8 +262,24 @@ function rejectionLabel(reason?: string | null) {
       return t('Hedef rota bitisine uzak');
     case 'ROUTE_GEOMETRY_MISSING':
       return t('Rota geometrisi hazir degil');
+    case 'NO_SAFE_STOP_POINT':
+      return t('Yakında aracın güvenle durabileceği nokta yok');
     default:
       return reason ?? null;
+  }
+}
+
+/** Biniş/iniş noktasının türü: ESHOT durağı adıyla, yoksa cadde/sokak. */
+function stopPointLabel(type?: string | null, name?: string | null) {
+  switch (type) {
+    case 'BUS_STOP':
+      return name ? t('ESHOT durağı: {name}', { name }) : t('ESHOT durağı');
+    case 'MAIN_STREET':
+      return t('Ana cadde üzeri');
+    case 'SIDE_STREET':
+      return t('Ara sokak');
+    default:
+      return null;
   }
 }
 
@@ -2792,13 +2808,24 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                 <p className="mt-2 text-xs text-[var(--altmetin)]">
                   {t('Biniş ve inişin sürücünün rotasına çekildi — haritada işaretli. Yürüme mesafelerini kontrol et.')}
                 </p>
+                {(stopPointLabel(confirmMatch.pickupPointType, confirmMatch.pickupPointName)
+                  || stopPointLabel(confirmMatch.dropoffPointType, confirmMatch.dropoffPointName)) && (
+                  <div className="mt-2 space-y-1 text-xs text-[var(--baslik)]">
+                    {stopPointLabel(confirmMatch.pickupPointType, confirmMatch.pickupPointName) && (
+                      <p><span className="text-[var(--altmetin)]">{t('Biniş')}: </span>{stopPointLabel(confirmMatch.pickupPointType, confirmMatch.pickupPointName)}</p>
+                    )}
+                    {stopPointLabel(confirmMatch.dropoffPointType, confirmMatch.dropoffPointName) && (
+                      <p><span className="text-[var(--altmetin)]">{t('İniş')}: </span>{stopPointLabel(confirmMatch.dropoffPointType, confirmMatch.dropoffPointName)}</p>
+                    )}
+                  </div>
+                )}
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-[12px] border border-[var(--kenar)] bg-[var(--zemin)] p-2">
-                    <p className="text-[10px] text-[var(--altmetin)]">{t('Binişe')}</p>
+                    <p className="text-[10px] text-[var(--altmetin)]">{confirmMatch.walkDistanceSource === 'GOOGLE_WALKING' ? t('Binişe yürüyüş') : t('Binişe')}</p>
                     <p className="text-sm font-bold text-[var(--baslik)]">{metersLabel(confirmMatch.pickupWalkMeters)}</p>
                   </div>
                   <div className="rounded-[12px] border border-[var(--kenar)] bg-[var(--zemin)] p-2">
-                    <p className="text-[10px] text-[var(--altmetin)]">{t('İnişe')}</p>
+                    <p className="text-[10px] text-[var(--altmetin)]">{confirmMatch.walkDistanceSource === 'GOOGLE_WALKING' ? t('İnişten yürüyüş') : t('İnişe')}</p>
                     <p className="text-sm font-bold text-[var(--baslik)]">{metersLabel(confirmMatch.destinationWalkMeters)}</p>
                   </div>
                   <div className="rounded-[12px] border border-[var(--kenar)] bg-[var(--zemin)] p-2">
