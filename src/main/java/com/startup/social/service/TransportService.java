@@ -96,6 +96,18 @@ public class TransportService {
     private final ObjectMapper objectMapper;
     private final SimpMessagingTemplate messagingTemplate;
     private final PassengerIntentService passengerIntentService;
+    private com.startup.social.config.FeatureFlags featureFlags;
+    private static final java.security.SecureRandom PIN_RANDOM = new java.security.SecureRandom();
+    private static final int MAX_BOARDING_PIN_ATTEMPTS = 5;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setFeatureFlags(com.startup.social.config.FeatureFlags featureFlags) {
+        this.featureFlags = featureFlags;
+    }
+
+    private boolean featureOn(String feature) {
+        return featureFlags == null || featureFlags.isEnabled(feature);
+    }
     // Setter ile: testler ve ESHOT verisi olmayan kurulumlar bunlarsız da çalışır.
     private BusStopIndex busStopIndex;
     private WalkingDistanceService walkingDistanceService;
@@ -798,8 +810,44 @@ public class TransportService {
                 : rideRequestRepository.findAllByPassengerIdOrderByCreatedAtDesc(user.getId());
 
         return rideRequests.stream()
-                .map(this::toRideRequestResponse)
+                .map(rideRequest -> toRideRequestResponse(rideRequest, user))
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Sürücü, yolcunun ekranındaki 4 haneli PIN'i girer → biniş onaylanır. Yanlış araca binmeyi ve
+     * "binmeden puan" istismarını önler. 5 yanlış denemede kilitlenir (yolcu yeniden talep etmeli).
+     */
+    @Transactional(noRollbackFor = com.startup.social.exception.ApiException.class)
+    public RideRequestResponseDTO confirmBoardingWithPin(User driver, Long rideRequestId, String pin) {
+        RideRequest rideRequest = rideRequestRepository.findById(rideRequestId)
+                .orElseThrow(() -> new NotFoundException("Ride request not found with id: " + rideRequestId));
+        if (!rideRequest.getRouteOffer().getDriver().getId().equals(driver.getId())) {
+            throw new ForbiddenException("Only the route driver can enter the boarding PIN");
+        }
+        ensureCurrentStatus(rideRequest, RideRequestStatus.APPROVED, "Only approved ride requests can be boarded");
+        tripSessionRepository
+                .findFirstByRouteOffer_IdAndStatusOrderByStartedAtDesc(rideRequest.getRouteOffer().getId(), TripSessionStatus.STARTED)
+                .orElseThrow(() -> new ConflictException("NO_ACTIVE_TRIP", "Boarding can only be confirmed during an active trip"));
+        if (rideRequest.getPassengerBoardedAt() != null) {
+            return toRideRequestResponse(rideRequest, driver);
+        }
+        int attempts = rideRequest.getBoardingPinAttempts() == null ? 0 : rideRequest.getBoardingPinAttempts();
+        if (attempts >= MAX_BOARDING_PIN_ATTEMPTS) {
+            throw new ConflictException("PIN_LOCKED", "Çok fazla yanlış deneme. Yolcu talebi iptal edip yeniden göndermeli.");
+        }
+        if (rideRequest.getBoardingPin() == null || pin == null
+                || !java.security.MessageDigest.isEqual(rideRequest.getBoardingPin().getBytes(), pin.trim().getBytes())) {
+            rideRequest.setBoardingPinAttempts(attempts + 1);
+            rideRequestRepository.save(rideRequest);
+            throw new BadRequestException("WRONG_PIN", "PIN yanlış (" + (MAX_BOARDING_PIN_ATTEMPTS - attempts - 1) + " deneme kaldı)");
+        }
+        rideRequest.setPassengerBoardedAt(LocalDateTime.now());
+        return toRideRequestResponse(rideRequestRepository.save(rideRequest), driver);
+    }
+
+    private static String newBoardingPin() {
+        return String.format("%04d", PIN_RANDOM.nextInt(10_000));
     }
 
     /**
@@ -814,6 +862,9 @@ public class TransportService {
         if (!rideRequest.getPassenger().getId().equals(user.getId())) {
             throw new ForbiddenException("Only the passenger can confirm boarding");
         }
+        if (featureOn("boarding-pin")) {
+            throw new ConflictException("PIN_REQUIRED", "Binişi sürücü, ekranındaki PIN'i girerek onaylar");
+        }
         ensureCurrentStatus(rideRequest, RideRequestStatus.APPROVED, "Only approved ride requests can be boarded");
         tripSessionRepository
                 .findFirstByRouteOffer_IdAndStatusOrderByStartedAtDesc(rideRequest.getRouteOffer().getId(), TripSessionStatus.STARTED)
@@ -823,7 +874,7 @@ public class TransportService {
             rideRequest.setPassengerBoardedAt(LocalDateTime.now());
             rideRequest = rideRequestRepository.save(rideRequest);
         }
-        return toRideRequestResponse(rideRequest);
+        return toRideRequestResponse(rideRequest, user);
     }
 
     @Transactional
@@ -866,6 +917,10 @@ public class TransportService {
         }
 
         rideRequest.setStatus(nextStatus);
+        if (nextStatus == RideRequestStatus.APPROVED) {
+            rideRequest.setBoardingPin(newBoardingPin());
+            rideRequest.setBoardingPinAttempts(0);
+        }
         RideRequest savedRideRequest = rideRequestRepository.save(rideRequest);
         // Geometriyi yalnızca rotanın waypoint kümesi gerçekten değişebildiğinde yeniden çiz.
         // PENDING bir talebi iptal/red etmek waypoint'leri etkilemez (PENDING zaten waypoint değil);
@@ -884,7 +939,7 @@ public class TransportService {
             awardedPoints = driverPointService.awardPointsForCompletedRide(savedRideRequest);
         }
 
-        RideRequestResponseDTO response = toRideRequestResponse(savedRideRequest);
+        RideRequestResponseDTO response = toRideRequestResponse(savedRideRequest, user);
         response.setDriverRewardPointsAwarded(awardedPoints);
 
         DriverProfile driverProfile = driverProfileRepository.findByUserId(savedRideRequest.getRouteOffer().getDriver().getId())
@@ -2094,6 +2149,21 @@ public class TransportService {
         dto.setRouteDistanceMeters(routeGeometry.distanceMeters());
         dto.setRouteDurationSeconds(routeGeometry.durationSeconds());
         dto.setRoutingProvider(routeGeometry.provider());
+        return dto;
+    }
+
+    /** Bakan kişi yolcuysa ve talep onaylıysa PIN'i ekler (sürücü PIN'i asla görmez). */
+    private RideRequestResponseDTO toRideRequestResponse(RideRequest rideRequest, User viewer) {
+        RideRequestResponseDTO dto = toRideRequestResponse(rideRequest);
+        boolean pinFlow = featureOn("boarding-pin");
+        dto.setBoardingPinRequired(pinFlow);
+        if (pinFlow
+                && viewer != null
+                && rideRequest.getPassenger().getId().equals(viewer.getId())
+                && rideRequest.getStatus() == RideRequestStatus.APPROVED
+                && rideRequest.getPassengerBoardedAt() == null) {
+            dto.setBoardingPin(rideRequest.getBoardingPin());
+        }
         return dto;
     }
 

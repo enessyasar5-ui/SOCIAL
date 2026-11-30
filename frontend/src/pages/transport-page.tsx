@@ -23,6 +23,8 @@ import {
   updateRouteSeats,
 } from '../lib/api';
 import { getStompClient } from '../lib/websocket';
+import { PassengerBoardingPin } from '../features/boarding-pin/boarding-pin';
+import { RatingPrompt } from '../features/trip-rating/trip-rating';
 import { BRAND } from '../lib/brand';
 import { t, useT } from '../lib/i18n';
 import type { PlaceSuggestion } from '../types/api';
@@ -2775,6 +2777,8 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                     <p className="mt-2.5 rounded-[14px] border border-[var(--ikincil)]/40 bg-[var(--ikincil)]/12 py-2.5 text-center text-sm font-semibold text-[var(--ikincil)]">
                       {t('Biniş onaylandı ✓')}
                     </p>
+                  ) : acceptedRequest.boardingPinRequired ? (
+                    acceptedRequest.boardingPin ? <PassengerBoardingPin pin={acceptedRequest.boardingPin} /> : null
                   ) : (
                     <button
                       type="button"
@@ -3018,9 +3022,11 @@ export function TransportPage() {
   const profile = useAppStore((state) => state.profile);
   const isApprovedDriver = profile?.driverStatus === 'APPROVED';
 
-  if (isApprovedDriver) {
-    return <DriverTransportView mode={mode} />;
-  }
-
-  return <PassengerTransportView mode={mode} />;
+  return (
+    <>
+      {/* Puanlanmamış son yolculuk varsa üstte kart (özellik: trip-rating) */}
+      <div className="relative z-20 mb-3 empty:hidden"><RatingPrompt /></div>
+      {isApprovedDriver ? <DriverTransportView mode={mode} /> : <PassengerTransportView mode={mode} />}
+    </>
+  );
 }

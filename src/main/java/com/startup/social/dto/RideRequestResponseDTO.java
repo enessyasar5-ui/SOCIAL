@@ -52,6 +52,10 @@ public class RideRequestResponseDTO {
     private LocalDateTime createdAt;
     /** Yolcu biniş onayı verdi mi (sunucu belirler). */
     private boolean passengerBoarded;
+    /** Yalnızca yolcuya gönderilir; sürücü bu kodu yolcudan alıp girer. */
+    private String boardingPin;
+    /** Biniş PIN akışı açık mı (açıksa yolcu kendi başına "bindim" diyemez). */
+    private boolean boardingPinRequired;
     /** Bu talebin rotasında şu an aktif yolculuk varsa ID'si (canlı konum kanalı için). */
     private Long activeTripId;
     private int driverRewardPointsAwarded;

@@ -10,6 +10,7 @@ import { POINT_BRAND } from '../../lib/points';
 import { useT, type TFunction } from '../../lib/i18n';
 import type { ReactNode } from 'react';
 import { BottomSheet, type SheetState } from '../../components/bottom-sheet';
+import { DriverBoardingPinEntry } from '../../features/boarding-pin/boarding-pin';
 import type {
   RideRequestResponse,
   RouteCandidateResponse,
@@ -517,8 +518,15 @@ export function DriverActiveTripScreen({
                         <p className={`truncate text-sm font-semibold text-[var(--baslik)] ${passed ? 'line-through' : ''}`}>{request.originStopName}{isNext ? t(' · Sıradaki') : ''}</p>
                         <p className="truncate text-[11px] text-[var(--altmetin)]">{request.passengerName} · {stopDistanceLabel(t, request.pickupWalkMeters)}</p>
                         {isNext && (
-                          <div className="mt-1.5 flex items-center gap-2">
-                            <button onClick={() => { setPassedStopIds((p) => new Set(p).add(request.id)); setWaitingStopId(null); }} className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--baslik)]">{t('Bindi')}</button>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                            {request.boardingPinRequired && !request.passengerBoarded ? (
+                              <DriverBoardingPinEntry
+                                requestId={request.id}
+                                onBoarded={() => { setPassedStopIds((p) => new Set(p).add(request.id)); setWaitingStopId(null); }}
+                              />
+                            ) : (
+                              <button onClick={() => { setPassedStopIds((p) => new Set(p).add(request.id)); setWaitingStopId(null); }} className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--baslik)]">{t('Bindi')}</button>
+                            )}
                             {waitingStopId === request.id ? (
                               <WaitCountdown />
                             ) : (

@@ -105,6 +105,13 @@ public class RouteController {
         return ResponseEntity.ok(transportService.confirmBoarding(userService.getCurrentUser(), id));
     }
 
+    /** Sürücü yolcunun PIN'ini girer: {"pin":"1234"} */
+    @PostMapping("/requests/{id}/boarding-pin")
+    public ResponseEntity<RideRequestResponseDTO> confirmBoardingWithPin(@PathVariable Long id,
+                                                                         @RequestBody java.util.Map<String, String> body) {
+        return ResponseEntity.ok(transportService.confirmBoardingWithPin(userService.getCurrentUser(), id, body.get("pin")));
+    }
+
     @PatchMapping("/requests/{id}/status")
     public ResponseEntity<RideRequestResponseDTO> updateRideRequestStatus(@PathVariable Long id,
                                                                           @RequestParam String status) {

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useMyRating } from '../features/trip-rating/trip-rating';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { fetchEvents, fetchReservations, updateContext } from '../lib/api';
@@ -41,6 +42,8 @@ export function ProfilePage() {
     enabled: mode === 'corporate',
   });
 
+  const ratingQuery = useMyRating(profile?.id);
+
   const modeMutation = useMutation({
     mutationFn: updateContext,
     onSuccess: (data, nextMode) => {
@@ -74,19 +77,22 @@ export function ProfilePage() {
       ];
     }
 
-    // Bireysel mod. Nexo Puan: sürücüde gerçek bakiye; yolcuda backend kazanımı yok → fake (dokunma kararı).
+    // Bireysel mod. Atla Puan: sürücüde gerçek bakiye; yolcuda backend kazanımı yok → fake (dokunma kararı).
     const points = profile.driverRewardProgramEnabled
       ? profile.driverRewardPointBalance
       : 1240 + reservations.length * 180;
     const subscriptionDaysLeft = 10 + (profile.id % 16); // placeholder 10–25 gün
-    const userRating = (4.3 + (profile.id % 7) / 10).toFixed(1); // placeholder rating 4.3–4.9
+    // Gerçek ortalama (özellik: trip-rating); henüz puan yoksa "Yeni"
+    const userRating = ratingQuery.data?.average != null
+      ? `${ratingQuery.data.average.toFixed(1)} (${ratingQuery.data.count})`
+      : t('Yeni');
     return [
       { label: POINT_BRAND, value: `${points} P`, accent: 'puan' as const },
       { label: t('Abonelik'), value: t('{gun} gün', { gun: subscriptionDaysLeft }), accent: 'ikincil' as const },
       activeReservationCard,
       { label: t('Kullanıcı Puanı'), value: userRating, accent: 'ikincil' as const },
     ];
-  }, [t, mode, profile.id, profile.driverRewardPointBalance, profile.driverRewardProgramEnabled, reservationsQuery.data, companyEventsQuery.data]);
+  }, [t, mode, profile.id, profile.driverRewardPointBalance, profile.driverRewardProgramEnabled, reservationsQuery.data, companyEventsQuery.data, ratingQuery.data]);
 
   const roleLabel = profile.driverStatus === 'APPROVED' ? t('Surucu') : t('Yolcu');
 

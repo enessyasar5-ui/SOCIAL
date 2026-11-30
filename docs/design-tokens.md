@@ -23,7 +23,7 @@ The old cream/terracotta palette (`#F9F6F0`, `#D96C4A`, `--kiremit`, `--adacayi`
 
 - Green (`--ana`) covers roughly **10%** of a screen: primary button, active tab/chip, route line, positive state.
 - **Do not paint large surfaces green.** Structure is carried by ink (`--baslik`) on neutral stone/white.
-- Sun yellow (`--vurgu`) has ONE meaning: **gain / opportunity** — points (Nexo Puan, `+N` rewards), discounts ("%50 indirim"), scarcity ("Son 3 yer"), new-request counters, passenger-intent map dots. ~3–5% of a screen.
+- Sun yellow (`--vurgu`) has ONE meaning: **gain / opportunity** — points (Atla Puan, `+N` rewards), discounts ("%50 indirim"), scarcity ("Son 3 yer"), new-request counters, passenger-intent map dots. ~3–5% of a screen.
   - Always a small filled pill/dot with `--vurgu-yazi` (ink) text. Never yellow text on white, never a yellow button, never large yellow surfaces.
   - Green = "act / go"; yellow = "don't miss this". "Full / Dolu" is neutral ink, not a brand color.
 - Text on a `--ana` background: `text-[var(--ana-yazi)]`. Green text/icons: `text-[var(--ana-metin)]`. The green itself is identical in light and dark mode; do not introduce a lime/yellow-green for dark mode.

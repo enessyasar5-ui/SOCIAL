@@ -90,6 +90,14 @@ public class RideRequest {
     @Column
     private LocalDateTime passengerBoardedAt;
 
+    /** Biniş PIN'i (4 hane): talep onaylanınca üretilir, yalnızca yolcu görür, sürücü girer. Özellik: boarding-pin */
+    @Column(length = 4)
+    private String boardingPin;
+
+    /** Yanlış PIN denemesi; 5'te kilitlenir. */
+    @Column
+    private Integer boardingPinAttempts;
+
     @PrePersist
     private void onCreate() {
         if (createdAt == null) {

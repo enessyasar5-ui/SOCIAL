@@ -55,7 +55,7 @@ function fromPrice(event: EventResponse) {
   return event.prepaidAmount;
 }
 
-// Fiyat etiketi: "90 TL / 50 Nexo Puan'dan" (puan karşılığı sabit kurla hesaplanır).
+// Fiyat etiketi: "90 TL / 50 Atla Puan'dan" (puan karşılığı sabit kurla hesaplanır).
 function priceLabel(event: EventResponse, t: TFunction) {
   if (!isUserPaid(event)) return t('Şirket karşılar');
   const price = fromPrice(event);

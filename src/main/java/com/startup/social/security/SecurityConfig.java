@@ -52,6 +52,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Herkese acik: giris/kayit, odeme saglayici webhook'u, websocket el sikisma
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/features").permitAll()
                         .requestMatchers("/api/payments/webhooks/**").permitAll()
                         .requestMatchers("/ws/**").permitAll()
                         // Spring'in hata sayfasi: kapaliyken gercek 500'ler 403 gibi gorunuyordu
@@ -61,6 +62,7 @@ public class SecurityConfig {
                         // Yonetici islemleri: surucu basvuru onayi + katalog (etkinlik/mekan) olusturma.
                         // Bu uclar eskiden herhangi bir girisli kullaniciya acikti; artik ROLE_ADMIN gerektiriyor.
                         .requestMatchers(HttpMethod.PATCH, "/api/drivers/applications/*/status").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/events").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/venues").hasRole("ADMIN")
                         // API semasi (springdoc) artik herkese acik degil, kimlik ister
