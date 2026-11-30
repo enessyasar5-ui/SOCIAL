@@ -8,6 +8,7 @@ import { ProfilePage } from './pages/profile-page';
 import { TransportPage } from './pages/transport-page';
 import { useAppStore } from './store/app-store';
 import { TripWatchPage } from './features/trip-safety/trip-safety';
+import { LegalPage } from './features/privacy/privacy';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -36,6 +37,8 @@ export default function App() {
           <Route path="/auth" element={<AuthPage />} />
           {/* Girişsiz yolculuk izleme linki (özellik: trip-safety) */}
           <Route path="/izle/:token" element={<TripWatchPage />} />
+          {/* KVKK / koşullar (özellik: privacy) */}
+          <Route path="/yasal/:doc" element={<LegalPage />} />
           <Route element={<ProtectedRoutes />}>
             <Route path="/" element={<Navigate to="/profile" replace />} />
             <Route path="/profile" element={<ProfilePage />} />

@@ -1,3 +1,4 @@
+import { TermsGate } from '../features/privacy/privacy';
 import { useEffect, useRef } from 'react';
 import axios from 'axios';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -114,6 +115,8 @@ export function AppShell() {
         </header>
 
         <div key={location.pathname} className="motion-page">
+          {/* Güncel koşullar kabul edilmemişse bir kez onay (özellik: privacy) */}
+          <TermsGate />
           <Outlet context={{ profile: resolvedProfile }} />
         </div>
       </div>

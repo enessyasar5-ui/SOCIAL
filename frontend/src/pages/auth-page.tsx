@@ -5,6 +5,7 @@ import { login, register } from '../lib/api';
 import { useAppStore } from '../store/app-store';
 import { useT } from '../lib/i18n';
 import { Logo } from '../components/logo';
+import { Link } from 'react-router-dom';
 
 const inputClass =
   'h-[42px] rounded-[14px] border border-[var(--kenar)] bg-[var(--kart)] px-4 text-sm text-[var(--baslik)] outline-none placeholder:text-[var(--altmetin)]';
@@ -19,6 +20,8 @@ export function AuthPage() {
   const [isRegister, setIsRegister] = useState(Boolean(inviteFromLink));
   const [form, setForm] = useState({
     inviteCode: inviteFromLink.toUpperCase(),
+    acceptTerms: false,
+    acceptLocation: true,
     fullName: '',
     phone: '',
     email: 'demo@arkashollandbv.com',
@@ -128,6 +131,29 @@ export function AuthPage() {
                 value={form.inviteCode}
                 onChange={(event) => setForm((current) => ({ ...current, inviteCode: event.target.value.toUpperCase().slice(0, 12) }))}
               />
+              <label className="flex items-start gap-2 px-1 text-xs text-[var(--baslik)]">
+                <input
+                  type="checkbox"
+                  checked={form.acceptTerms}
+                  onChange={(event) => setForm((current) => ({ ...current, acceptTerms: event.target.checked }))}
+                  className="mt-0.5"
+                />
+                <span>
+                  <Link to="/yasal/kosullar" className="underline">{t('Kullanım koşullarını')}</Link>{' '}
+                  {t('ve')}{' '}
+                  <Link to="/yasal/aydinlatma" className="underline">{t('aydınlatma metnini')}</Link>{' '}
+                  {t('okudum, kabul ediyorum.')}
+                </span>
+              </label>
+              <label className="flex items-start gap-2 px-1 text-xs text-[var(--baslik)]">
+                <input
+                  type="checkbox"
+                  checked={form.acceptLocation}
+                  onChange={(event) => setForm((current) => ({ ...current, acceptLocation: event.target.checked }))}
+                  className="mt-0.5"
+                />
+                <span>{t('Yolculuk sırasında konumumun işlenmesine açık rıza veriyorum (eşleşme ve canlı takip için gerekli).')}</span>
+              </label>
             </>
           ) : null}
 
@@ -164,7 +190,7 @@ export function AuthPage() {
                   password: form.password,
                 })
           }
-          disabled={loginMutation.isPending || registerMutation.isPending}
+          disabled={loginMutation.isPending || registerMutation.isPending || (isRegister && !form.acceptTerms)}
         >
           {loginMutation.isPending || registerMutation.isPending
             ? t('Hazirlaniyor...')

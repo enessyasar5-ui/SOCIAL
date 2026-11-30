@@ -3,6 +3,7 @@ import { useMyRating } from '../features/trip-rating/trip-rating';
 import { EmergencyContactForm } from '../features/trip-safety/trip-safety';
 import { disablePush, enablePush } from '../features/push/push';
 import { ReferralCard } from '../features/referral/referral';
+import { PrivacySettings } from '../features/privacy/privacy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { fetchEvents, fetchReservations, updateContext } from '../lib/api';
@@ -237,6 +238,8 @@ export function ProfilePage() {
       <ReferralCard />
 
       <EmergencyContactForm />
+
+      <PrivacySettings />
 
       <button
         type="button"

@@ -60,6 +60,12 @@ public class AuthController {
     }
 
     private com.startup.social.feature.referral.ReferralService referralService;
+    private com.startup.social.feature.privacy.PrivacyService privacyService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setPrivacyService(com.startup.social.feature.privacy.PrivacyService privacyService) {
+        this.privacyService = privacyService;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setReferralService(com.startup.social.feature.referral.ReferralService referralService) {
@@ -68,6 +74,10 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody @Valid AuthRegisterRequestDTO request) {
+        if (privacyService != null && !Boolean.TRUE.equals(request.getAcceptTerms())) {
+            throw new com.startup.social.exception.BadRequestException("TERMS_REQUIRED",
+                    "Kullanım koşullarını ve aydınlatma metnini kabul etmelisin");
+        }
         String email = normalizeEmail(request.getEmail());
         if (userRepository.findByEmail(email).isPresent()) {
             throw new ConflictException("EMAIL_IN_USE", "Email already in use");
@@ -82,6 +92,9 @@ public class AuthController {
         User savedUser = userRepository.save(user);
         if (referralService != null) {
             referralService.attachInviter(savedUser, request.getInviteCode());
+        }
+        if (privacyService != null) {
+            privacyService.recordConsent(savedUser, Boolean.TRUE.equals(request.getAcceptLocation()));
         }
 
         companyRepository.findByCode("ARKASHOLLANDBV").ifPresent(company -> {

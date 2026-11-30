@@ -28,4 +28,10 @@ public class AuthRegisterRequestDTO {
     /** İsteğe bağlı davet kodu (özellik: referral). */
     @jakarta.validation.constraints.Size(max = 12)
     private String inviteCode;
+
+    /** Kullanım koşulları + aydınlatma metni okundu/kabul edildi (zorunlu; özellik: privacy). */
+    private Boolean acceptTerms;
+
+    /** Canlı konum işlenmesine açık rıza (isteğe bağlı; ulaşım için gerekli). */
+    private Boolean acceptLocation;
 }

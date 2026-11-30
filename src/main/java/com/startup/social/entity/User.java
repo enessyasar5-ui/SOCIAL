@@ -112,6 +112,24 @@ public class User {
     @Column
     private Integer bonusPoints;
 
+    /** KVKK (özellik: privacy): kabul edilen koşullar/aydınlatma metni sürümü ve zamanı. */
+    @Column(length = 40)
+    private String termsAcceptedVersion;
+
+    @Column
+    private java.time.LocalDateTime termsAcceptedAt;
+
+    /** Canlı konum için açık rıza zamanı (null = rıza yok). */
+    @Column
+    private java.time.LocalDateTime locationConsentAt;
+
+    /** Hesap silme isteği; 30 gün sonra anonimleştirilir. */
+    @Column
+    private java.time.LocalDateTime deletionRequestedAt;
+
+    @Column
+    private java.time.LocalDateTime anonymizedAt;
+
     @OneToMany(mappedBy = "driver")
     private List<RouteOffer> routeOffers = new ArrayList<>();
 

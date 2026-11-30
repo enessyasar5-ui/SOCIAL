@@ -17,4 +17,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     long countByReferredBy_Id(Long userId);
 
     long countByReferredBy_IdAndReferralRewardedTrue(Long userId);
+
+    java.util.List<User> findAllByDeletionRequestedAtBefore(java.time.LocalDateTime cutoff);
 }

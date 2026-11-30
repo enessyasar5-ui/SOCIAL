@@ -14,6 +14,9 @@ export interface RegisterPayload {
   password: string;
   /** İsteğe bağlı davet kodu (özellik: referral) */
   inviteCode?: string;
+  /** Koşullar + aydınlatma metni kabulü (zorunlu) ve konum rızası (özellik: privacy) */
+  acceptTerms?: boolean;
+  acceptLocation?: boolean;
 }
 
 export interface LoginResponse {
