@@ -33,6 +33,17 @@ public class GoogleRoutesGeometryService implements RouteGeometryService {
     private final RestClient restClient;
     private final String apiKey;
 
+    private GoogleApiBudget budget;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setBudget(GoogleApiBudget budget) {
+        this.budget = budget;
+    }
+
+    private boolean withinBudget(GoogleApiBudget.Api api) {
+        return budget == null || budget.tryAcquire(api);
+    }
+
     public GoogleRoutesGeometryService(RestClient.Builder restClientBuilder,
                                        @Value("${app.google.routes.base-url:https://routes.googleapis.com}") String baseUrl,
                                        @Value("${app.google.routes.api-key:}") String apiKey) {
@@ -80,7 +91,7 @@ public class GoogleRoutesGeometryService implements RouteGeometryService {
                                                           boolean computeAlternativeRoutes,
                                                           boolean avoidHighways,
                                                           String provider) {
-        if (apiKey.isBlank()) {
+        if (apiKey.isBlank() || !withinBudget(GoogleApiBudget.Api.ROUTES)) {
             return List.of();
         }
 

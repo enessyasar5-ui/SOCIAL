@@ -53,6 +53,7 @@ public class SecurityConfig {
                         // Herkese acik: giris/kayit, odeme saglayici webhook'u, websocket el sikisma
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/features").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/client-errors").permitAll()
                         .requestMatchers("/api/payments/webhooks/**").permitAll()
                         .requestMatchers("/ws/**").permitAll()
                         // Spring'in hata sayfasi: kapaliyken gercek 500'ler 403 gibi gorunuyordu

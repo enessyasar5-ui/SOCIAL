@@ -18,6 +18,17 @@ public class GoogleRoadSnapService implements RoadSnapService {
     private final RestClient restClient;
     private final String apiKey;
 
+    private GoogleApiBudget budget;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setBudget(GoogleApiBudget budget) {
+        this.budget = budget;
+    }
+
+    private boolean withinBudget(GoogleApiBudget.Api api) {
+        return budget == null || budget.tryAcquire(api);
+    }
+
     public GoogleRoadSnapService(RestClient.Builder restClientBuilder,
                                  @Value("${app.google.roads.base-url:https://roads.googleapis.com}") String baseUrl,
                                  @Value("${app.google.roads.api-key:}") String apiKey) {
@@ -27,7 +38,7 @@ public class GoogleRoadSnapService implements RoadSnapService {
 
     @Override
     public RoadSnapResult snapToNearestRoad(double latitude, double longitude) {
-        if (apiKey.isBlank()) {
+        if (apiKey.isBlank() || !withinBudget(GoogleApiBudget.Api.ROADS)) {
             return raw(latitude, longitude);
         }
 

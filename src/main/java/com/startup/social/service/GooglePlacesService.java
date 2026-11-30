@@ -39,6 +39,17 @@ public class GooglePlacesService {
     private final RestClient geocodingClient;
     private final String apiKey;
 
+    private GoogleApiBudget budget;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setBudget(GoogleApiBudget budget) {
+        this.budget = budget;
+    }
+
+    private boolean withinBudget(GoogleApiBudget.Api api) {
+        return budget == null || budget.tryAcquire(api);
+    }
+
     public GooglePlacesService(RestClient.Builder restClientBuilder,
                                @Value("${app.google.places.base-url:https://places.googleapis.com}") String placesBaseUrl,
                                @Value("${app.google.geocoding.base-url:https://maps.googleapis.com}") String geocodingBaseUrl,
@@ -58,6 +69,9 @@ public class GooglePlacesService {
     public List<PlaceSuggestionDTO> autocomplete(String query, String sessionToken, Double latitude, Double longitude) {
         if (apiKey.isBlank()) {
             LOGGER.warn("Google Places API key is not configured, autocomplete disabled");
+            return List.of();
+        }
+        if (!withinBudget(GoogleApiBudget.Api.PLACES)) {
             return List.of();
         }
 
@@ -111,7 +125,7 @@ public class GooglePlacesService {
 
     /** Seçilen önerinin koordinatı ve tam adresi. */
     public Optional<PlaceDTO> getPlace(String placeId, String sessionToken) {
-        if (apiKey.isBlank()) {
+        if (apiKey.isBlank() || !withinBudget(GoogleApiBudget.Api.PLACES)) {
             return Optional.empty();
         }
 
@@ -148,7 +162,7 @@ public class GooglePlacesService {
 
     /** Haritada dokunulan / sürüklenen noktanın okunabilir adresi. */
     public Optional<PlaceDTO> reverseGeocode(double latitude, double longitude) {
-        if (apiKey.isBlank()) {
+        if (apiKey.isBlank() || !withinBudget(GoogleApiBudget.Api.PLACES)) {
             return Optional.empty();
         }
 

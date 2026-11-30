@@ -29,6 +29,17 @@ public class WalkingDistanceService {
 
     private final RestClient restClient;
     private final String apiKey;
+
+    private GoogleApiBudget budget;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setBudget(GoogleApiBudget budget) {
+        this.budget = budget;
+    }
+
+    private boolean withinBudget(GoogleApiBudget.Api api) {
+        return budget == null || budget.tryAcquire(api);
+    }
     private final Map<String, Integer> cache = new LinkedHashMap<>(256, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, Integer> eldest) {
@@ -53,6 +64,9 @@ public class WalkingDistanceService {
             if (cached != null) {
                 return OptionalInt.of(cached);
             }
+        }
+        if (!withinBudget(GoogleApiBudget.Api.WALKING)) {
+            return OptionalInt.empty();
         }
         try {
             JsonNode response = restClient.post()
