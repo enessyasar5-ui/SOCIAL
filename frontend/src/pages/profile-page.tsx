@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useMyRating } from '../features/trip-rating/trip-rating';
 import { EmergencyContactForm } from '../features/trip-safety/trip-safety';
 import { disablePush, enablePush } from '../features/push/push';
+import { ReferralCard } from '../features/referral/referral';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { fetchEvents, fetchReservations, updateContext } from '../lib/api';
@@ -102,9 +103,9 @@ export function ProfilePage() {
     }
 
     // Bireysel mod. Atla Puan: sürücüde gerçek bakiye; yolcuda backend kazanımı yok → fake (dokunma kararı).
-    const points = profile.driverRewardProgramEnabled
+    const points = (profile.driverRewardProgramEnabled
       ? profile.driverRewardPointBalance
-      : 1240 + reservations.length * 180;
+      : 1240 + reservations.length * 180) + (profile.bonusPoints ?? 0); // + davet ödülleri (referral)
     const subscriptionDaysLeft = 10 + (profile.id % 16); // placeholder 10–25 gün
     // Gerçek ortalama (özellik: trip-rating); henüz puan yoksa "Yeni"
     const userRating = ratingQuery.data?.average != null
@@ -232,6 +233,8 @@ export function ProfilePage() {
           }
         />
       </section>
+
+      <ReferralCard />
 
       <EmergencyContactForm />
 

@@ -24,4 +24,8 @@ public class AuthRegisterRequestDTO {
     @NotBlank(message = "Sifre zorunludur")
     @Size(min = 8, max = 128, message = "Sifre 8-128 karakter olmalidir")
     private String password;
+
+    /** İsteğe bağlı davet kodu (özellik: referral). */
+    @jakarta.validation.constraints.Size(max = 12)
+    private String inviteCode;
 }

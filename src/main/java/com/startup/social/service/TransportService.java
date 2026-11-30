@@ -177,6 +177,13 @@ public class TransportService {
         this.stopHazardService = stopHazardService;
     }
 
+    private com.startup.social.feature.referral.ReferralService referralService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReferralService(com.startup.social.feature.referral.ReferralService referralService) {
+        this.referralService = referralService;
+    }
+
     private boolean featureOn(String feature) {
         return featureFlags == null || featureFlags.isEnabled(feature);
     }
@@ -1057,6 +1064,9 @@ public class TransportService {
         int awardedPoints = 0;
         if (nextStatus == RideRequestStatus.COMPLETED) {
             awardedPoints = driverPointService.awardPointsForCompletedRide(savedRideRequest);
+            if (referralService != null) {
+                referralService.onRideCompleted(savedRideRequest);
+            }
         }
 
         RideRequestResponseDTO response = toRideRequestResponse(savedRideRequest, user);

@@ -63,4 +63,11 @@ export const CORE_EN: Record<string, string> = {
   'Bildirim izni verilmedi. Tarayıcı ayarlarından izin verebilirsin.': 'Notification permission was not granted. You can allow it in browser settings.',
   'Bu cihazda anlık bildirim kullanılamıyor.': 'Push notifications are not available on this device.',
   'Bildirimler açılamadı.': 'Could not turn on notifications.',
+  'Davet kodu (isteğe bağlı)': 'Invite code (optional)',
+  'Atla! ile işe beraber gidelim. Davet kodum: {code}': "Let's commute together with Atla! My invite code: {code}",
+  'Arkadaşını davet et': 'Invite a friend',
+  'Arkadaşın kodunla katılıp ilk yolculuğunu tamamlayınca ikiniz de puan kazanırsınız.': 'When your friend joins with your code and completes their first ride, you both earn points.',
+  'Kopyalandı ✓': 'Copied ✓',
+  'Paylaş': 'Share',
+  '{invited} kişi katıldı · {rewarded} ödül kazanıldı': '{invited} joined · {rewarded} rewards earned',
 };

@@ -12,6 +12,8 @@ export interface RegisterPayload {
   phone: string;
   email: string;
   password: string;
+  /** İsteğe bağlı davet kodu (özellik: referral) */
+  inviteCode?: string;
 }
 
 export interface LoginResponse {
@@ -33,6 +35,8 @@ export interface ProfileResponse {
   driverRewardProgramEnabled: boolean;
   driverRewardPointBalance: number;
   driverRewardPointsPerPassenger: number;
+  /** Davet/kampanya Atla Puan'ı (özellik: referral) */
+  bonusPoints?: number;
   subscriptionStatus: string;
   homeAddress?: string;
   homePlaceId?: string;

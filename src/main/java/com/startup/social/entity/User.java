@@ -95,6 +95,23 @@ public class User {
     @Column
     private Integer noShowCount;
 
+    /** Davet kodu (özellik: referral), ilk istekte üretilir. */
+    @Column(length = 12, unique = true)
+    private String inviteCode;
+
+    /** Bu kullanıcıyı davet eden. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "referred_by_id")
+    private User referredBy;
+
+    /** Davet ödülü verildi mi (ilk gerçek yolculukta bir kez). */
+    @Column
+    private Boolean referralRewarded;
+
+    /** Davet/kampanya gibi yollarla kazanılan Atla Puan (sürücü puan bakiyesinden ayrı). */
+    @Column
+    private Integer bonusPoints;
+
     @OneToMany(mappedBy = "driver")
     private List<RouteOffer> routeOffers = new ArrayList<>();
 

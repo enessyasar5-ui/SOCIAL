@@ -11,4 +11,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @EntityGraph(attributePaths = {"memberships", "memberships.company", "driverProfile"})
     Optional<User> findDetailedByEmail(String email);
+
+    java.util.Optional<User> findByInviteCode(String inviteCode);
+
+    long countByReferredBy_Id(Long userId);
+
+    long countByReferredBy_IdAndReferralRewardedTrue(Long userId);
 }

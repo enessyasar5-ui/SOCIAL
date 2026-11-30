@@ -14,8 +14,11 @@ export function AuthPage() {
   const navigate = useNavigate();
   const token = useAppStore((state) => state.token);
   const setToken = useAppStore((state) => state.setToken);
-  const [isRegister, setIsRegister] = useState(false);
+  // Davet linki: /auth?davet=KOD → kayıt formu açık ve kod dolu gelir (özellik: referral)
+  const inviteFromLink = new URLSearchParams(window.location.search).get('davet') ?? '';
+  const [isRegister, setIsRegister] = useState(Boolean(inviteFromLink));
   const [form, setForm] = useState({
+    inviteCode: inviteFromLink.toUpperCase(),
     fullName: '',
     phone: '',
     email: 'demo@arkashollandbv.com',
@@ -117,6 +120,13 @@ export function AuthPage() {
                 placeholder={t('Telefon')}
                 value={form.phone}
                 onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))}
+              />
+              <input
+                className={inputClass}
+                placeholder={t('Davet kodu (isteğe bağlı)')}
+                autoCapitalize="characters"
+                value={form.inviteCode}
+                onChange={(event) => setForm((current) => ({ ...current, inviteCode: event.target.value.toUpperCase().slice(0, 12) }))}
               />
             </>
           ) : null}

@@ -59,6 +59,13 @@ public class AuthController {
         this.clientIpResolver = clientIpResolver;
     }
 
+    private com.startup.social.feature.referral.ReferralService referralService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReferralService(com.startup.social.feature.referral.ReferralService referralService) {
+        this.referralService = referralService;
+    }
+
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody @Valid AuthRegisterRequestDTO request) {
         String email = normalizeEmail(request.getEmail());
@@ -73,6 +80,9 @@ public class AuthController {
         user.setRole("USER");
         user.setActiveContext(ContextType.INDIVIDUAL);
         User savedUser = userRepository.save(user);
+        if (referralService != null) {
+            referralService.attachInviter(savedUser, request.getInviteCode());
+        }
 
         companyRepository.findByCode("ARKASHOLLANDBV").ifPresent(company -> {
             if (companyMembershipRepository.findFirstByUserIdAndActiveTrue(savedUser.getId()).isEmpty()) {

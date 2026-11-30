@@ -25,6 +25,8 @@ public class MeResponseDTO {
     private String homePlaceId;
     private Double homeLatitude;
     private Double homeLongitude;
+    /** Davet/kampanya Atla Puan'ı (özellik: referral). */
+    private Integer bonusPoints;
     private Double homeSnappedLatitude;
     private Double homeSnappedLongitude;
     private String workAddress;

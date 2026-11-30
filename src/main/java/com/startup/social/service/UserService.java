@@ -149,6 +149,7 @@ public class UserService {
             dto.setEmployeeTitle(companyMembership.getEmployeeTitle());
         });
 
+        dto.setBonusPoints(user.getBonusPoints() == null ? 0 : user.getBonusPoints());
         Optional<DriverProfile> driverProfile = Optional.ofNullable(user.getDriverProfile());
         driverProfile.ifPresentOrElse(profile -> {
             dto.setDriverStatus(profile.getStatus().name());
