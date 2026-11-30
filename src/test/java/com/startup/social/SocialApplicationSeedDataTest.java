@@ -37,6 +37,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.util.HashMap;
 import java.util.List;
@@ -193,7 +194,7 @@ class SocialApplicationSeedDataTest {
             savedStops.put(stop.getName(), stop);
             return stop;
         });
-        when(virtualStopRepository.findAll()).thenReturn(List.of());
+        when(virtualStopRepository.findUnreferencedTemporaryStops()).thenReturn(List.of());
         when(routeOfferRepository.findAllByOrderByDepartureTimeAsc()).thenReturn(List.of());
         when(routeOfferRepository.findFirstByDriver_IdAndContextAndOriginStop_IdAndDestinationStop_IdOrderByDepartureTimeDesc(
                 route800Driver.getId(), ContextType.INDIVIDUAL, null, null
@@ -236,7 +237,8 @@ class SocialApplicationSeedDataTest {
                 subscriptionPlanRepository,
                 subscriptionRepository,
                 passwordEncoder,
-                true
+                true,
+                org.mockito.Mockito.mock(PlatformTransactionManager.class)
         );
 
         runner.run();

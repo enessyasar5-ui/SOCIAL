@@ -67,6 +67,7 @@ class DriverPointServiceTest {
         rideRequest.setRouteOffer(routeOffer);
         rideRequest.setRequestedSeats(2);
         rideRequest.setStatus(RideRequestStatus.COMPLETED);
+        rideRequest.setPassengerBoardedAt(LocalDateTime.now().minusMinutes(20));
 
         when(driverProfileRepository.findByUserId(driver.getId())).thenReturn(Optional.of(driverProfile));
         when(driverPointTransactionRepository.existsByRideRequestIdAndType(
@@ -88,5 +89,22 @@ class DriverPointServiceTest {
         assertEquals(DriverPointTransactionType.RIDE_REWARD, savedTransaction.getType());
         assertEquals(24, savedTransaction.getPointsDelta());
         assertEquals(rideRequest, savedTransaction.getRideRequest());
+    }
+
+    @org.junit.jupiter.api.Test
+    void awardPointsForCompletedRide_withoutPassengerBoardingAwardsNothing() {
+        User driver = new User();
+        driver.setId(17L);
+        RouteOffer routeOffer = new RouteOffer();
+        routeOffer.setDriver(driver);
+
+        RideRequest rideRequest = new RideRequest();
+        rideRequest.setId(89L);
+        rideRequest.setRouteOffer(routeOffer);
+        rideRequest.setRequestedSeats(2);
+        rideRequest.setStatus(RideRequestStatus.COMPLETED);
+
+        assertEquals(0, driverPointService.awardPointsForCompletedRide(rideRequest));
+        org.mockito.Mockito.verifyNoInteractions(driverPointTransactionRepository);
     }
 }

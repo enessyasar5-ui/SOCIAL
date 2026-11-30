@@ -237,6 +237,12 @@ export async function updateRideRequestStatus(rideRequestId: number, status: str
   return data;
 }
 
+/** Yolcu "bindim" onayı — sürücü puanı bu onaya bağlı. */
+export async function confirmBoarding(rideRequestId: number) {
+  const { data } = await api.post<RideRequestResponse>(`/api/routes/requests/${rideRequestId}/boarding`);
+  return data;
+}
+
 export async function fetchStops(mode: AppMode) {
   const { data } = await api.get<VirtualStopResponse[]>('/api/stops', {
     params: { context: contextMap[mode] },
@@ -268,4 +274,22 @@ export async function cancelIntent(intentId: number) {
 export async function acceptIntent(intentId: number) {
   const { data } = await api.post<RideRequestResponse>(`/api/intents/${intentId}/accept`);
   return data;
+}
+
+/** Sunucunun tek tip hata cevabı: {status, code, message, fieldErrors?, traceId?}. */
+export interface ApiErrorInfo {
+  status?: number;
+  code?: string;
+  message?: string;
+  traceId?: string;
+}
+
+export function apiError(err: unknown): ApiErrorInfo {
+  const resp = (err as { response?: { status?: number; data?: unknown } })?.response;
+  const data = resp?.data;
+  if (data && typeof data === 'object') {
+    const d = data as { code?: string; message?: string; traceId?: string };
+    return { status: resp?.status, code: d.code, message: d.message, traceId: d.traceId };
+  }
+  return { status: resp?.status, message: typeof data === 'string' ? data : (err as Error)?.message };
 }

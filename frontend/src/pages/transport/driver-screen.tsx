@@ -124,7 +124,7 @@ function WaitCountdown() {
   const m = Math.floor(secs / 60);
   const s = secs % 60;
   return (
-    <span className="rounded-full bg-[rgba(217,108,74,0.12)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ana-metin)]">
+    <span className="rounded-full bg-[var(--ana)]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ana-metin)]">
       {t('Bekleniyor')} {m}:{String(s).padStart(2, '0')}
     </span>
   );
@@ -169,7 +169,7 @@ export function DriverIdleScreen({
       {/* Alt sheet */}
       <div className={`${SHEET} p-4`}>
         {!commuteReady && (
-          <div className="mb-3 rounded-[16px] border border-[var(--ana)]/25 bg-[rgba(217,108,74,0.08)] px-4 py-3 text-sm text-[var(--baslik)]">
+          <div className="mb-3 rounded-[16px] border border-[var(--ana)]/25 bg-[var(--ana)]/8 px-4 py-3 text-sm text-[var(--baslik)]">
             {t('Sürüşe başlamak için önce ev ve iş konumunu kaydet.')}
           </div>
         )}
@@ -293,7 +293,7 @@ export function DriverRouteSelectionScreen({
                 type="button"
                 onClick={() => onSelect(candidate)}
                 className={`w-full rounded-[18px] border p-3.5 text-left transition ${
-                  selected ? 'border-[var(--ana)] bg-[rgba(217,108,74,0.10)]' : 'border-[var(--kenar)] bg-[var(--zemin)]'
+                  selected ? 'border-[var(--ana)] bg-[var(--ana)]/10' : 'border-[var(--kenar)] bg-[var(--zemin)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-3">
@@ -430,7 +430,7 @@ export function DriverActiveTripScreen({
               <SectionTitle tone="accent" count={(effectivePending ? 1 : 0) + intents.length}>{t('Bekleyen talepler')}</SectionTitle>
 
               {effectivePending && (
-                <article className="mt-2 rounded-[16px] border border-[var(--ana)]/30 bg-[rgba(217,108,74,0.06)] p-3.5">
+                <article className="mt-2 rounded-[16px] border border-[var(--ana)]/30 bg-[var(--ana)]/6 p-3.5">
                   <div className="flex items-center gap-3">
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--corp-accent),var(--ikincil))] text-sm font-semibold text-white">{initials(effectivePending.passengerName)}</span>
                     <div className="min-w-0 flex-1">

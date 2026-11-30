@@ -3,7 +3,14 @@ package com.startup.social.security;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.startup.social.exception.GlobalExceptionHandler;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -47,6 +54,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/payments/webhooks/**").permitAll()
                         .requestMatchers("/ws/**").permitAll()
+                        // Spring'in hata sayfasi: kapaliyken gercek 500'ler 403 gibi gorunuyordu
+                        .requestMatchers("/error").permitAll()
+                        // Tarayicinin CSP ihlal raporlari (kimliksiz gelir; uc kendi icinde sinirli)
+                        .requestMatchers(HttpMethod.POST, "/api/security/csp-report").permitAll()
                         // Yonetici islemleri: surucu basvuru onayi + katalog (etkinlik/mekan) olusturma.
                         // Bu uclar eskiden herhangi bir girisli kullaniciya acikti; artik ROLE_ADMIN gerektiriyor.
                         .requestMatchers(HttpMethod.PATCH, "/api/drivers/applications/*/status").hasRole("ADMIN")
@@ -55,6 +66,18 @@ public class SecurityConfig {
                         // API semasi (springdoc) artik herkese acik degil, kimlik ister
                         .anyRequest().authenticated()
                 )
+                // API yanitlari JSON: hicbir sey yuklemesine/gomulmesine gerek yok.
+                // (nosniff, X-Frame-Options DENY ve no-store zaten Spring Security varsayilani.)
+                .headers(headers -> headers
+                        .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
+                        .referrerPolicy(ref -> ref.policy(
+                                org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
+                // Kimlik yok/gecersiz -> 401, kimlik var yetki yok -> 403 (ikisi de tek tip JSON)
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((request, response, e) ->
+                                writeError(response, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Oturum gerekli"))
+                        .accessDeniedHandler((request, response, e) ->
+                                writeError(response, HttpStatus.FORBIDDEN, "FORBIDDEN", "Bu islem icin yetkiniz yok")))
                 .userDetailsService(customUserDetailsService)
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
 
@@ -80,5 +103,17 @@ public class SecurityConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    private static final ObjectMapper ERROR_JSON = new ObjectMapper()
+            .registerModule(new JavaTimeModule())
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+
+    private static void writeError(HttpServletResponse response, HttpStatus status, String code, String message)
+            throws java.io.IOException {
+        response.setStatus(status.value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding("UTF-8");
+        ERROR_JSON.writeValue(response.getOutputStream(), GlobalExceptionHandler.body(status, code, message));
     }
 }

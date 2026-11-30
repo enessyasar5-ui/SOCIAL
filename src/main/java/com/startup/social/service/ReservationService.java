@@ -1,5 +1,10 @@
 package com.startup.social.service;
 
+import com.startup.social.exception.BadRequestException;
+import com.startup.social.exception.NotFoundException;
+import com.startup.social.exception.ForbiddenException;
+import com.startup.social.exception.ConflictException;
+
 import com.startup.social.dto.ReservationResponseDTO;
 import com.startup.social.entity.CompanyMembership;
 import com.startup.social.entity.ContextType;
@@ -41,13 +46,14 @@ public class ReservationService {
 
     @Transactional
     public ReservationResponseDTO makeReservation(User user, Long eventId, Long packageId, boolean arrivalByCar) {
-        Event event = eventRepository.findById(eventId)
-                .orElseThrow(() -> new IllegalArgumentException("Event not found with id: " + eventId));
+        // Kilitli okuma: kapasite sayimi ile kayit arasinda baska rezervasyon araya giremez.
+        Event event = eventRepository.findByIdForUpdate(eventId)
+                .orElseThrow(() -> new NotFoundException("Event not found with id: " + eventId));
 
         validateCompanyAccess(user, event);
 
         if (event.getEventDate().isBefore(LocalDateTime.now())) {
-            throw new IllegalStateException("Cannot reserve: Event date has already passed for event id: " + eventId);
+            throw new ConflictException("EVENT_PAST", "Cannot reserve: Event date has already passed for event id: " + eventId);
         }
 
         long currentReservationCount = reservationRepository.findAllByEventId(eventId).stream()
@@ -60,7 +66,7 @@ public class ReservationService {
                 .count();
 
         if (currentReservationCount >= event.getCapacity()) {
-            throw new IllegalStateException("Cannot reserve: Event capacity is full for event id: " + eventId);
+            throw new ConflictException("EVENT_FULL", "Cannot reserve: Event capacity is full for event id: " + eventId);
         }
 
         boolean alreadyReserved = reservationRepository.findAllByEventId(eventId).stream()
@@ -73,7 +79,7 @@ public class ReservationService {
                 ).contains(existing.getStatus()));
 
         if (alreadyReserved) {
-            throw new IllegalStateException("User already has an active reservation for this event");
+            throw new ConflictException("ALREADY_RESERVED", "User already has an active reservation for this event");
         }
 
         boolean userPaid = event.getPaymentMode() == EventPaymentMode.USER_PAID;
@@ -85,10 +91,10 @@ public class ReservationService {
             selectedPackage = event.getPackages().stream()
                     .filter(pkg -> pkg.getId().equals(packageId))
                     .findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException(
+                    .orElseThrow(() -> new NotFoundException(
                             "Package not found for this event with id: " + packageId));
         } else if (userPaid && !event.getPackages().isEmpty()) {
-            throw new IllegalStateException("A package must be selected for this event");
+            throw new BadRequestException("PACKAGE_REQUIRED", "A package must be selected for this event");
         }
 
         BigDecimal amountToPay;
@@ -125,7 +131,7 @@ public class ReservationService {
     @Transactional(readOnly = true)
     public ReservationResponseDTO findById(User user, Long id) {
         Reservation reservation = reservationRepository.findByIdAndUserId(id, user.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Reservation not found with id: " + id));
+                .orElseThrow(() -> new NotFoundException("Reservation not found with id: " + id));
         return convertToDTO(reservation);
     }
 
@@ -166,10 +172,10 @@ public class ReservationService {
         }
 
         CompanyMembership membership = companyMembershipRepository.findFirstByUserIdAndActiveTrue(user.getId())
-                .orElseThrow(() -> new IllegalStateException("Company event reservation requires an active company membership"));
+                .orElseThrow(() -> new ForbiddenException("COMPANY_MEMBERSHIP_REQUIRED", "Company event reservation requires an active company membership"));
 
         if (event.getCompany() == null || !event.getCompany().getId().equals(membership.getCompany().getId())) {
-            throw new IllegalStateException("This company event belongs to a different company");
+            throw new ForbiddenException("OTHER_COMPANY", "This company event belongs to a different company");
         }
     }
 }

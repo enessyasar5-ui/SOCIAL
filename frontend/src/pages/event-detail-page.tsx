@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
-import { createReservation, fetchEventDetail } from '../lib/api';
+import { apiError, createReservation, fetchEventDetail } from '../lib/api';
 import { useT } from '../lib/i18n';
 import type { TFunction } from '../lib/i18n';
 import { pointsFromTl } from '../lib/points';
@@ -55,15 +55,22 @@ function fromPrice(event: EventResponse) {
   return event.prepaidAmount;
 }
 
-function friendlyError(raw: string | undefined, t: TFunction): string {
-  const text = (raw ?? '').toLowerCase();
-  if (text.includes('capacity is full')) return t('Etkinlik dolu, yer kalmadı.');
-  if (text.includes('already has an active reservation')) return t('Bu etkinlik için zaten aktif bir rezervasyonun var.');
-  if (text.includes('date has already passed')) return t('Etkinlik tarihi geçmiş.');
-  if (text.includes('company membership')) return t('Bu kurumsal etkinlik için aktif şirket üyeliği gerekli.');
-  if (text.includes('package must be selected')) return t('Lütfen bir paket seç.');
-  if (text.includes('package not found')) return t('Seçilen paket bulunamadı, tekrar dene.');
-  return raw && raw.length < 160 ? raw : t('Rezervasyon tamamlanamadı. Lütfen tekrar dene.');
+const ERROR_TEXT: Record<string, string> = {
+  EVENT_FULL: 'Etkinlik dolu, yer kalmadı.',
+  ALREADY_RESERVED: 'Bu etkinlik için zaten aktif bir rezervasyonun var.',
+  EVENT_PAST: 'Etkinlik tarihi geçmiş.',
+  COMPANY_MEMBERSHIP_REQUIRED: 'Bu kurumsal etkinlik için aktif şirket üyeliği gerekli.',
+  OTHER_COMPANY: 'Bu kurumsal etkinlik için aktif şirket üyeliği gerekli.',
+  PACKAGE_REQUIRED: 'Lütfen bir paket seç.',
+};
+
+// Sunucu hata cevabındaki `code` alanına göre (mesaj metnine göre değil) kullanıcı mesajı seçilir.
+function friendlyError(err: unknown, t: TFunction): string {
+  const { status, code, message, traceId } = apiError(err);
+  if (code && ERROR_TEXT[code]) return t(ERROR_TEXT[code]);
+  if (status === 404) return t('Seçilen paket bulunamadı, tekrar dene.');
+  if (status === 500 && traceId) return t('Beklenmeyen bir hata oluştu (kod: {id}).', { id: traceId });
+  return message && message.length < 160 ? message : t('Rezervasyon tamamlanamadı. Lütfen tekrar dene.');
 }
 
 export function EventDetailPage() {
@@ -102,12 +109,7 @@ export function EventDetailPage() {
       await queryClient.invalidateQueries({ queryKey: ['reservations'] });
       await queryClient.invalidateQueries({ queryKey: ['event', id] });
     },
-    onError: (err: unknown) => {
-      const resp = (err as { response?: { data?: unknown } })?.response;
-      const data = resp?.data;
-      const raw = typeof data === 'string' ? data : (data as { message?: string })?.message;
-      setErrorMessage(friendlyError(raw ?? (err as Error)?.message, t));
-    },
+    onError: (err: unknown) => setErrorMessage(friendlyError(err, t)),
   });
 
   const remaining = event?.remainingCapacity ?? (event ? event.capacity - (event.reservedCount ?? 0) : 0);
@@ -260,7 +262,7 @@ export function EventDetailPage() {
             type="button"
             onClick={() => setByCar((v) => !v)}
             className={`w-full rounded-[16px] border p-4 text-left transition ${
-              byCar ? 'border-[var(--ikincil)] bg-[rgba(122,139,118,0.12)]' : 'border-[var(--kenar)] bg-[var(--kart)]'
+              byCar ? 'border-[var(--ikincil)] bg-[var(--ikincil)]/12' : 'border-[var(--kenar)] bg-[var(--kart)]'
             }`}
           >
             <div className="flex items-start gap-3">
@@ -273,7 +275,7 @@ export function EventDetailPage() {
                 <p className="mt-0.5 text-xs text-[var(--altmetin)]">{t('(en az {n} katılımcı almalısınız)', { n: MIN_CARPOOL_PLEDGE })}</p>
               </div>
               <span className={`mt-1 flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition ${byCar ? 'bg-[var(--ikincil)]' : 'bg-[var(--kenar)]'}`}>
-                <span className={`block h-5 w-5 rounded-full bg-white shadow transition ${byCar ? 'translate-x-4' : ''}`} />
+                <span className={`motion-slide block h-5 w-5 rounded-full bg-white shadow transition ${byCar ? 'translate-x-4' : ''}`} />
               </span>
             </div>
           </button>
@@ -286,7 +288,7 @@ export function EventDetailPage() {
                 type="button"
                 onClick={() => setSelectedPackageId(pkg.id)}
                 className={`w-full rounded-[16px] border p-4 text-left transition ${
-                  active ? 'border-[var(--ana)] bg-[rgba(217,108,74,0.06)]' : 'border-[var(--kenar)] bg-[var(--kart)]'
+                  active ? 'border-[var(--ana)] bg-[var(--ana)]/6' : 'border-[var(--kenar)] bg-[var(--kart)]'
                 }`}
               >
                 <div className="flex items-start justify-between gap-4">
@@ -329,7 +331,7 @@ export function EventDetailPage() {
       {result ? (
         <section
           className={`rounded-[16px] border p-4 ${
-            result.paymentRequired ? 'border-[var(--ana)] bg-[rgba(217,108,74,0.06)]' : 'border-[var(--ikincil)] bg-[rgba(122,139,118,0.08)]'
+            result.paymentRequired ? 'border-[var(--ana)] bg-[var(--ana)]/6' : 'border-[var(--ikincil)] bg-[var(--ikincil)]/8'
           }`}
         >
           <strong className="text-sm font-semibold text-[var(--baslik)]">

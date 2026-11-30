@@ -405,6 +405,10 @@ export type RideRequestScope = 'driver' | 'passenger';
 export interface RideRequestResponse {
   id: number;
   routeOfferId: number;
+  /** Yolcu biniş onayı verdi mi (sunucu belirler). */
+  passengerBoarded?: boolean;
+  /** Rotada aktif yolculuk varsa ID'si — canlı konum kanalı için (sunucu belirler). */
+  activeTripId?: number | null;
   routeContext: 'INDIVIDUAL' | 'COMPANY';
   routeDepartureTime?: string;
   companyName?: string | null;

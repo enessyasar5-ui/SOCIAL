@@ -1,5 +1,10 @@
 package com.startup.social.service;
 
+import com.startup.social.exception.BadRequestException;
+import com.startup.social.exception.NotFoundException;
+import com.startup.social.exception.ForbiddenException;
+import com.startup.social.exception.ConflictException;
+
 import com.startup.social.dto.DriverApplicationRequestDTO;
 import com.startup.social.dto.DriverCommuteLocationRequestDTO;
 import com.startup.social.dto.DriverPointRedemptionRequestDTO;
@@ -41,6 +46,10 @@ public class DriverService {
                     profile.setUser(user);
                     return profile;
                 });
+        if (request.getPlateNumber() != null
+                && vehicleProfileRepository.plateTakenByOther(request.getPlateNumber().trim(), driverProfile.getId())) {
+            throw new ConflictException("PLATE_IN_USE", "Bu plaka baska bir surucunun aracinda kayitli");
+        }
 
         driverProfile.setLicenseNumber(request.getLicenseNumber());
         driverProfile.setCompanyOnly(request.isCompanyOnly());
@@ -84,7 +93,7 @@ public class DriverService {
     @Transactional
     public DriverProfileResponseDTO updateStatus(Long id, DriverApplicationStatus status) {
         DriverProfile profile = driverProfileRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Driver profile not found with id: " + id));
+                .orElseThrow(() -> new NotFoundException("Driver profile not found with id: " + id));
         profile.setStatus(status);
         profile.setUpdatedAt(LocalDateTime.now());
         profile.setApprovalNotes(status == DriverApplicationStatus.APPROVED
@@ -101,7 +110,7 @@ public class DriverService {
     @Transactional
     public DriverProfileResponseDTO updateCommuteLocations(User user, DriverCommuteLocationRequestDTO request) {
         DriverProfile profile = driverProfileRepository.findByUserId(user.getId())
-                .orElseThrow(() -> new IllegalStateException("Driver profile is required before setting commute locations"));
+                .orElseThrow(() -> new ForbiddenException("DRIVER_PROFILE_REQUIRED", "Driver profile is required before setting commute locations"));
 
         if (request.getHomeLatitude() != null && request.getHomeLongitude() != null) {
             validateCoordinate(request.getHomeLatitude(), request.getHomeLongitude(), "home");
@@ -167,7 +176,7 @@ public class DriverService {
 
     private void validateCoordinate(double latitude, double longitude, String label) {
         if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
-            throw new IllegalArgumentException("Invalid " + label + " coordinate");
+            throw new BadRequestException("Invalid " + label + " coordinate");
         }
     }
 

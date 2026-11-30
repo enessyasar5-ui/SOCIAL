@@ -1,10 +1,26 @@
 package com.startup.social.dto;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
+
 public class PassengerIntentRequestDTO {
 
+    @NotNull
+    @DecimalMin("-90")
+    @DecimalMax("90")
     private Double pickupLatitude;
+    @NotNull
+    @DecimalMin("-180")
+    @DecimalMax("180")
     private Double pickupLongitude;
+    @NotNull
+    @DecimalMin("-90")
+    @DecimalMax("90")
     private Double dropoffLatitude;
+    @NotNull
+    @DecimalMin("-180")
+    @DecimalMax("180")
     private Double dropoffLongitude;
     private String context; // "INDIVIDUAL" | "COMPANY"
 

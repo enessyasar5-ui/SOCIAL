@@ -8,6 +8,7 @@ import { useT } from '../lib/i18n';
 import type { AppMode, ProfileResponse } from '../types/api';
 import { SettingRow } from '../components/setting-row';
 import { StatCard } from '../components/stat-card';
+import { SegmentedControl } from '../components/segmented-control';
 
 interface ShellContext {
   profile: ProfileResponse;
@@ -50,7 +51,7 @@ export function ProfilePage() {
     },
   });
 
-  const stats = useMemo(() => {
+  const stats = useMemo<{ label: string; value: string; accent?: 'puan' | 'ana' | 'ikincil' }[]>(() => {
     const reservations = reservationsQuery.data ?? [];
     // Aktif rezervasyon = iptal/red/süresi dolmamış, hâlâ geçerli statüler. (Her iki modda gerçek.)
     const activeReservationStatuses = ['PENDING', 'APPROVED', 'AWAITING_PAYMENT', 'CONFIRMED'];
@@ -127,28 +128,15 @@ export function ProfilePage() {
             <span className="text-sm font-medium text-[var(--baslik)]">{t('Mod Secimi')}</span>
             {mode === 'corporate' ? <span className="text-xs text-[var(--altmetin)]">{t('Sirket')}</span> : null}
           </div>
-          <div className="flex rounded-[14px] border border-[var(--kenar)] p-1">
-            <button
-              type="button"
-              className={`h-10 flex-1 rounded-[12px] text-sm font-medium ${
-                mode === 'individual' ? 'bg-[var(--ana)] text-[var(--ana-yazi)]' : 'text-[var(--altmetin)]'
-              }`}
-              onClick={() => handleModeChange('individual')}
-              disabled={modeMutation.isPending}
-            >
-              {t('Bireysel')}
-            </button>
-            <button
-              type="button"
-              className={`h-10 flex-1 rounded-[12px] text-sm font-medium ${
-                mode === 'corporate' ? 'bg-[var(--ana)] text-[var(--ana-yazi)]' : 'text-[var(--altmetin)]'
-              }`}
-              onClick={() => handleModeChange('corporate')}
-              disabled={modeMutation.isPending}
-            >
-              {t('Sirket')}
-            </button>
-          </div>
+          <SegmentedControl<AppMode>
+            options={[
+              { value: 'individual', label: t('Bireysel') },
+              { value: 'corporate', label: t('Sirket') },
+            ]}
+            value={mode}
+            onChange={handleModeChange}
+            disabled={modeMutation.isPending}
+          />
         </div>
       </section>
 
@@ -183,20 +171,15 @@ export function ProfilePage() {
           label={t('Dil')}
           description={language === 'TR' ? t('Turkce') : t('Ingilizce')}
           control={
-            <div className="flex rounded-[12px] border border-[var(--kenar)] p-1">
-              {(['TR', 'EN'] as const).map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  className={`h-8 rounded-[10px] px-3 text-xs font-medium ${
-                    language === item ? 'bg-[var(--ana)] text-[var(--ana-yazi)]' : 'text-[var(--altmetin)]'
-                  }`}
-                  onClick={() => setLanguage(item)}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              size="sm"
+              options={[
+                { value: 'TR', label: 'TR' },
+                { value: 'EN', label: 'EN' },
+              ]}
+              value={language}
+              onChange={setLanguage}
+            />
           }
         />
 

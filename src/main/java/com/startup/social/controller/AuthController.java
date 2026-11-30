@@ -1,5 +1,7 @@
 package com.startup.social.controller;
 
+import com.startup.social.exception.ConflictException;
+
 import com.startup.social.dto.AuthLoginRequestDTO;
 import com.startup.social.dto.AuthRegisterRequestDTO;
 import com.startup.social.entity.CompanyMembership;
@@ -8,14 +10,18 @@ import com.startup.social.entity.User;
 import com.startup.social.repository.CompanyMembershipRepository;
 import com.startup.social.repository.CompanyRepository;
 import com.startup.social.repository.UserRepository;
+import com.startup.social.security.ClientIpResolver;
 import com.startup.social.security.JwtUtil;
 import com.startup.social.security.LoginRateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -29,30 +35,40 @@ public class AuthController {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final LoginRateLimiter loginRateLimiter;
+    private final ClientIpResolver clientIpResolver;
+    private final int ipMaxFailures;
+    private final int pairMaxFailures;
 
     public AuthController(UserRepository userRepository,
-                          CompanyRepository companyRepository,
-                          CompanyMembershipRepository companyMembershipRepository,
                           PasswordEncoder passwordEncoder,
                           JwtUtil jwtUtil,
-                          LoginRateLimiter loginRateLimiter) {
-        this.userRepository = userRepository;
+                          CompanyRepository companyRepository,
+                          CompanyMembershipRepository companyMembershipRepository,
+                          LoginRateLimiter loginRateLimiter,
+                          ClientIpResolver clientIpResolver,
+                          @Value("${app.security.login.ip-max-failures:50}") int ipMaxFailures,
+                          @Value("${app.security.login.pair-max-failures:10}") int pairMaxFailures) {
+        this.ipMaxFailures = Math.max(1, ipMaxFailures);
+        this.pairMaxFailures = Math.max(1, pairMaxFailures);
         this.companyRepository = companyRepository;
         this.companyMembershipRepository = companyMembershipRepository;
+        this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
         this.loginRateLimiter = loginRateLimiter;
+        this.clientIpResolver = clientIpResolver;
     }
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody AuthRegisterRequestDTO request) {
-        if (userRepository.findByEmail(request.getEmail()).isPresent()) {
-            return ResponseEntity.badRequest().body("Email already in use");
+    public ResponseEntity<?> register(@RequestBody @Valid AuthRegisterRequestDTO request) {
+        String email = normalizeEmail(request.getEmail());
+        if (userRepository.findByEmail(email).isPresent()) {
+            throw new ConflictException("EMAIL_IN_USE", "Email already in use");
         }
         User user = new User();
-        user.setFullName(request.getFullName());
-        user.setPhone(request.getPhone());
-        user.setEmail(request.getEmail());
+        user.setFullName(request.getFullName().trim());
+        user.setPhone(request.getPhone().trim());
+        user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole("USER");
         user.setActiveContext(ContextType.INDIVIDUAL);
@@ -74,38 +90,41 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody AuthLoginRequestDTO request,
+    public ResponseEntity<?> login(@RequestBody @Valid AuthLoginRequestDTO request,
                                    HttpServletRequest httpRequest) {
-        String clientKey = clientIp(httpRequest);
+        String email = normalizeEmail(request.getEmail());
+        String clientIp = clientIpResolver.resolve(httpRequest);
+        String ipKey = "ip:" + clientIp;
+        String pairKey = "pair:" + clientIp + "|" + email;
 
-        // Kaba-kuvvet korumasi: cok fazla basarisiz denemeden sonra bu IP gecici bloklu.
-        if (loginRateLimiter.isBlocked(clientKey)) {
+        // Kaba-kuvvet korumasi saldirganin kendisine uygulanir, hesaba degil:
+        //  - IP basina genis sinir (password spraying),
+        //  - IP + e-posta cifti basina dar sinir.
+        // Hesap basina kilit YOK: aksi halde biri kurbanin e-postasiyla bilerek yanlis deneyip
+        // kurbani kendi hesabindan kilitleyebilirdi.
+        if (loginRateLimiter.isBlocked(ipKey, ipMaxFailures) || loginRateLimiter.isBlocked(pairKey, pairMaxFailures)) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .body(Map.of("message", "Cok fazla basarisiz deneme. Lutfen biraz sonra tekrar deneyin."));
         }
 
-        String email = request.getEmail();
-        String password = request.getPassword();
         Optional<User> userOpt = userRepository.findByEmail(email);
 
         // Kullanici yok VEYA sifre yanlis ayni yanit: e-postanin kayitli olup olmadigini sizdirmayiz.
-        if (userOpt.isEmpty() || !passwordEncoder.matches(password, userOpt.get().getPassword())) {
-            loginRateLimiter.recordFailure(clientKey);
+        if (userOpt.isEmpty() || !passwordEncoder.matches(request.getPassword(), userOpt.get().getPassword())) {
+            loginRateLimiter.recordFailure(ipKey);
+            loginRateLimiter.recordFailure(pairKey);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "E-posta veya sifre hatali."));
         }
 
-        loginRateLimiter.reset(clientKey);
-        String token = jwtUtil.generateToken(email);
+        // Yalnizca ciftin sayaci sifirlanir. IP sayaci SIFIRLANMAZ: tek gecerli hesabi olan saldirgan
+        // arada kendi hesabina girerek IP sinirini atlatamasin.
+        loginRateLimiter.reset(pairKey);
+        String token = jwtUtil.generateToken(userOpt.get().getEmail());
         return ResponseEntity.ok(Map.of("token", token));
     }
 
-    /** Ters proxy (Caddy/Nginx) arkasindaysak gercek istemci IP'si X-Forwarded-For'da olur. */
-    private String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
+    private static String normalizeEmail(String email) {
+        return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
     }
 }

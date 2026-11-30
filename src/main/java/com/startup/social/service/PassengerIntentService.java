@@ -1,5 +1,10 @@
 package com.startup.social.service;
 
+import com.startup.social.exception.BadRequestException;
+import com.startup.social.exception.NotFoundException;
+import com.startup.social.exception.ForbiddenException;
+import com.startup.social.exception.ConflictException;
+
 import com.startup.social.dto.PassengerIntentNotificationDTO;
 import com.startup.social.dto.PassengerIntentRequestDTO;
 import com.startup.social.dto.PassengerIntentResponseDTO;
@@ -35,15 +40,18 @@ public class PassengerIntentService {
     private final TripSessionRepository tripSessionRepository;
     private final SimpMessagingTemplate messagingTemplate;
     private final ObjectMapper objectMapper;
+    private final IntentNotificationScope notificationScope;
 
     public PassengerIntentService(PassengerIntentRepository intentRepository,
                                   TripSessionRepository tripSessionRepository,
                                   SimpMessagingTemplate messagingTemplate,
-                                  ObjectMapper objectMapper) {
+                                  ObjectMapper objectMapper,
+                                  IntentNotificationScope notificationScope) {
         this.intentRepository = intentRepository;
         this.tripSessionRepository = tripSessionRepository;
         this.messagingTemplate = messagingTemplate;
         this.objectMapper = objectMapper;
+        this.notificationScope = notificationScope;
     }
 
     /**
@@ -54,7 +62,7 @@ public class PassengerIntentService {
     public PassengerIntentResponseDTO createIntent(User passenger, PassengerIntentRequestDTO req) {
         if (req.getPickupLatitude() == null || req.getPickupLongitude() == null
                 || req.getDropoffLatitude() == null || req.getDropoffLongitude() == null) {
-            throw new IllegalArgumentException("Biniş ve iniş koordinatları zorunludur");
+            throw new BadRequestException("Biniş ve iniş koordinatları zorunludur");
         }
 
         // Mevcut açık niyeti iptal et (yolcu başına tek aktif niyet)
@@ -99,9 +107,9 @@ public class PassengerIntentService {
     @Transactional
     public void cancelIntent(User passenger, Long intentId) {
         PassengerIntent intent = intentRepository.findById(intentId)
-                .orElseThrow(() -> new IllegalArgumentException("Niyet bulunamadı: " + intentId));
+                .orElseThrow(() -> new NotFoundException("Niyet bulunamadı: " + intentId));
         if (!intent.getPassenger().getId().equals(passenger.getId())) {
-            throw new IllegalStateException("Bu niyet size ait değil");
+            throw new ForbiddenException("Bu niyet size ait değil");
         }
         intent.setStatus(PassengerIntentStatus.CANCELLED);
         intentRepository.save(intent);
@@ -116,17 +124,17 @@ public class PassengerIntentService {
     @Transactional(readOnly = true)
     public AcceptancePlan planDriverAcceptance(User driver, Long intentId) {
         PassengerIntent intent = intentRepository.findById(intentId)
-                .orElseThrow(() -> new IllegalArgumentException("Niyet bulunamadı: " + intentId));
+                .orElseThrow(() -> new NotFoundException("Niyet bulunamadı: " + intentId));
         if (intent.getStatus() == PassengerIntentStatus.CANCELLED
                 || intent.getStatus() == PassengerIntentStatus.EXPIRED) {
-            throw new IllegalStateException("Bu niyet artık aktif değil");
+            throw new ConflictException("Bu niyet artık aktif değil");
         }
         TripSession active = tripSessionRepository
                 .findFirstByDriver_IdAndStatusOrderByStartedAtDesc(driver.getId(), TripSessionStatus.STARTED)
-                .orElseThrow(() -> new IllegalStateException("Aktif sürüşünüz yok"));
+                .orElseThrow(() -> new ConflictException("NO_ACTIVE_TRIP", "Aktif sürüşünüz yok"));
         RouteOffer route = active.getRouteOffer();
         if (route == null) {
-            throw new IllegalStateException("Aktif rota bulunamadı");
+            throw new ConflictException("NO_ACTIVE_TRIP", "Aktif rota bulunamadı");
         }
         return new AcceptancePlan(
                 intent.getPassenger(), route.getId(),
@@ -164,7 +172,12 @@ public class PassengerIntentService {
                 .findAllByStatusAndContextAndExpiresAtAfter(
                         PassengerIntentStatus.OPEN, route.getContext(), LocalDateTime.now());
 
+        Optional<String> driverTopic = notificationScope.topicForRouteDriver(route);
+
         for (PassengerIntent intent : openIntents) {
+            // Kurumsal niyet yalnizca ayni sirketin sürücüsüyle eslesir
+            if (!notificationScope.passengerMayReach(intent.getPassenger(), intent.getContext(), route)) continue;
+
             IntentRouteMatch match = evaluateMatch(intent, route);
             if (!match.qualifies()) continue;
 
@@ -191,9 +204,7 @@ public class PassengerIntentService {
             notification.setRouteDestinationName(route.getDestinationStop() != null ? route.getDestinationStop().getName() : "");
             notification.setDistanceMeters(match.pickupDistanceMeters());
 
-            messagingTemplate.convertAndSend(
-                    "/topic/driver/" + route.getDriver().getId() + "/passenger-intents",
-                    notification);
+            driverTopic.ifPresent(topic -> messagingTemplate.convertAndSend(topic, notification));
         }
     }
 
@@ -235,7 +246,7 @@ public class PassengerIntentService {
         for (TripSession session : activeSessions) {
             RouteOffer route = session.getRouteOffer();
             if (route == null || route.getDriver() == null) continue;
-            if (route.getContext() != intent.getContext()) continue;
+            if (!notificationScope.passengerMayReach(passenger, intent.getContext(), route)) continue;
 
             IntentRouteMatch match = evaluateMatch(intent, route);
             if (!match.qualifies()) continue;
@@ -253,9 +264,8 @@ public class PassengerIntentService {
             notification.setRouteDestinationName(route.getDestinationStop() != null ? route.getDestinationStop().getName() : "");
             notification.setDistanceMeters(match.pickupDistanceMeters());
 
-            messagingTemplate.convertAndSend(
-                    "/topic/driver/" + route.getDriver().getId() + "/passenger-intents",
-                    notification);
+            notificationScope.topicForRouteDriver(route)
+                    .ifPresent(topic -> messagingTemplate.convertAndSend(topic, notification));
         }
     }
 

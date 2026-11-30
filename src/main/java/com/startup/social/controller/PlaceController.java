@@ -1,5 +1,8 @@
 package com.startup.social.controller;
 
+import com.startup.social.exception.BadRequestException;
+import com.startup.social.exception.NotFoundException;
+
 import com.startup.social.dto.PlaceDTO;
 import com.startup.social.dto.PlaceSuggestionDTO;
 import com.startup.social.service.GooglePlacesService;
@@ -39,7 +42,7 @@ public class PlaceController {
             return ResponseEntity.ok(List.of()); // 1 harfle Google'a gitmeye değmez
         }
         if (trimmed.length() > MAX_QUERY_LENGTH) {
-            throw new IllegalStateException("Search text is too long");
+            throw new BadRequestException("Search text is too long");
         }
         return ResponseEntity.ok(placesService.autocomplete(trimmed, sessionToken, lat, lng));
     }
@@ -48,11 +51,11 @@ public class PlaceController {
     @GetMapping("/reverse")
     public ResponseEntity<PlaceDTO> reverse(@RequestParam double lat, @RequestParam double lng) {
         if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-            throw new IllegalStateException("Invalid coordinates");
+            throw new BadRequestException("Invalid coordinates");
         }
         return placesService.reverseGeocode(lat, lng)
                 .map(ResponseEntity::ok)
-                .orElseThrow(() -> new IllegalArgumentException("Address not found"));
+                .orElseThrow(() -> new NotFoundException("Address not found"));
     }
 
     @GetMapping("/{placeId}")
@@ -60,6 +63,6 @@ public class PlaceController {
                                              @RequestParam(required = false) String sessionToken) {
         return placesService.getPlace(placeId, sessionToken)
                 .map(ResponseEntity::ok)
-                .orElseThrow(() -> new IllegalArgumentException("Place not found"));
+                .orElseThrow(() -> new NotFoundException("Place not found"));
     }
 }

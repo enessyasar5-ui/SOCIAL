@@ -65,4 +65,5 @@ export const EVENTS_EN: Record<string, string> = {
   'Rezervasyon yapılıyor…': 'Making reservation…',
   'Rezerve et': 'Reserve',
   'Katılımı onayla': 'Confirm participation',
+  'Beklenmeyen bir hata oluştu (kod: {id}).': 'An unexpected error occurred (code: {id}).',
 };

@@ -86,6 +86,10 @@ public class RideRequest {
     @Column(updatable = false)
     private LocalDateTime createdAt;
 
+    /** Yolcu "bindim" onayini verdigi an. Puan yalnizca bu onay varsa verilir. */
+    @Column
+    private LocalDateTime passengerBoardedAt;
+
     @PrePersist
     private void onCreate() {
         if (createdAt == null) {

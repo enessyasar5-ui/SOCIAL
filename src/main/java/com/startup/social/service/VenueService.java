@@ -1,5 +1,7 @@
 package com.startup.social.service;
 
+import com.startup.social.exception.NotFoundException;
+
 import com.startup.social.dto.VenueCreateRequestDTO;
 import com.startup.social.dto.VenueResponseDTO;
 import com.startup.social.entity.Venue;
@@ -33,7 +35,7 @@ public class VenueService {
     @Transactional(readOnly = true)
     public VenueResponseDTO findById(Long id) {
         Venue venue = venueRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Venue not found with id: " + id));
+                .orElseThrow(() -> new NotFoundException("Venue not found with id: " + id));
         return convertToDTO(venue);
     }
 

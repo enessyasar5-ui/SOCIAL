@@ -1,5 +1,11 @@
 package com.startup.social.service;
 
+import com.startup.social.exception.BadRequestException;
+import com.startup.social.exception.NotFoundException;
+import com.startup.social.exception.ForbiddenException;
+import com.startup.social.exception.UnauthorizedException;
+import com.startup.social.exception.EnumParam;
+
 import com.startup.social.dto.DriverCommuteLocationRequestDTO;
 import com.startup.social.dto.MeResponseDTO;
 import com.startup.social.entity.CompanyMembership;
@@ -46,11 +52,11 @@ public class UserService {
         if (authentication == null
                 || authentication.getName() == null
                 || "anonymousUser".equalsIgnoreCase(authentication.getName())) {
-            throw new IllegalArgumentException("Authenticated user not found");
+            throw new UnauthorizedException("Authenticated user not found");
         }
 
         return userRepository.findDetailedByEmail(authentication.getName())
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
     }
 
     @Transactional(readOnly = true)
@@ -61,11 +67,11 @@ public class UserService {
     @Transactional
     public MeResponseDTO updateContext(String activeContext) {
         User user = getCurrentUser();
-        ContextType contextType = ContextType.valueOf(activeContext.toUpperCase(Locale.ROOT));
+        ContextType contextType = EnumParam.parse(ContextType.class, activeContext, "activeContext");
 
         if (contextType == ContextType.COMPANY
                 && !companyMembershipRepository.existsByUserIdAndActiveTrue(user.getId())) {
-            throw new IllegalStateException("Company mode requires an active company membership");
+            throw new ForbiddenException("COMPANY_MEMBERSHIP_REQUIRED", "Company mode requires an active company membership");
         }
 
         user.setActiveContext(contextType);
@@ -104,7 +110,7 @@ public class UserService {
 
     private void validateCoordinate(double latitude, double longitude, String label) {
         if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
-            throw new IllegalArgumentException("Invalid " + label + " coordinate");
+            throw new BadRequestException("Invalid " + label + " coordinate");
         }
     }
 

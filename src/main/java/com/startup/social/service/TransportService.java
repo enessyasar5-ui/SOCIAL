@@ -1,5 +1,11 @@
 package com.startup.social.service;
 
+import com.startup.social.exception.BadRequestException;
+import com.startup.social.exception.NotFoundException;
+import com.startup.social.exception.ForbiddenException;
+import com.startup.social.exception.ConflictException;
+import com.startup.social.exception.EnumParam;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -45,8 +51,6 @@ import com.startup.social.repository.VirtualStopRepository;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
@@ -154,19 +158,19 @@ public class TransportService {
     @Transactional
     public VirtualStopResponseDTO createStopSuggestion(User user, StopSuggestionRequestDTO request) {
         if (request.getLatitude() == null || request.getLongitude() == null) {
-            throw new IllegalArgumentException("Latitude and longitude are required");
+            throw new BadRequestException("Latitude and longitude are required");
         }
 
         RouteOffer targetRoute = null;
         if (request.getRouteOfferId() != null) {
             RouteOffer routeOffer = routeOfferRepository.findById(request.getRouteOfferId())
-                    .orElseThrow(() -> new IllegalArgumentException("Route offer not found with id: " + request.getRouteOfferId()));
+                    .orElseThrow(() -> new NotFoundException("Route offer not found with id: " + request.getRouteOfferId()));
             if (routeOffer.getContext() == ContextType.COMPANY) {
                 CompanyMembership activeMembership = companyMembershipRepository.findFirstByUserIdAndActiveTrue(user.getId())
-                        .orElseThrow(() -> new IllegalStateException("Company rides require an active company membership"));
+                        .orElseThrow(() -> new ForbiddenException("COMPANY_MEMBERSHIP_REQUIRED", "Company rides require an active company membership"));
                 if (routeOffer.getCompany() == null
                         || !routeOffer.getCompany().getId().equals(activeMembership.getCompany().getId())) {
-                    throw new IllegalStateException("This company ride belongs to a different company");
+                    throw new ForbiddenException("OTHER_COMPANY", "This company ride belongs to a different company");
                 }
             }
             targetRoute = routeOffer;
@@ -205,6 +209,11 @@ public class TransportService {
                                                      double lng) {
         List<TripSession> activeSessions = tripSessionRepository
                 .findAllByStatusOrderByStartedAtDesc(TripSessionStatus.STARTED);
+        ContextType passengerContext = passenger.getActiveContext() == null
+                ? ContextType.INDIVIDUAL
+                : passenger.getActiveContext();
+        Optional<CompanyMembership> membership =
+                companyMembershipRepository.findFirstByUserIdAndActiveTrue(passenger.getId());
 
         for (TripSession session : activeSessions) {
             RouteOffer route = session.getRouteOffer();
@@ -212,6 +221,10 @@ public class TransportService {
 
             // If passenger specified a route, only notify that driver
             if (targetRoute != null && !route.getId().equals(targetRoute.getId())) continue;
+
+            // Baglam + sirket kapsami: kurumsal yolcu yalnizca kendi sirketinin sürücüsüne ulasir
+            if (route.getContext() != passengerContext
+                    || !routeVisibleToPassenger(route, passengerContext, membership)) continue;
 
             int distanceMeters = nearestDistanceToRoute(lat, lng, route);
             if (distanceMeters > PASSENGER_INTENT_NOTIFY_RADIUS_METERS) continue;
@@ -228,10 +241,11 @@ public class TransportService {
             notification.setRouteDestinationName(route.getDestinationStop() != null ? route.getDestinationStop().getName() : "");
             notification.setDistanceMeters(distanceMeters);
 
-            messagingTemplate.convertAndSend(
-                    "/topic/driver/" + route.getDriver().getId() + "/passenger-intents",
-                    notification
-            );
+            driverProfileRepository.findByUserId(route.getDriver().getId())
+                    .ifPresent(profile -> messagingTemplate.convertAndSend(
+                            IntentNotificationScope.driverIntentTopic(profile.getId()),
+                            notification
+                    ));
         }
     }
 
@@ -283,6 +297,7 @@ public class TransportService {
                     return !route.isCompanyOnly();
                 })
                 .collect(Collectors.toList());
+        scopedRoutes = onlyApprovedDrivers(scopedRoutes);
 
         List<Long> routeIds = scopedRoutes.stream().map(RouteOffer::getId).collect(Collectors.toList());
         var activeTripsByRouteId = routeIds.isEmpty() ? java.util.Map.<Long, TripSession>of() : tripSessionRepository
@@ -331,8 +346,14 @@ public class TransportService {
                 request.getDestinationLongitude()
         );
 
-        return tripSessionRepository.findAllByStatusOrderByStartedAtDesc(TripSessionStatus.STARTED)
+        List<TripSession> activeSessions = tripSessionRepository.findAllByStatusOrderByStartedAtDesc(TripSessionStatus.STARTED);
+        java.util.Set<Long> approvedDriverIds = approvedDriverUserIds(activeSessions.stream()
+                .map(tripSession -> tripSession.getRouteOffer().getDriver().getId())
+                .collect(Collectors.toSet()));
+
+        return activeSessions
                 .stream()
+                .filter(tripSession -> approvedDriverIds.contains(tripSession.getRouteOffer().getDriver().getId()))
                 .filter(tripSession -> tripSession.getRouteOffer().getContext() == context)
                 .filter(tripSession -> !tripSession.getRouteOffer().getDriver().getId().equals(user.getId()))
                 .filter(tripSession -> routeVisibleToPassenger(tripSession.getRouteOffer(), context, membership))
@@ -387,10 +408,10 @@ public class TransportService {
         requireApprovedDriver(user);
 
         RouteOffer routeOffer = routeOfferRepository.findById(routeOfferId)
-                .orElseThrow(() -> new IllegalArgumentException("Route offer not found with id: " + routeOfferId));
+                .orElseThrow(() -> new NotFoundException("Route offer not found with id: " + routeOfferId));
 
         if (!routeOffer.getDriver().getId().equals(user.getId())) {
-            throw new IllegalStateException("Only the route driver can start this trip");
+            throw new ForbiddenException("Only the route driver can start this trip");
         }
         ensureRouteGeometry(routeOffer);
 
@@ -398,14 +419,14 @@ public class TransportService {
                 .findFirstByRouteOffer_IdAndStatusOrderByStartedAtDesc(routeOfferId, TripSessionStatus.STARTED);
         if (existingRouteTrip.isPresent()) {
             if (!existingRouteTrip.get().getDriver().getId().equals(user.getId())) {
-                throw new IllegalStateException("This route is already started by another driver session");
+                throw new ConflictException("This route is already started by another driver session");
             }
             return toTripSessionResponse(existingRouteTrip.get());
         }
 
         tripSessionRepository.findFirstByDriver_IdAndStatusOrderByStartedAtDesc(user.getId(), TripSessionStatus.STARTED)
                 .ifPresent(activeTrip -> {
-                    throw new IllegalStateException("Driver already has an active trip");
+                    throw new ConflictException("TRIP_ALREADY_ACTIVE", "Driver already has an active trip");
                 });
 
         TripSession tripSession = new TripSession();
@@ -426,14 +447,14 @@ public class TransportService {
         requireApprovedDriver(user);
 
         if (availableSeats < 1 || availableSeats > 6) {
-            throw new IllegalArgumentException("Available seats must be between 1 and 6");
+            throw new BadRequestException("Available seats must be between 1 and 6");
         }
 
         RouteOffer routeOffer = routeOfferRepository.findById(routeOfferId)
-                .orElseThrow(() -> new IllegalArgumentException("Route offer not found with id: " + routeOfferId));
+                .orElseThrow(() -> new NotFoundException("Route offer not found with id: " + routeOfferId));
 
         if (!routeOffer.getDriver().getId().equals(user.getId())) {
-            throw new IllegalStateException("Only the route driver can update available seats");
+            throw new ForbiddenException("Only the route driver can update available seats");
         }
 
         int reservedSeats = rideRequestRepository.findAllByRouteOfferId(routeOffer.getId()).stream()
@@ -442,7 +463,7 @@ public class TransportService {
                 .sum();
 
         if (availableSeats < reservedSeats) {
-            throw new IllegalStateException("Available seats cannot be lower than pending and approved requests");
+            throw new ConflictException("Available seats cannot be lower than pending and approved requests");
         }
 
         routeOffer.setAvailableSeats(availableSeats);
@@ -456,18 +477,18 @@ public class TransportService {
     @Transactional
     public TripSessionResponseDTO endTrip(User user, Long routeOfferId) {
         RouteOffer routeOffer = routeOfferRepository.findById(routeOfferId)
-                .orElseThrow(() -> new IllegalArgumentException("Route offer not found with id: " + routeOfferId));
+                .orElseThrow(() -> new NotFoundException("Route offer not found with id: " + routeOfferId));
 
         if (!routeOffer.getDriver().getId().equals(user.getId())) {
-            throw new IllegalStateException("Only the route driver can end this trip");
+            throw new ForbiddenException("Only the route driver can end this trip");
         }
 
         TripSession activeTrip = tripSessionRepository
                 .findFirstByRouteOffer_IdAndStatusOrderByStartedAtDesc(routeOfferId, TripSessionStatus.STARTED)
-                .orElseThrow(() -> new IllegalStateException("No active trip exists for this route"));
+                .orElseThrow(() -> new ConflictException("NO_ACTIVE_TRIP", "No active trip exists for this route"));
 
         if (!activeTrip.getDriver().getId().equals(user.getId())) {
-            throw new IllegalStateException("Only the route driver can end this trip");
+            throw new ForbiddenException("Only the route driver can end this trip");
         }
 
         activeTrip.setStatus(TripSessionStatus.ENDED);
@@ -606,6 +627,9 @@ public class TransportService {
                         originStop.getId(),
                         destinationStop.getId()
                 )
+                // Etkinlige bagli rota ile normal rota (ayni duraklar) birbirinin uzerine yazilmasin.
+                .filter(existing -> java.util.Objects.equals(
+                        existing.getEvent() == null ? null : existing.getEvent().getId(), request.getEventId()))
                 .orElseGet(RouteOffer::new);
 
         routeOffer.setDriver(user);
@@ -624,7 +648,7 @@ public class TransportService {
                     .stream()
                     .filter(candidate -> candidate.candidateKey().equals(request.getSelectedCandidateKey()))
                     .findFirst()
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "CANDIDATE_EXPIRED"));
+                    .orElseThrow(() -> new ConflictException("CANDIDATE_EXPIRED", "Secilen rota adayi artik gecerli degil"));
             applyRouteCandidate(routeOffer, selectedCandidate);
         } else {
             applyRouteGeometry(routeOffer, routeGeometryService.computeRoute(originStop, destinationStop, List.of()));
@@ -636,13 +660,13 @@ public class TransportService {
 
         if (context == ContextType.COMPANY) {
             CompanyMembership companyMembership = membership
-                    .orElseThrow(() -> new IllegalStateException("Company routes require an active company membership"));
+                    .orElseThrow(() -> new ForbiddenException("COMPANY_MEMBERSHIP_REQUIRED", "Company routes require an active company membership"));
             routeOffer.setCompany(companyMembership.getCompany());
         }
 
         if (request.getEventId() != null) {
             Event event = eventRepository.findById(request.getEventId())
-                    .orElseThrow(() -> new IllegalArgumentException("Event not found with id: " + request.getEventId()));
+                    .orElseThrow(() -> new NotFoundException("Event not found with id: " + request.getEventId()));
             routeOffer.setEvent(event);
         }
 
@@ -653,25 +677,31 @@ public class TransportService {
 
     @Transactional
     public RideRequestResponseDTO createRideRequest(User user, RideRequestCreateRequestDTO request) {
-        RouteOffer routeOffer = routeOfferRepository.findById(request.getRouteOfferId())
-                .orElseThrow(() -> new IllegalArgumentException("Route offer not found with id: " + request.getRouteOfferId()));
+        // Kilitli okuma: koltuk sayimi ile talep kaydi arasinda baska talep araya giremez.
+        RouteOffer routeOffer = routeOfferRepository.findByIdForUpdate(request.getRouteOfferId())
+                .orElseThrow(() -> new NotFoundException("Route offer not found with id: " + request.getRouteOfferId()));
         int requestedSeats = normalizeRequestedSeats(request.getRequestedSeats());
 
         if (routeOffer.getDriver().getId().equals(user.getId())) {
-            throw new IllegalStateException("Driver cannot create a ride request for their own route");
+            throw new ConflictException("Driver cannot create a ride request for their own route");
+        }
+
+        // Askiya alinmis / reddedilmis sürücü yolcu alamaz.
+        if (approvedDriverUserIds(java.util.Set.of(routeOffer.getDriver().getId())).isEmpty()) {
+            throw new ConflictException("This driver is not currently accepting passengers");
         }
 
         TripSession activeTrip = tripSessionRepository.findFirstByRouteOffer_IdAndStatusOrderByStartedAtDesc(routeOffer.getId(), TripSessionStatus.STARTED)
-                .orElseThrow(() -> new IllegalStateException("Ride requests can only be created for active trips"));
+                .orElseThrow(() -> new ConflictException("TRIP_NOT_STARTED", "Ride requests can only be created for active trips"));
 
         Optional<CompanyMembership> membership = Optional.empty();
         if (routeOffer.getContext() == ContextType.COMPANY) {
             CompanyMembership activeMembership = companyMembershipRepository.findFirstByUserIdAndActiveTrue(user.getId())
-                    .orElseThrow(() -> new IllegalStateException("Company rides require an active company membership"));
+                    .orElseThrow(() -> new ForbiddenException("COMPANY_MEMBERSHIP_REQUIRED", "Company rides require an active company membership"));
 
             if (routeOffer.getCompany() == null
                     || !routeOffer.getCompany().getId().equals(activeMembership.getCompany().getId())) {
-                throw new IllegalStateException("This company ride belongs to a different company");
+                throw new ForbiddenException("OTHER_COMPANY", "This company ride belongs to a different company");
             }
             membership = Optional.of(activeMembership);
         }
@@ -682,13 +712,13 @@ public class TransportService {
                 .anyMatch(existing -> existing.getPassenger().getId().equals(user.getId())
                         && EnumSet.of(RideRequestStatus.PENDING, RideRequestStatus.APPROVED).contains(existing.getStatus()));
         if (hasActiveRequest) {
-            throw new IllegalStateException("You already have an active ride request for this route");
+            throw new ConflictException("ALREADY_REQUESTED", "You already have an active ride request for this route");
         }
 
         int reservedSeats = reservedSeatCount(routeOffer);
 
         if (reservedSeats + requestedSeats > routeOffer.getAvailableSeats()) {
-            throw new IllegalStateException("Not enough seats left on this route");
+            throw new ConflictException("NOT_ENOUGH_SEATS", "Not enough seats left on this route");
         }
 
         RouteMatchResponseDTO routeMatch = null;
@@ -699,7 +729,7 @@ public class TransportService {
             requireCompleteCoordinateRideRequest(request);
             routeMatch = computeRouteMatchForRequest(routeOffer, activeTrip, request, requestedSeats);
             if (!routeMatch.isRequestable()) {
-                throw new IllegalStateException("Ride request is not available for this route: " + routeMatch.getRejectionReason());
+                throw new ConflictException("Ride request is not available for this route: " + routeMatch.getRejectionReason());
             }
             selectedOriginStop = createMatchedVirtualStop(
                     user,
@@ -759,10 +789,34 @@ public class TransportService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Yolcu "bindim" onayi. Yalnizca talebin yolcusu, onayli talepte ve yolculuk aktifken verebilir.
+     * Puan bu onaya baglidir; boylece sürücü tek basina "tamamlandi" diyerek puan toplayamaz.
+     */
+    @Transactional
+    public RideRequestResponseDTO confirmBoarding(User user, Long rideRequestId) {
+        RideRequest rideRequest = rideRequestRepository.findById(rideRequestId)
+                .orElseThrow(() -> new NotFoundException("Ride request not found with id: " + rideRequestId));
+
+        if (!rideRequest.getPassenger().getId().equals(user.getId())) {
+            throw new ForbiddenException("Only the passenger can confirm boarding");
+        }
+        ensureCurrentStatus(rideRequest, RideRequestStatus.APPROVED, "Only approved ride requests can be boarded");
+        tripSessionRepository
+                .findFirstByRouteOffer_IdAndStatusOrderByStartedAtDesc(rideRequest.getRouteOffer().getId(), TripSessionStatus.STARTED)
+                .orElseThrow(() -> new ConflictException("NO_ACTIVE_TRIP", "Boarding can only be confirmed during an active trip"));
+
+        if (rideRequest.getPassengerBoardedAt() == null) {
+            rideRequest.setPassengerBoardedAt(LocalDateTime.now());
+            rideRequest = rideRequestRepository.save(rideRequest);
+        }
+        return toRideRequestResponse(rideRequest);
+    }
+
     @Transactional
     public RideRequestResponseDTO updateRideRequestStatus(User user, Long rideRequestId, RideRequestStatus nextStatus) {
         RideRequest rideRequest = rideRequestRepository.findById(rideRequestId)
-                .orElseThrow(() -> new IllegalArgumentException("Ride request not found with id: " + rideRequestId));
+                .orElseThrow(() -> new NotFoundException("Ride request not found with id: " + rideRequestId));
 
         RideRequestStatus previousStatus = rideRequest.getStatus();
         boolean isDriver = rideRequest.getRouteOffer().getDriver().getId().equals(user.getId());
@@ -771,31 +825,31 @@ public class TransportService {
         switch (nextStatus) {
             case APPROVED -> {
                 if (!isDriver) {
-                    throw new IllegalStateException("Only the route driver can approve ride requests");
+                    throw new ForbiddenException("Only the route driver can approve ride requests");
                 }
                 ensureCurrentStatus(rideRequest, RideRequestStatus.PENDING, "Only pending ride requests can be approved");
             }
             case COMPLETED -> {
                 if (!isDriver) {
-                    throw new IllegalStateException("Only the route driver can complete ride requests");
+                    throw new ForbiddenException("Only the route driver can complete ride requests");
                 }
                 ensureCurrentStatus(rideRequest, RideRequestStatus.APPROVED, "Only approved ride requests can be completed");
             }
             case REJECTED -> {
                 if (!isDriver) {
-                    throw new IllegalStateException("Only the route driver can reject ride requests");
+                    throw new ForbiddenException("Only the route driver can reject ride requests");
                 }
                 ensureCurrentStatus(rideRequest, RideRequestStatus.PENDING, "Only pending ride requests can be rejected");
             }
             case CANCELLED -> {
                 if (!isPassenger && !isDriver) {
-                    throw new IllegalStateException("Only the passenger or the driver can cancel this ride request");
+                    throw new ForbiddenException("Only the passenger or the driver can cancel this ride request");
                 }
                 if (rideRequest.getStatus() == RideRequestStatus.COMPLETED) {
-                    throw new IllegalStateException("Completed ride requests cannot be cancelled");
+                    throw new ConflictException("Completed ride requests cannot be cancelled");
                 }
             }
-            default -> throw new IllegalArgumentException("Unsupported ride request status: " + nextStatus);
+            default -> throw new BadRequestException("Unsupported ride request status: " + nextStatus);
         }
 
         rideRequest.setStatus(nextStatus);
@@ -836,10 +890,10 @@ public class TransportService {
         Subscription activeSubscription = subscriptionRepository
                 .findFirstByUserIdAndStatusOrderByEndDateDesc(user.getId(), "ACTIVE")
                 .filter(subscription -> subscription.getEndDate().isAfter(LocalDateTime.now()))
-                .orElseThrow(() -> new IllegalStateException("Active subscription is required for individual ride requests"));
+                .orElseThrow(() -> new ForbiddenException("SUBSCRIPTION_REQUIRED", "Active subscription is required for individual ride requests"));
 
         if (!"ACTIVE".equals(activeSubscription.getStatus())) {
-            throw new IllegalStateException("Active subscription is required for individual ride requests");
+            throw new ForbiddenException("SUBSCRIPTION_REQUIRED", "Active subscription is required for individual ride requests");
         }
     }
 
@@ -847,33 +901,33 @@ public class TransportService {
                                      RideRequestStatus expectedStatus,
                                      String message) {
         if (rideRequest.getStatus() != expectedStatus) {
-            throw new IllegalStateException(message);
+            throw new ConflictException(message);
         }
     }
 
     private DriverProfile requireApprovedDriver(User user) {
         DriverProfile driverProfile = driverProfileRepository.findByUserId(user.getId())
-                .orElseThrow(() -> new IllegalStateException("Approved driver profile is required to create a route"));
+                .orElseThrow(() -> new ForbiddenException("DRIVER_PROFILE_REQUIRED", "Approved driver profile is required to create a route"));
 
         if (driverProfile.getStatus() != DriverApplicationStatus.APPROVED) {
-            throw new IllegalStateException("Driver profile must be approved before publishing a route");
+            throw new ForbiddenException("DRIVER_NOT_APPROVED", "Driver profile must be approved before publishing a route");
         }
         return driverProfile;
     }
 
     private ContextType resolveContext(String rawContext) {
         if (rawContext == null || rawContext.isBlank()) {
-            throw new IllegalArgumentException("Route context is required");
+            throw new BadRequestException("Route context is required");
         }
-        return ContextType.valueOf(rawContext.toUpperCase(Locale.ROOT));
+        return EnumParam.parse(ContextType.class, rawContext, "context");
     }
 
     private VirtualStop findStop(Long stopId, String label) {
         if (stopId == null) {
-            throw new IllegalArgumentException("Selected " + label + " stop is required");
+            throw new BadRequestException("Selected " + label + " stop is required");
         }
         return virtualStopRepository.findById(stopId)
-                .orElseThrow(() -> new IllegalArgumentException(capitalize(label) + " stop not found"));
+                .orElseThrow(() -> new NotFoundException(capitalize(label) + " stop not found"));
     }
 
     private VirtualStop resolveRouteStop(User user,
@@ -920,7 +974,7 @@ public class TransportService {
         stop.setEvent(null);
         if (context == ContextType.COMPANY) {
             CompanyMembership companyMembership = membership
-                    .orElseThrow(() -> new IllegalStateException("Company routes require an active company membership"));
+                    .orElseThrow(() -> new ForbiddenException("COMPANY_MEMBERSHIP_REQUIRED", "Company routes require an active company membership"));
             stop.setStopType(StopType.COMPANY);
             stop.setCompany(companyMembership.getCompany());
         } else {
@@ -954,7 +1008,7 @@ public class TransportService {
         stop.setCreatedBy(user);
         if (context == ContextType.COMPANY) {
             CompanyMembership companyMembership = membership
-                    .orElseThrow(() -> new IllegalStateException("Company routes require an active company membership"));
+                    .orElseThrow(() -> new ForbiddenException("COMPANY_MEMBERSHIP_REQUIRED", "Company routes require an active company membership"));
             stop.setStopType(StopType.COMPANY);
             stop.setCompany(companyMembership.getCompany());
         } else {
@@ -1374,13 +1428,13 @@ public class TransportService {
 
     private void validateCoordinate(Double latitude, Double longitude, String label) {
         if (latitude == null || longitude == null) {
-            throw new IllegalArgumentException(capitalize(label) + " latitude and longitude are required");
+            throw new BadRequestException(capitalize(label) + " latitude and longitude are required");
         }
         if (latitude < -90 || latitude > 90) {
-            throw new IllegalArgumentException(capitalize(label) + " latitude is outside the valid range");
+            throw new BadRequestException(capitalize(label) + " latitude is outside the valid range");
         }
         if (longitude < -180 || longitude > 180) {
-            throw new IllegalArgumentException(capitalize(label) + " longitude is outside the valid range");
+            throw new BadRequestException(capitalize(label) + " longitude is outside the valid range");
         }
     }
 
@@ -1447,7 +1501,7 @@ public class TransportService {
 
     private void validateStopPair(VirtualStop originStop, VirtualStop destinationStop) {
         if (originStop.getId() != null && originStop.getId().equals(destinationStop.getId())) {
-            throw new IllegalStateException("Origin and destination stops must be different");
+            throw new BadRequestException("Origin and destination stops must be different");
         }
     }
 
@@ -1457,7 +1511,7 @@ public class TransportService {
                                     String label) {
         if (context == ContextType.COMPANY) {
             if (membership.isEmpty()) {
-                throw new IllegalStateException("Company routes require an active company membership");
+                throw new ForbiddenException("COMPANY_MEMBERSHIP_REQUIRED", "Company routes require an active company membership");
             }
 
             Long companyId = membership.get().getCompany().getId();
@@ -1467,7 +1521,7 @@ public class TransportService {
                     && stop.getEvent().getCompany().getId().equals(companyId));
 
             if (!allowed) {
-                throw new IllegalStateException("Selected " + label + " stop is outside your company network");
+                throw new BadRequestException("Selected " + label + " stop is outside your company network");
             }
             return;
         }
@@ -1475,7 +1529,7 @@ public class TransportService {
         boolean allowed = stop.getCompany() == null
                 && (stop.getEvent() == null || stop.getEvent().getContext() == ContextType.INDIVIDUAL);
         if (!allowed) {
-            throw new IllegalStateException("Selected " + label + " stop is not available in individual mode");
+            throw new BadRequestException("Selected " + label + " stop is not available in individual mode");
         }
     }
 
@@ -1910,6 +1964,12 @@ public class TransportService {
         dto.setPassengerId(rideRequest.getPassenger().getId());
         dto.setPassengerName(rideRequest.getPassenger().getFullName());
         dto.setStatus(rideRequest.getStatus().name());
+        dto.setPassengerBoarded(rideRequest.getPassengerBoardedAt() != null);
+        if (EnumSet.of(RideRequestStatus.PENDING, RideRequestStatus.APPROVED).contains(rideRequest.getStatus())) {
+            tripSessionRepository
+                    .findFirstByRouteOffer_IdAndStatusOrderByStartedAtDesc(routeOffer.getId(), TripSessionStatus.STARTED)
+                    .ifPresent(trip -> dto.setActiveTripId(trip.getId()));
+        }
         dto.setDriverName(routeOffer.getDriver().getFullName());
         findDriverProfile(routeOffer.getDriver().getId())
                 .map(DriverProfile::getVehicleProfile)
@@ -1955,6 +2015,26 @@ public class TransportService {
             return value;
         }
         return value.substring(0, 1).toUpperCase(Locale.ROOT) + value.substring(1);
+    }
+
+    /** Verilen kullanicilardan sürücü profili ONAYLI olanlarin ID'leri. */
+    private java.util.Set<Long> approvedDriverUserIds(java.util.Collection<Long> driverUserIds) {
+        if (driverUserIds.isEmpty()) {
+            return java.util.Set.of();
+        }
+        return driverProfileRepository.findAllByUser_IdIn(driverUserIds).stream()
+                .filter(profile -> profile.getStatus() == DriverApplicationStatus.APPROVED)
+                .map(profile -> profile.getUser().getId())
+                .collect(Collectors.toSet());
+    }
+
+    private List<RouteOffer> onlyApprovedDrivers(List<RouteOffer> routes) {
+        java.util.Set<Long> approved = approvedDriverUserIds(routes.stream()
+                .map(route -> route.getDriver().getId())
+                .collect(Collectors.toSet()));
+        return routes.stream()
+                .filter(route -> approved.contains(route.getDriver().getId()))
+                .collect(Collectors.toList());
     }
 
     private Optional<DriverProfile> findDriverProfile(Long userId) {

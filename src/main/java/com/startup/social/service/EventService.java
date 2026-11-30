@@ -1,5 +1,9 @@
 package com.startup.social.service;
 
+import com.startup.social.exception.NotFoundException;
+import com.startup.social.exception.ForbiddenException;
+import com.startup.social.exception.EnumParam;
+
 import com.startup.social.dto.EventCreateRequestDTO;
 import com.startup.social.dto.EventPackageDTO;
 import com.startup.social.dto.EventResponseDTO;
@@ -68,23 +72,23 @@ public class EventService {
         event.setEventDate(request.getEventDate());
         event.setCapacity(request.getCapacity());
         event.setPrepaidAmount(request.getPrepaidAmount());
-        event.setContext(ContextType.valueOf(request.getContext().toUpperCase(Locale.ROOT)));
-        event.setVisibility(EventVisibility.valueOf(request.getVisibility().toUpperCase(Locale.ROOT)));
-        event.setPaymentMode(EventPaymentMode.valueOf(request.getPaymentMode().toUpperCase(Locale.ROOT)));
+        event.setContext(EnumParam.parse(ContextType.class, request.getContext(), "context"));
+        event.setVisibility(EnumParam.parse(EventVisibility.class, request.getVisibility(), "visibility"));
+        event.setPaymentMode(EnumParam.parse(EventPaymentMode.class, request.getPaymentMode(), "paymentMode"));
 
         if (request.getVenueId() != null) {
             Venue venue = venueRepository.findById(request.getVenueId())
-                    .orElseThrow(() -> new IllegalArgumentException("Venue not found with id: " + request.getVenueId()));
+                    .orElseThrow(() -> new NotFoundException("Venue not found with id: " + request.getVenueId()));
             event.setVenue(venue);
         }
 
         if (request.getCompanyId() != null) {
             Company company = companyRepository.findById(request.getCompanyId())
-                    .orElseThrow(() -> new IllegalArgumentException("Company not found with id: " + request.getCompanyId()));
+                    .orElseThrow(() -> new NotFoundException("Company not found with id: " + request.getCompanyId()));
             event.setCompany(company);
         } else if (event.getContext() == ContextType.COMPANY) {
             CompanyMembership membership = companyMembershipRepository.findFirstByUserIdAndActiveTrue(creator.getId())
-                    .orElseThrow(() -> new IllegalStateException("Company event creation requires an active company membership"));
+                    .orElseThrow(() -> new ForbiddenException("COMPANY_MEMBERSHIP_REQUIRED", "Company event creation requires an active company membership"));
             event.setCompany(membership.getCompany());
         }
 
@@ -95,7 +99,7 @@ public class EventService {
     @Transactional(readOnly = true)
     public EventResponseDTO findById(Long id, User user) {
         Event event = eventRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Event not found with id: " + id));
+                .orElseThrow(() -> new NotFoundException("Event not found with id: " + id));
         validateVisibility(user, event);
         return convertToDTO(event);
     }
@@ -125,10 +129,10 @@ public class EventService {
         }
 
         CompanyMembership membership = companyMembershipRepository.findFirstByUserIdAndActiveTrue(user.getId())
-                .orElseThrow(() -> new IllegalStateException("Company event access requires an active company membership"));
+                .orElseThrow(() -> new ForbiddenException("COMPANY_MEMBERSHIP_REQUIRED", "Company event access requires an active company membership"));
 
         if (event.getCompany() == null || !event.getCompany().getId().equals(membership.getCompany().getId())) {
-            throw new IllegalStateException("This event belongs to a different company");
+            throw new ForbiddenException("OTHER_COMPANY", "This event belongs to a different company");
         }
     }
 

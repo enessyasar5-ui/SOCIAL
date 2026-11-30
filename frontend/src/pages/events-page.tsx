@@ -6,6 +6,7 @@ import { useT } from '../lib/i18n';
 import { pointsFromTl } from '../lib/points';
 import { getEventImage } from '../mock/events';
 import { useAppStore } from '../store/app-store';
+import { UI_ANIMATIONS_ENABLED } from '../lib/motion';
 import type { TFunction } from '../lib/i18n';
 import type { EventResponse } from '../types/api';
 
@@ -139,11 +140,14 @@ export function EventsPage() {
         />
 
         {/* Tür çipleri */}
-        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        <div className="no-scrollbar motion-scroll -mx-4 flex snap-x snap-proximity scroll-px-4 gap-2 overflow-x-auto px-4 pb-1">
           <button
             type="button"
-            onClick={() => setTypeFilter('all')}
-            className={`flex h-10 shrink-0 items-center rounded-full border px-4 text-sm font-medium ${
+            onClick={(e) => {
+              setTypeFilter('all');
+              centerChip(e.currentTarget);
+            }}
+            className={`flex h-10 shrink-0 snap-start items-center rounded-full border px-4 text-sm font-medium ${
               typeFilter === 'all' ? 'border-[var(--ana)] bg-[var(--ana)] text-[var(--ana-yazi)]' : 'border-[var(--kenar)] bg-[var(--kart)] text-[var(--baslik)]'
             }`}
           >
@@ -156,8 +160,11 @@ export function EventsPage() {
               <button
                 key={type}
                 type="button"
-                onClick={() => setTypeFilter(type)}
-                className={`flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium ${
+                onClick={(e) => {
+                  setTypeFilter(type);
+                  centerChip(e.currentTarget);
+                }}
+                className={`flex h-10 shrink-0 snap-start items-center gap-1.5 rounded-full border px-4 text-sm font-medium ${
                   active ? 'border-[var(--ana)] bg-[var(--ana)] text-[var(--ana-yazi)]' : 'border-[var(--kenar)] bg-[var(--kart)] text-[var(--baslik)]'
                 }`}
               >
@@ -259,7 +266,7 @@ export function EventsPage() {
                   <span className="text-xs">{typeMeta(event.type).icon}</span>
                   <span className="text-[11px] text-[var(--altmetin)]">{t(typeMeta(event.type).label)}</span>
                   {event.chainLabel ? (
-                    <span className="rounded-full bg-[rgba(217,108,74,0.12)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ana-metin)]">{t('Zincir')}</span>
+                    <span className="rounded-full bg-[var(--ana)]/12 px-2 py-0.5 text-[10px] font-semibold text-[var(--ana-metin)]">{t('Zincir')}</span>
                   ) : null}
                 </div>
                 <h3 className="truncate text-[15px] font-semibold text-[var(--baslik)]">{event.title}</h3>
@@ -277,4 +284,13 @@ export function EventsPage() {
       </section>
     </div>
   );
+}
+
+/** Seçilen çipi şeridin ortasına kaydırır; animasyonlar kapalıysa anında getirir. */
+function centerChip(chip: HTMLElement) {
+  chip.scrollIntoView({
+    behavior: UI_ANIMATIONS_ENABLED ? 'smooth' : 'auto',
+    inline: 'center',
+    block: 'nearest',
+  });
 }

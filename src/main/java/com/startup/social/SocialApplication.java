@@ -44,6 +44,8 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -119,8 +121,11 @@ public class SocialApplication {
                                SubscriptionPlanRepository subscriptionPlanRepository,
                                SubscriptionRepository subscriptionRepository,
                                PasswordEncoder passwordEncoder,
-                               @Value("${app.seed.transport-demo.enabled:false}") boolean transportDemoSeedEnabled) {
-        return args -> {
+                               @Value("${app.seed.transport-demo.enabled:false}") boolean transportDemoSeedEnabled,
+                               PlatformTransactionManager transactionManager) {
+        // Tum seed tek transaction'da calisir; aksi halde (open-in-view=false) Event.packages gibi
+        // lazy iliskiler bos DB'de ilk acilista LazyInitializationException ile uygulamayi durdurur.
+        return args -> new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             Company company = companyRepository.findByCode("ARKASHOLLANDBV").orElseGet(() -> {
                 Company newCompany = new Company();
                 newCompany.setName("Arkas Holland BV");
@@ -254,7 +259,7 @@ public class SocialApplication {
                     route800Driver,
                     bayrakliPassenger
             );
-        };
+        });
     }
 
     private static Venue createVenue() {
@@ -799,7 +804,7 @@ public class SocialApplication {
         List<RouteOffer> legacyRoutes = routeOfferRepository.findAllByOrderByDepartureTimeAsc().stream()
                 .filter(route -> route.getDriver() != null && route.getDriver().getId() != null)
                 .filter(route -> route.getDriver().getId().equals(driverUser.getId()))
-                .filter(route -> LEGACY_SEEDED_ROUTE_NOTES.contains(route.getNotes()))
+                .filter(route -> route.getNotes() != null && LEGACY_SEEDED_ROUTE_NOTES.contains(route.getNotes()))
                 .collect(Collectors.toList());
 
         if (legacyRoutes.isEmpty()) {
@@ -844,7 +849,8 @@ public class SocialApplication {
                 .filter(route -> route.getId() != null)
                 .filter(route -> route.getDriver() != null && route.getDriver().getId() != null)
                 .filter(route -> demoUserIds.contains(route.getDriver().getId())
-                        || LEGACY_SEEDED_ROUTE_NOTES.contains(route.getNotes()))
+                        // Set.of(...).contains(null) NPE firlatir: notsuz rota acilisi cokertmesin
+                        || (route.getNotes() != null && LEGACY_SEEDED_ROUTE_NOTES.contains(route.getNotes())))
                 .collect(Collectors.toList());
 
         List<RideRequest> demoRideRequests = demoRoutes.stream()
@@ -877,9 +883,9 @@ public class SocialApplication {
             routeOfferRepository.deleteAll(demoRoutes);
         }
 
-        List<VirtualStop> temporaryStops = virtualStopRepository.findAll().stream()
-                .filter(VirtualStop::isTemporaryStop)
-                .collect(Collectors.toList());
+        // Yalnizca kullanilmayan gecici duraklar: gercek kullanicilarin rotalari/talepleri bunlara
+        // bagli olabilir; silmeye calismak FK hatasiyla uygulamanin acilmasini engelliyordu.
+        List<VirtualStop> temporaryStops = virtualStopRepository.findUnreferencedTemporaryStops();
         if (!temporaryStops.isEmpty()) {
             virtualStopRepository.deleteAll(temporaryStops);
         }
@@ -929,9 +935,9 @@ public class SocialApplication {
             rideRequestRepository.deleteAll(scenarioRideRequests);
         }
 
-        List<VirtualStop> temporaryStops = virtualStopRepository.findAll().stream()
-                .filter(VirtualStop::isTemporaryStop)
-                .collect(Collectors.toList());
+        // Yalnizca kullanilmayan gecici duraklar: gercek kullanicilarin rotalari/talepleri bunlara
+        // bagli olabilir; silmeye calismak FK hatasiyla uygulamanin acilmasini engelliyordu.
+        List<VirtualStop> temporaryStops = virtualStopRepository.findUnreferencedTemporaryStops();
         if (!temporaryStops.isEmpty()) {
             virtualStopRepository.deleteAll(temporaryStops);
         }

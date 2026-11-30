@@ -1,5 +1,7 @@
 package com.startup.social.service;
 
+import com.startup.social.exception.NotFoundException;
+
 import com.startup.social.dto.SubscriptionPlanResponseDTO;
 import com.startup.social.dto.SubscriptionCheckoutResponseDTO;
 import com.startup.social.entity.PaymentStatus;
@@ -42,7 +44,7 @@ public class SubscriptionService {
     @Transactional
     public SubscriptionCheckoutResponseDTO initializeCheckout(User user, Long planId) {
         SubscriptionPlan plan = subscriptionPlanRepository.findById(planId)
-                .orElseThrow(() -> new IllegalArgumentException("Subscription plan not found with id: " + planId));
+                .orElseThrow(() -> new NotFoundException("Subscription plan not found with id: " + planId));
 
         Subscription subscription = new Subscription();
         subscription.setUser(user);
@@ -60,13 +62,13 @@ public class SubscriptionService {
         transaction.setConversationId(UUID.randomUUID().toString());
         transaction.setStatus(PaymentStatus.REQUIRES_ACTION);
         transaction.setPaidPrice(plan.getPrice());
-        transaction.setCheckoutUrl("https://sandbox.iyzico.com/mock-checkout/subscription/" + transaction.getConversationId());
+        // Sahte ödeme sayfası adresi: iç eşleştirme anahtarını (conversationId) içermez.
+        transaction.setCheckoutUrl("https://sandbox.iyzico.com/mock-checkout/subscription/" + UUID.randomUUID());
         transaction.setCreatedAt(LocalDateTime.now());
         subscriptionTransactionRepository.save(transaction);
 
         SubscriptionCheckoutResponseDTO response = new SubscriptionCheckoutResponseDTO();
         response.setSubscriptionId(savedSubscription.getId());
-        response.setConversationId(transaction.getConversationId());
         response.setStatus(transaction.getStatus().name());
         response.setCheckoutUrl(transaction.getCheckoutUrl());
         return response;

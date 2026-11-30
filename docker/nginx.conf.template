@@ -1,0 +1,41 @@
+map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    # Yanitlarda nginx surumunu gosterme
+    server_tokens off;
+
+    # Docker DNS: backend yeniden baslayip yeni IP alinca nginx eski IP'de takili kalmasin (502).
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $backend_upstream http://backend:8080;
+
+    # Origin'i backend'in izin verdigi bir degere sabitle (tunel domaini CORS'a takilmasin)
+    location /api/ {
+        proxy_pass $backend_upstream;
+        proxy_set_header Host $host;
+        proxy_set_header Origin http://localhost:8080;
+        # Istemci IP'si: istemcinin gonderdigi basligi EZ (ekleme yapma), sahte IP tasinmasin.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_read_timeout 120s;
+    }
+    location /ws {
+        proxy_pass $backend_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header Origin http://localhost:8080;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_read_timeout 3600s;
+    }
+    # Sayfa ve statik dosyalar: guvenlik basliklari (CSP vb.) uygulamaya ozel dosyada.
+    # /api ve /ws yanitlarinin basliklarini backend (Spring Security) koyar.
+    location / {
+        include /etc/nginx/snippets/security-headers.conf;
+        # HSTS yalnizca HTTPS'e gecince: .env'de APP_HSTS_VALUE="max-age=31536000; includeSubDomains" (bos = gonderilmez)
+        add_header Strict-Transport-Security "${APP_HSTS_VALUE}" always;
+        try_files $uri $uri/ /index.html;
+    }
+}

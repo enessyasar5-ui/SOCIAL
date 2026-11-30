@@ -50,4 +50,9 @@ public interface RideRequestRepository extends JpaRepository<RideRequest, Long> 
             "destinationStop"
     })
     List<RideRequest> findAllByPassengerIdOrderByCreatedAtDesc(Long passengerId);
+
+    /** WebSocket abonelik yetkisi: bu yolcunun bu rotada canli (bekleyen/onayli) talebi var mi? */
+    boolean existsByRouteOffer_IdAndPassenger_EmailIgnoreCaseAndStatusIn(Long routeOfferId,
+                                                                         String passengerEmail,
+                                                                         java.util.Collection<RideRequestStatus> statuses);
 }

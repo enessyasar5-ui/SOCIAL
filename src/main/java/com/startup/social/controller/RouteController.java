@@ -1,5 +1,9 @@
 package com.startup.social.controller;
 
+import com.startup.social.exception.EnumParam;
+
+import jakarta.validation.Valid;
+
 import com.startup.social.dto.RideRequestCreateRequestDTO;
 import com.startup.social.dto.RideRequestResponseDTO;
 import com.startup.social.dto.RouteCandidateRequestDTO;
@@ -36,7 +40,7 @@ public class RouteController {
     @GetMapping
     public ResponseEntity<List<RouteOfferResponseDTO>> getRoutes(@RequestParam(defaultValue = "INDIVIDUAL") String context,
                                                                  @RequestParam(defaultValue = "false") boolean activeOnly) {
-        ContextType contextType = ContextType.valueOf(context.toUpperCase(Locale.ROOT));
+        ContextType contextType = EnumParam.parse(ContextType.class, context, "context");
         return ResponseEntity.ok(transportService.listRouteOffers(
                 contextType,
                 userService.getCurrentUser(),
@@ -50,7 +54,7 @@ public class RouteController {
     }
 
     @PostMapping
-    public ResponseEntity<RouteOfferResponseDTO> createRoute(@RequestBody RouteOfferRequestDTO request) {
+    public ResponseEntity<RouteOfferResponseDTO> createRoute(@RequestBody @Valid RouteOfferRequestDTO request) {
         return ResponseEntity.ok(transportService.createRouteOffer(userService.getCurrentUser(), request));
     }
 
@@ -71,22 +75,22 @@ public class RouteController {
     }
 
     @PostMapping("/preview")
-    public ResponseEntity<RoutePreviewResponseDTO> previewRoute(@RequestBody RoutePreviewRequestDTO request) {
+    public ResponseEntity<RoutePreviewResponseDTO> previewRoute(@RequestBody @Valid RoutePreviewRequestDTO request) {
         return ResponseEntity.ok(transportService.previewRoute(userService.getCurrentUser(), request));
     }
 
     @PostMapping("/candidates")
-    public ResponseEntity<List<RouteCandidateResponseDTO>> getRouteCandidates(@RequestBody RouteCandidateRequestDTO request) {
+    public ResponseEntity<List<RouteCandidateResponseDTO>> getRouteCandidates(@RequestBody @Valid RouteCandidateRequestDTO request) {
         return ResponseEntity.ok(transportService.listRouteCandidates(userService.getCurrentUser(), request));
     }
 
     @PostMapping("/matches")
-    public ResponseEntity<List<RouteMatchResponseDTO>> matchRoutes(@RequestBody RouteMatchRequestDTO request) {
+    public ResponseEntity<List<RouteMatchResponseDTO>> matchRoutes(@RequestBody @Valid RouteMatchRequestDTO request) {
         return ResponseEntity.ok(transportService.listRouteMatches(userService.getCurrentUser(), request));
     }
 
     @PostMapping("/requests")
-    public ResponseEntity<RideRequestResponseDTO> createRideRequest(@RequestBody RideRequestCreateRequestDTO request) {
+    public ResponseEntity<RideRequestResponseDTO> createRideRequest(@RequestBody @Valid RideRequestCreateRequestDTO request) {
         return ResponseEntity.ok(transportService.createRideRequest(userService.getCurrentUser(), request));
     }
 
@@ -95,10 +99,16 @@ public class RouteController {
         return ResponseEntity.ok(transportService.listRelevantRideRequests(userService.getCurrentUser()));
     }
 
+    /** Yolcu "bindim" onayi — sürücü puani bu onaya bağlı. */
+    @PostMapping("/requests/{id}/boarding")
+    public ResponseEntity<RideRequestResponseDTO> confirmBoarding(@PathVariable Long id) {
+        return ResponseEntity.ok(transportService.confirmBoarding(userService.getCurrentUser(), id));
+    }
+
     @PatchMapping("/requests/{id}/status")
     public ResponseEntity<RideRequestResponseDTO> updateRideRequestStatus(@PathVariable Long id,
                                                                           @RequestParam String status) {
-        RideRequestStatus nextStatus = RideRequestStatus.valueOf(status.toUpperCase(Locale.ROOT));
+        RideRequestStatus nextStatus = EnumParam.parse(RideRequestStatus.class, status, "status");
         return ResponseEntity.ok(transportService.updateRideRequestStatus(userService.getCurrentUser(), id, nextStatus));
     }
 }
