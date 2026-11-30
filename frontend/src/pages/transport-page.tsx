@@ -2456,9 +2456,15 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
         }
       }
     } catch { /* ignore */ }
-    return savedPassengerStops[0].point;
+    const home = passengerCommuteLocation(useAppStore.getState().profile, 'home');
+    return home ? { latitude: home.latitude, longitude: home.longitude } : savedPassengerStops[0].point;
   });
-  const [destination, setDestination] = useState<LatLng>(savedPassengerStops[1].point);
+  const [destination, setDestination] = useState<LatLng>(() => {
+    const work = passengerCommuteLocation(useAppStore.getState().profile, 'work');
+    return work ? { latitude: work.latitude, longitude: work.longitude } : savedPassengerStops[1].point;
+  });
+  // Son seçilen yön: ev/iş düzenlenince hangi pinin taşınacağını belirler (İşe: ev=biniş, Eve: ev=hedef)
+  const [tripDirection, setTripDirection] = useState<DriverCommuteDirection>('toWork');
   const [activePin, setActivePin] = useState<PassengerPin>('pickup');
   const [selectedRouteOfferId, setSelectedRouteOfferId] = useState<number | null>(null);
   const [savedVirtualStop, setSavedVirtualStop] = useState<VirtualStopResponse | null>(() => {
@@ -2500,10 +2506,23 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
     onSuccess: async (updatedProfile, variables) => {
       useAppStore.getState().setProfile(updatedProfile);
       await queryClient.invalidateQueries({ queryKey: ['profile'] });
-      // Biniş/hedef pinlerine DOKUNMUYORUZ. Eskiden kaydedilen yer "aktif pin"e taşınıyordu:
-      // iş kaydedince biniş noktası işe gidiyordu, ev/iş birbirine karışıyordu.
-      // Yolculuğu kurmak "İşe git / Eve git" butonlarının işi.
+      // Kaydedilen yeri haritaya yansıt — yöne göre DOĞRU pine: İşe giderken ev = biniş, iş = hedef;
+      // Eve giderken tersi. (Eskiden "aktif pin"e taşınıyordu ve ev/iş karışıyordu; o yüzden yöne bağlı.)
       const savedHome = variables.homeLatitude != null;
+      const saved = passengerCommuteLocation(updatedProfile, savedHome ? 'home' : 'work');
+      if (saved) {
+        const point = { latitude: saved.latitude, longitude: saved.longitude };
+        const isPickup = savedHome === (tripDirection === 'toWork');
+        if (isPickup) {
+          setPickup(point);
+          setSavedVirtualStop(null);
+          try { localStorage.removeItem('savedVirtualStop'); } catch { /* yoksay */ }
+        } else {
+          setDestination(point);
+        }
+        setConfirmMatch(null);
+        setSelectedRouteOfferId(null);
+      }
       setPickerTarget(null);
       setMessage(savedHome
         ? t('Ev kaydedildi: {addr}', { addr: updatedProfile.homeAddress ?? '' })
@@ -2711,6 +2730,7 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
   // Yön ön-ayarı: biniş + hedefi BİRLİKTE set eder (sürücüdeki gibi senkronize).
   // "İşe git" = Ev → İş, "Eve git" = İş → Ev. Tek pin oynatma yok → B noktası tutarlı.
   function handleTripPreset(direction: DriverCommuteDirection) {
+    setTripDirection(direction);
     const toWork = direction === 'toWork';
     const origin = toWork ? homeLocation : workLocation;
     const dest = toWork ? workLocation : homeLocation;
@@ -3004,7 +3024,8 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                   </button>
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2">
-                  {(['home', 'work'] as DriverCommuteTarget[]).map((target) => (
+                  {/* Sıra üstteki butonlarla aynı: İşe → İş konumu, Eve → Ev konumu */}
+                  {(['work', 'home'] as DriverCommuteTarget[]).map((target) => (
                     <button
                       key={target}
                       type="button"
