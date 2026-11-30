@@ -11,6 +11,7 @@ import { useT, type TFunction } from '../../lib/i18n';
 import type { ReactNode } from 'react';
 import { BottomSheet, type SheetState } from '../../components/bottom-sheet';
 import { DriverBoardingPinEntry } from '../../features/boarding-pin/boarding-pin';
+import { SafetyActions } from '../../features/trip-safety/trip-safety';
 import type {
   RideRequestResponse,
   RouteCandidateResponse,
@@ -545,6 +546,9 @@ export function DriverActiveTripScreen({
               </div>
             </section>
           )}
+
+          {/* ── Acil durum (özellik: trip-safety) ── */}
+          <SafetyActions />
 
           {/* ── Rota & navigasyon ── */}
           <section>

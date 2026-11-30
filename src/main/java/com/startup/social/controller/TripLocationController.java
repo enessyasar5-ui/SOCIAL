@@ -21,11 +21,14 @@ public class TripLocationController {
 
     private final SimpMessagingTemplate messagingTemplate;
     private final TripSessionRepository tripSessionRepository;
+    private final com.startup.social.service.LiveLocationStore liveLocationStore;
 
     public TripLocationController(SimpMessagingTemplate messagingTemplate,
-                                  TripSessionRepository tripSessionRepository) {
+                                  TripSessionRepository tripSessionRepository,
+                                  com.startup.social.service.LiveLocationStore liveLocationStore) {
         this.messagingTemplate = messagingTemplate;
         this.tripSessionRepository = tripSessionRepository;
+        this.liveLocationStore = liveLocationStore;
     }
 
     @MessageMapping("/trip/{tripId}/location")
@@ -45,6 +48,7 @@ public class TripLocationController {
             return; // yalnızca o sürüşün sürücüsü yayınlayabilir
         }
         location.setTripId(tripId);
+        liveLocationStore.update(tripId, location.getLatitude(), location.getLongitude());
         messagingTemplate.convertAndSend("/topic/trip/" + tripId + "/location", location);
     }
 }

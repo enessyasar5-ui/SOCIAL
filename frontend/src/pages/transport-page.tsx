@@ -25,6 +25,7 @@ import {
 import { getStompClient } from '../lib/websocket';
 import { PassengerBoardingPin } from '../features/boarding-pin/boarding-pin';
 import { RatingPrompt } from '../features/trip-rating/trip-rating';
+import { SafetyActions } from '../features/trip-safety/trip-safety';
 import { BRAND } from '../lib/brand';
 import { t, useT } from '../lib/i18n';
 import type { PlaceSuggestion } from '../types/api';
@@ -2790,6 +2791,7 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                     </button>
                   )
                 )}
+                {acceptedRequest.status === 'APPROVED' && <SafetyActions rideRequestId={acceptedRequest.id} />}
                 {canCancelRideRequest(acceptedRequest) && (
                   <button
                     type="button"

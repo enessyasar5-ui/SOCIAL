@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useMyRating } from '../features/trip-rating/trip-rating';
+import { EmergencyContactForm } from '../features/trip-safety/trip-safety';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { fetchEvents, fetchReservations, updateContext } from '../lib/api';
@@ -207,6 +208,8 @@ export function ProfilePage() {
           }
         />
       </section>
+
+      <EmergencyContactForm />
 
       <button
         type="button"

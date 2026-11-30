@@ -84,6 +84,13 @@ public class User {
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private DriverProfile driverProfile;
 
+    /** Acil durum kişisi (özellik: trip-safety). Acil butona basılınca bu numaraya konum linki gider. */
+    @Column(length = 120)
+    private String emergencyContactName;
+
+    @Column(length = 30)
+    private String emergencyContactPhone;
+
     @OneToMany(mappedBy = "driver")
     private List<RouteOffer> routeOffers = new ArrayList<>();
 

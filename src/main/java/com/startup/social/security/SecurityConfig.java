@@ -54,6 +54,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/features").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/client-errors").permitAll()
+                        // Yolculuk izleme linki: tahmin edilemez, süreli token (özellik: trip-safety)
+                        .requestMatchers(HttpMethod.GET, "/api/public/trip-share/*").permitAll()
                         .requestMatchers("/api/payments/webhooks/**").permitAll()
                         .requestMatchers("/ws/**").permitAll()
                         // Spring'in hata sayfasi: kapaliyken gercek 500'ler 403 gibi gorunuyordu
