@@ -5,13 +5,14 @@
  * Harita `mapSlot` ile transport-page'ten gelir (gerçek Google Maps).
  * Her şey ulaşım bölümünde kalır: kapsayıcı `bottom-[52px]` ile bottom-nav görünür.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { POINT_BRAND } from '../../lib/points';
 import { useT, type TFunction } from '../../lib/i18n';
 import type { ReactNode } from 'react';
 import { BottomSheet, type SheetState } from '../../components/bottom-sheet';
 import { DriverBoardingPinEntry } from '../../features/boarding-pin/boarding-pin';
 import { SafetyActions } from '../../features/trip-safety/trip-safety';
+import { api } from '../../lib/api';
 import type {
   RideRequestResponse,
   RouteCandidateResponse,
@@ -116,9 +117,19 @@ function SeatStepper({
 }
 
 /** No-show "Bekle" geri sayımı — sürücü yolcuyu beklerken 60 sn'lik görsel sayaç. */
-function WaitCountdown() {
+/** Durakta bekleme: 3 dk (sunucu da 3 dk kontrol eder; özellik: no-show). Bitince onDone. */
+function WaitCountdown({ onDone }: { onDone?: () => void }) {
   const t = useT();
-  const [secs, setSecs] = useState(60);
+  const [secs, setSecs] = useState(180);
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+  const firedRef = useRef(false);
+  useEffect(() => {
+    if (secs === 0 && !firedRef.current) {
+      firedRef.current = true; // yalnızca bir kez
+      doneRef.current?.();
+    }
+  }, [secs]);
   useEffect(() => {
     const t = setInterval(() => setSecs((p) => Math.max(0, p - 1)), 1000);
     return () => clearInterval(t);
@@ -394,6 +405,7 @@ export function DriverActiveTripScreen({
   const t = useT();
   const [passedStopIds, setPassedStopIds] = useState<Set<number>>(new Set());
   const [waitingStopId, setWaitingStopId] = useState<number | null>(null);
+  const [waitDoneIds, setWaitDoneIds] = useState<Set<number>>(new Set());
 
   const filledSeats = approvedRequests.length;
   const isFull = filledSeats >= seatCount;
@@ -529,11 +541,22 @@ export function DriverActiveTripScreen({
                               <button onClick={() => { setPassedStopIds((p) => new Set(p).add(request.id)); setWaitingStopId(null); }} className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--baslik)]">{t('Bindi')}</button>
                             )}
                             {waitingStopId === request.id ? (
-                              <WaitCountdown />
+                              <WaitCountdown onDone={() => setWaitDoneIds((p) => new Set(p).add(request.id))} />
                             ) : (
-                              <button onClick={() => setWaitingStopId(request.id)} className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ana-metin)]">{t('Bekle')}</button>
+                              <button onClick={() => { setWaitingStopId(request.id); void api.post(`/api/routes/requests/${request.id}/wait`).catch(() => undefined); }} className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ana-metin)]">{t('Bekle')}</button>
                             )}
-                            <button onClick={() => { setPassedStopIds((p) => new Set(p).add(request.id)); setWaitingStopId(null); }} className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--altmetin)]">{t('Gelmedi · devam')}</button>
+                            <button
+                              disabled={!waitDoneIds.has(request.id)}
+                              title={waitDoneIds.has(request.id) ? undefined : t('Önce 3 dakika bekle')}
+                              onClick={() => {
+                                void api.post(`/api/routes/requests/${request.id}/no-show`).catch(() => undefined);
+                                setPassedStopIds((p) => new Set(p).add(request.id));
+                                setWaitingStopId(null);
+                              }}
+                              className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--altmetin)] disabled:opacity-40"
+                            >
+                              {t('Gelmedi · devam')}
+                            </button>
                           </div>
                         )}
                       </div>

@@ -98,6 +98,14 @@ public class RideRequest {
     @Column
     private Integer boardingPinAttempts;
 
+    /** Sürücü 3 dk bekledi, yolcu gelmedi (özellik: no-show). */
+    @Column
+    private Boolean noShow;
+
+    /** Sürücünün durakta beklemeye başladığı an (sunucu saati). */
+    @Column
+    private LocalDateTime driverWaitStartedAt;
+
     @PrePersist
     private void onCreate() {
         if (createdAt == null) {

@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useMyRating } from '../features/trip-rating/trip-rating';
 import { EmergencyContactForm } from '../features/trip-safety/trip-safety';
+import { disablePush, enablePush } from '../features/push/push';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { fetchEvents, fetchReservations, updateContext } from '../lib/api';
@@ -28,7 +29,29 @@ export function ProfilePage() {
   const language = useAppStore((state) => state.language);
   const setLanguage = useAppStore((state) => state.setLanguage);
   const notificationsEnabled = useAppStore((state) => state.notificationsEnabled);
-  const toggleNotifications = useAppStore((state) => state.toggleNotifications);
+  const toggleStoreNotifications = useAppStore((state) => state.toggleNotifications);
+  const [pushMessage, setPushMessage] = useState<string | null>(null);
+  // Bildirim aç/kapat: telefon/tarayıcı izni + Web Push aboneliği (özellik: push)
+  async function toggleNotifications() {
+    setPushMessage(null);
+    if (notificationsEnabled) {
+      await disablePush();
+      toggleStoreNotifications();
+      return;
+    }
+    try {
+      const result = await enablePush();
+      if (result === 'enabled') {
+        toggleStoreNotifications();
+      } else {
+        setPushMessage(result === 'denied'
+          ? t('Bildirim izni verilmedi. Tarayıcı ayarlarından izin verebilirsin.')
+          : t('Bu cihazda anlık bildirim kullanılamıyor.'));
+      }
+    } catch {
+      setPushMessage(t('Bildirimler açılamadı.'));
+    }
+  }
   const logout = useAppStore((state) => state.logout);
 
   const reservationsQuery = useQuery({
@@ -173,6 +196,7 @@ export function ProfilePage() {
             </button>
           }
         />
+        {pushMessage && <p className="px-1 text-xs text-[var(--altmetin)]">{pushMessage}</p>}
 
         <SettingRow
           label={t('Dil')}

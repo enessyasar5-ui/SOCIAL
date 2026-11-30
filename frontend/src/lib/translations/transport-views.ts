@@ -264,4 +264,5 @@ export const TRANSPORT_VIEWS_EN: Record<string, string> = {
   'Telefon (05xx...)': 'Phone (05xx...)',
   'Kaydedildi ✓': 'Saved ✓',
   'Telefon numarası geçersiz': 'Invalid phone number',
+  'Önce 3 dakika bekle': 'Wait 3 minutes first',
 };

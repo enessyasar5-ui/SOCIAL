@@ -105,6 +105,71 @@ public class TransportService {
         this.featureFlags = featureFlags;
     }
 
+    private com.startup.social.feature.push.PushService pushService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setPushService(com.startup.social.feature.push.PushService pushService) {
+        this.pushService = pushService;
+    }
+
+    private void push(Long userId, String title, String body, String tag) {
+        if (pushService != null) {
+            pushService.notifyUser(userId, title, body, "/transport", tag);
+        }
+    }
+
+    /** "Gelmedi": sürücü durakta en az bu kadar bekledikten sonra işaretleyebilir. */
+    private static final long NO_SHOW_MIN_WAIT_SECONDS = 180;
+
+    /**
+     * Sürücü yolcuyu durakta bekledi, yolcu gelmedi (özellik: no-show). Talep iptal olur, yolcunun
+     * gelmeme sayısı artar. Sürücü beklemeye "Bekle" ile başlar; 3 dk dolmadan işaretlenemez.
+     */
+    /** Sürücü durağa geldi, beklemeye başladı (sunucu saatini kaydeder; yolcuya bildirim). */
+    @Transactional
+    public RideRequestResponseDTO startWaiting(User driver, Long rideRequestId) {
+        RideRequest rideRequest = rideRequestRepository.findById(rideRequestId)
+                .orElseThrow(() -> new NotFoundException("Ride request not found with id: " + rideRequestId));
+        if (!rideRequest.getRouteOffer().getDriver().getId().equals(driver.getId())) {
+            throw new ForbiddenException("Only the route driver can start waiting");
+        }
+        ensureCurrentStatus(rideRequest, RideRequestStatus.APPROVED, "Only approved ride requests can be waited for");
+        if (rideRequest.getDriverWaitStartedAt() == null) {
+            rideRequest.setDriverWaitStartedAt(LocalDateTime.now());
+            rideRequest = rideRequestRepository.save(rideRequest);
+            push(rideRequest.getPassenger().getId(), "Sürücün durakta",
+                    "Sürücün biniş noktasında seni bekliyor (3 dk).", "approach-" + rideRequest.getId());
+        }
+        return toRideRequestResponse(rideRequest, driver);
+    }
+
+    @Transactional
+    public RideRequestResponseDTO markNoShow(User driver, Long rideRequestId) {
+        RideRequest rideRequest = rideRequestRepository.findById(rideRequestId)
+                .orElseThrow(() -> new NotFoundException("Ride request not found with id: " + rideRequestId));
+        if (!rideRequest.getRouteOffer().getDriver().getId().equals(driver.getId())) {
+            throw new ForbiddenException("Only the route driver can mark a no-show");
+        }
+        ensureCurrentStatus(rideRequest, RideRequestStatus.APPROVED, "Only approved ride requests can be marked as no-show");
+        if (rideRequest.getPassengerBoardedAt() != null) {
+            throw new ConflictException("ALREADY_BOARDED", "Yolcu zaten bindi");
+        }
+        if (rideRequest.getDriverWaitStartedAt() == null
+                || rideRequest.getDriverWaitStartedAt().isAfter(LocalDateTime.now().minusSeconds(NO_SHOW_MIN_WAIT_SECONDS))) {
+            throw new ConflictException("WAIT_NOT_OVER", "Yolcuyu en az 3 dakika beklemelisin");
+        }
+        rideRequest.setStatus(RideRequestStatus.CANCELLED);
+        rideRequest.setNoShow(true);
+        User passenger = rideRequest.getPassenger();
+        passenger.setNoShowCount((passenger.getNoShowCount() == null ? 0 : passenger.getNoShowCount()) + 1);
+        RideRequest saved = rideRequestRepository.save(rideRequest);
+        refreshRouteGeometryWithApprovedStops(saved.getRouteOffer(), true);
+        push(passenger.getId(), "Sürücü seni bulamadı",
+                "Sürücü durakta 3 dakika bekledi ve yoluna devam etti. Tekrarlayan gelmemeler hesabını kısıtlayabilir.",
+                "noshow-" + saved.getId());
+        return toRideRequestResponse(saved, driver);
+    }
+
     private boolean featureOn(String feature) {
         return featureFlags == null || featureFlags.isEnabled(feature);
     }
@@ -796,7 +861,10 @@ public class TransportService {
         rideRequest.setEvent(routeOffer.getEvent());
         rideRequest.setCompany(routeOffer.getCompany());
         rideRequest.setCreatedAt(LocalDateTime.now());
-        return toRideRequestResponse(rideRequestRepository.save(rideRequest));
+        RideRequest savedRequest = rideRequestRepository.save(rideRequest);
+        push(routeOffer.getDriver().getId(), "Yeni yolcu talebi",
+                user.getFullName() + " rotana katılmak istiyor.", "request-" + savedRequest.getId());
+        return toRideRequestResponse(savedRequest);
     }
 
     @Transactional(readOnly = true)
@@ -932,6 +1000,18 @@ public class TransportService {
                         && previousStatus == RideRequestStatus.APPROVED);
         if (stopSetMayChange) {
             refreshRouteGeometryWithApprovedStops(savedRideRequest.getRouteOffer(), true);
+        }
+
+        if (nextStatus == RideRequestStatus.APPROVED) {
+            push(savedRideRequest.getPassenger().getId(), "Talebin kabul edildi",
+                    savedRideRequest.getRouteOffer().getDriver().getFullName() + " seni alacak. Biniş noktasını kontrol et.",
+                    "request-" + savedRideRequest.getId());
+        } else if (nextStatus == RideRequestStatus.REJECTED) {
+            push(savedRideRequest.getPassenger().getId(), "Talebin kabul edilmedi",
+                    "Başka bir sürücü deneyebilirsin.", "request-" + savedRideRequest.getId());
+        } else if (nextStatus == RideRequestStatus.CANCELLED && isDriver && previousStatus == RideRequestStatus.APPROVED) {
+            push(savedRideRequest.getPassenger().getId(), "Sürücü yolculuğu iptal etti",
+                    "Başka bir sürücü arayabilirsin.", "request-" + savedRideRequest.getId());
         }
 
         int awardedPoints = 0;

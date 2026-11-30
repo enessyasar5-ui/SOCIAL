@@ -91,6 +91,10 @@ public class User {
     @Column(length = 30)
     private String emergencyContactPhone;
 
+    /** Kaç kez onaylı yolculuğa gelmedi (özellik: no-show). 3 ve üstü: uyarı; eşleşmede alt sıra. */
+    @Column
+    private Integer noShowCount;
+
     @OneToMany(mappedBy = "driver")
     private List<RouteOffer> routeOffers = new ArrayList<>();
 

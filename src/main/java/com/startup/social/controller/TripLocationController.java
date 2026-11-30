@@ -22,13 +22,16 @@ public class TripLocationController {
     private final SimpMessagingTemplate messagingTemplate;
     private final TripSessionRepository tripSessionRepository;
     private final com.startup.social.service.LiveLocationStore liveLocationStore;
+    private final com.startup.social.feature.push.ApproachNotifier approachNotifier;
 
     public TripLocationController(SimpMessagingTemplate messagingTemplate,
                                   TripSessionRepository tripSessionRepository,
-                                  com.startup.social.service.LiveLocationStore liveLocationStore) {
+                                  com.startup.social.service.LiveLocationStore liveLocationStore,
+                                  com.startup.social.feature.push.ApproachNotifier approachNotifier) {
         this.messagingTemplate = messagingTemplate;
         this.tripSessionRepository = tripSessionRepository;
         this.liveLocationStore = liveLocationStore;
+        this.approachNotifier = approachNotifier;
     }
 
     @MessageMapping("/trip/{tripId}/location")
@@ -49,6 +52,7 @@ public class TripLocationController {
         }
         location.setTripId(tripId);
         liveLocationStore.update(tripId, location.getLatitude(), location.getLongitude());
+        approachNotifier.onDriverLocation(tripId, location.getLatitude(), location.getLongitude());
         messagingTemplate.convertAndSend("/topic/trip/" + tripId + "/location", location);
     }
 }

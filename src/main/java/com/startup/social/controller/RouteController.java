@@ -105,6 +105,18 @@ public class RouteController {
         return ResponseEntity.ok(transportService.confirmBoarding(userService.getCurrentUser(), id));
     }
 
+    /** Sürücü durakta beklemeye başladı (sunucu saati tutulur). */
+    @PostMapping("/requests/{id}/wait")
+    public ResponseEntity<RideRequestResponseDTO> startWaiting(@PathVariable Long id) {
+        return ResponseEntity.ok(transportService.startWaiting(userService.getCurrentUser(), id));
+    }
+
+    /** Sürücü: yolcu gelmedi (beklemeye başladıktan en az 3 dk sonra). */
+    @PostMapping("/requests/{id}/no-show")
+    public ResponseEntity<RideRequestResponseDTO> markNoShow(@PathVariable Long id) {
+        return ResponseEntity.ok(transportService.markNoShow(userService.getCurrentUser(), id));
+    }
+
     /** Sürücü yolcunun PIN'ini girer: {"pin":"1234"} */
     @PostMapping("/requests/{id}/boarding-pin")
     public ResponseEntity<RideRequestResponseDTO> confirmBoardingWithPin(@PathVariable Long id,

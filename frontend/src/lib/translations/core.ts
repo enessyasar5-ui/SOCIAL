@@ -60,4 +60,7 @@ export const CORE_EN: Record<string, string> = {
   'Google ile devam et': 'Continue with Google',
   'Zaten hesabin var mi? Giris yap': 'Already have an account? Sign in',
   'Hesabin yok mu? Kayit ol': "Don't have an account? Sign up",
+  'Bildirim izni verilmedi. Tarayıcı ayarlarından izin verebilirsin.': 'Notification permission was not granted. You can allow it in browser settings.',
+  'Bu cihazda anlık bildirim kullanılamıyor.': 'Push notifications are not available on this device.',
+  'Bildirimler açılamadı.': 'Could not turn on notifications.',
 };
