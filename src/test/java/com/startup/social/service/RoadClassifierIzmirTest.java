@@ -34,6 +34,14 @@ class RoadClassifierIzmirTest {
         assertEquals(BUS_STOP_ONLY, RoadClassifier.classify("TURN_LEFT", "Yeşildere Cd./D300/D550 üzerinde kalmak için soldan ilerleyin", 790));
         assertEquals(BUS_STOP_ONLY, RoadClassifier.classify("TURN_LEFT",
                 "Isparta - İzmir Yolu/Mürselpaşa Blv/Sivrihisar - Afyon - İzmir Yolu/D300/D550 üzerinde devam etmek için", 1_896));
+        // Altınyol'a Bostanlı/Karşıyaka'dan şerit birleşmesiyle giriş
+        assertEquals(BUS_STOP_ONLY, RoadClassifier.classify("MERGE", "Anadolu Cd./D550 girin", 1_461));
+        // Ankara Caddesi ana şeritleri (yan yol serbest)
+        assertEquals(BUS_STOP_ONLY, RoadClassifier.classify("TURN_SLIGHT_LEFT",
+                "Ankara Cd./Sivrihisar - Afyon - İzmir Yolu/D300/E96 yönünde hafif sola yönelin", 18));
+        // Şehir içi D-yolu caddeleri (otobüs duraklı) serbest kalır
+        assertEquals(MAIN_STREET, RoadClassifier.classify("STRAIGHT", "Yeşillik Cd./D300/D550 boyunca ilerlemek için düz devam edin", 912));
+        assertEquals(MAIN_STREET, RoadClassifier.classify("STRAIGHT", "Akçay Cd./D550 boyunca ilerlemek için düz devam edin", 1_247));
     }
 
     @Test

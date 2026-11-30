@@ -48,6 +48,10 @@ final class RoadClassifier {
 
     private static final Pattern SERVICE_ROAD = Pattern.compile("yan ?yol", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
+    /** Şehirlerarası yol adı: "Sivrihisar - Afyon - İzmir Yolu", "İzmir-Çanakkale Yolu". */
+    private static final Pattern INTERCITY_NAME = Pattern.compile(
+            "\\p{Lu}\\p{L}+ ?- ?\\p{Lu}\\p{L}+[^/]* Yolu", Pattern.UNICODE_CASE);
+
     /** Şehir içi cadde/bulvar adı. */
     private static final Pattern URBAN_NAME = Pattern.compile(
             "(^|[^\\p{L}])(cd|cad|caddesi|blv|bulvar|bulvarı|meydan|meydanı)([^\\p{L}]|$)",
@@ -122,6 +126,12 @@ final class RoadClassifier {
             }
             if (lengthMeters > STATE_ROAD_EXPRESSWAY_STEP_METERS) {
                 return RoadClass.BUS_STOP_ONLY; // "Anadolu Cd./D550" 5 km kavşaksız = Altınyol
+            }
+            if ("MERGE".equals(upperManeuver)) {
+                return RoadClass.BUS_STOP_ONLY; // D-yoluna şerit birleşmesiyle girilir = hızlı yol (Altınyol girişi)
+            }
+            if (INTERCITY_NAME.matcher(road).find()) {
+                return RoadClass.BUS_STOP_ONLY; // "Ankara Cd./Sivrihisar - Afyon - İzmir Yolu/D300": ana şeritler
             }
         }
         if (SERVICE_ROAD.matcher(road).find() || URBAN_NAME.matcher(road).find()) {

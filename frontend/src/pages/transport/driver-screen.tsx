@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { BottomSheet, type SheetState } from '../../components/bottom-sheet';
 import { DriverBoardingPinEntry } from '../../features/boarding-pin/boarding-pin';
 import { SafetyActions } from '../../features/trip-safety/trip-safety';
+import { ReportStopHazardButton } from '../../features/stop-hazards/stop-hazards';
 import { api } from '../../lib/api';
 import type {
   RideRequestResponse,
@@ -570,8 +571,9 @@ export function DriverActiveTripScreen({
             </section>
           )}
 
-          {/* ── Acil durum (özellik: trip-safety) ── */}
+          {/* ── Acil durum (özellik: trip-safety) + durulmaz nokta bildirimi (stop-hazards) ── */}
           <SafetyActions />
+          <ReportStopHazardButton />
 
           {/* ── Rota & navigasyon ── */}
           <section>

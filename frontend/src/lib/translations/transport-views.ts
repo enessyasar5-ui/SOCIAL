@@ -265,4 +265,7 @@ export const TRANSPORT_VIEWS_EN: Record<string, string> = {
   'Kaydedildi ✓': 'Saved ✓',
   'Telefon numarası geçersiz': 'Invalid phone number',
   'Önce 3 dakika bekle': 'Wait 3 minutes first',
+  'Bildirildi, teşekkürler ✓': 'Reported, thanks ✓',
+  'Burada araç durulmaz': "Cars can't stop here",
+  'Konum alınamadı': 'Could not get your location',
 };

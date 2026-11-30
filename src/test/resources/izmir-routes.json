@@ -1,0 +1,3494 @@
+[
+ {
+  "name": "Menemen → Bayraklı",
+  "steps": [
+   {
+    "meters": 34,
+    "maneuver": "DEPART",
+    "instructions": "Kumru Çk. yönünden Kumru Sk. konumuna doğru Kuzey yönünde ilerleyin",
+    "lat": 38.6076,
+    "lng": 27.06996
+   },
+   {
+    "meters": 219,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Kumru Sk. yönünde sağa dönün",
+    "lat": 38.6079,
+    "lng": 27.07002
+   },
+   {
+    "meters": 164,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Atatürk Cd. yönünde sağa dönün",
+    "lat": 38.60839,
+    "lng": 27.07243
+   },
+   {
+    "meters": 265,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Altuğ Karaburun Cd. yönünde devam edin",
+    "lat": 38.60738,
+    "lng": 27.07379
+   },
+   {
+    "meters": 112,
+    "maneuver": "TURN_LEFT",
+    "instructions": "İzmir-Çanakkale Yolu/D550 yönünde sola dönün",
+    "lat": 38.60581,
+    "lng": 27.07606
+   },
+   {
+    "meters": 403,
+    "maneuver": "MERGE",
+    "instructions": "İzmir-Çanakkale Yolu/D550 girin",
+    "lat": 38.60579,
+    "lng": 27.07715
+   },
+   {
+    "meters": 3773,
+    "maneuver": "TURN_LEFT",
+    "instructions": "İzmir-Çanakkale Yolu/D550 üzerinde kalmak için soldan ilerleyin",
+    "lat": 38.60232,
+    "lng": 27.07809
+   },
+   {
+    "meters": 502,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Seyrek/Çeşme yönündeki rampaya girin",
+    "lat": 38.57278,
+    "lng": 27.059
+   },
+   {
+    "meters": 15230,
+    "maneuver": "MERGE",
+    "instructions": "İzmir Çevre Yolu/O-30/E87 girin",
+    "lat": 38.5715,
+    "lng": 27.05358
+   },
+   {
+    "meters": 616,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Karşıyaka (Batı) çıkışına girin",
+    "lat": 38.4835,
+    "lng": 27.07791
+   },
+   {
+    "meters": 2586,
+    "maneuver": "MERGE",
+    "instructions": "Anadolu Cd./D550 girin",
+    "lat": 38.48387,
+    "lng": 27.08481
+   },
+   {
+    "meters": 281,
+    "maneuver": "STRAIGHT",
+    "instructions": "Anadolu Cd./D550 boyunca ilerlemek için düz devam edin",
+    "lat": 38.47117,
+    "lng": 27.10944
+   },
+   {
+    "meters": 1677,
+    "maneuver": "STRAIGHT",
+    "instructions": "Anadolu Cd./D550 boyunca ilerlemek için düz devam edin",
+    "lat": 38.46957,
+    "lng": 27.11193
+   },
+   {
+    "meters": 5455,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Anadolu Cd./D550 üzerinde kalmak için soldan ilerleyin\nD550 boyunca ilerleyin",
+    "lat": 38.46638,
+    "lng": 27.12937
+   },
+   {
+    "meters": 80,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün",
+    "lat": 38.44522,
+    "lng": 27.17127
+   },
+   {
+    "meters": 215,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün",
+    "lat": 38.44462,
+    "lng": 27.17095
+   },
+   {
+    "meters": 880,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün\nAradığınız yeri solda göreceksiniz",
+    "lat": 38.44375,
+    "lng": 27.16933
+   }
+  ]
+ },
+ {
+  "name": "Çiğli → Bornova Metro",
+  "steps": [
+   {
+    "meters": 50,
+    "maneuver": "DEPART",
+    "instructions": "8411. Sk. yönünden 8412/2. Sk. konumuna doğru Kuzeydoğu yönünde ilerleyin",
+    "lat": 38.49494,
+    "lng": 27.07011
+   },
+   {
+    "meters": 31,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "8412/2. Sk. yönünde sağa dönün",
+    "lat": 38.4953,
+    "lng": 27.07046
+   },
+   {
+    "meters": 72,
+    "maneuver": "TURN_LEFT",
+    "instructions": "8412/2. Sk. boyunca ilerlemek için sola dönün",
+    "lat": 38.49522,
+    "lng": 27.07079
+   },
+   {
+    "meters": 146,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "8410. Sk. yönünde devam edin",
+    "lat": 38.49549,
+    "lng": 27.07151
+   },
+   {
+    "meters": 149,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "8129. Sk. yönünde sağa dönün",
+    "lat": 38.49576,
+    "lng": 27.07305
+   },
+   {
+    "meters": 178,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "8129. Sk. boyunca ilerlemek için sağa dönün",
+    "lat": 38.49461,
+    "lng": 27.0733
+   },
+   {
+    "meters": 528,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Maltepe Cd. yönünde sağa dönün",
+    "lat": 38.4931,
+    "lng": 27.0728
+   },
+   {
+    "meters": 1436,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Anadolu Cd./D550 yönünde sola dönün",
+    "lat": 38.49058,
+    "lng": 27.06771
+   },
+   {
+    "meters": 11355,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Bornova/Çevreyolu yönünde İzmir Çevre Yolu/O-30/E87 girmek için hafif sağa yönelin",
+    "lat": 38.48485,
+    "lng": 27.08226
+   },
+   {
+    "meters": 591,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Bornova yönündeki 12 çıkışına girin",
+    "lat": 38.4704,
+    "lng": 27.1995
+   },
+   {
+    "meters": 494,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Yüzbaşı İbrahim Hakkı Cd. yönünde sola dönün",
+    "lat": 38.4657,
+    "lng": 27.20229
+   },
+   {
+    "meters": 181,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Gediz Cd. yönündeki 1. çıkışa girin",
+    "lat": 38.46533,
+    "lng": 27.20765
+   },
+   {
+    "meters": 164,
+    "maneuver": "TURN_LEFT",
+    "instructions": "550. Sk. yönünde sola dönün",
+    "lat": 38.46381,
+    "lng": 27.20836
+   },
+   {
+    "meters": 140,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "521/1. Sk yönünde sağa dönün",
+    "lat": 38.46436,
+    "lng": 27.2101
+   },
+   {
+    "meters": 214,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Mustafa Kemal Cd. yönünde sola dönün",
+    "lat": 38.46318,
+    "lng": 27.21068
+   },
+   {
+    "meters": 166,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "159. Sk. yönünde sağa dönün",
+    "lat": 38.46359,
+    "lng": 27.21295
+   },
+   {
+    "meters": 103,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Süvari Cd. yönünde sola dönün",
+    "lat": 38.46226,
+    "lng": 27.21384
+   },
+   {
+    "meters": 182,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "156. Sk. yönünde sağa dönün\nAradığınız yeri solda göreceksiniz",
+    "lat": 38.46287,
+    "lng": 27.21473
+   }
+  ]
+ },
+ {
+  "name": "Mavişehir → Alsancak Gar",
+  "steps": [
+   {
+    "meters": 66,
+    "maneuver": "DEPART",
+    "instructions": "Aziz Nesin Blv. yönünde Güney ilerleyin",
+    "lat": 38.47292,
+    "lng": 27.07756
+   },
+   {
+    "meters": 486,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Aziz Nesin Blv. yönünde sola dönün",
+    "lat": 38.47232,
+    "lng": 27.07757
+   },
+   {
+    "meters": 793,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Nevzat Çobanoğlu Blv yönünde sağa dönün",
+    "lat": 38.47314,
+    "lng": 27.08275
+   },
+   {
+    "meters": 89,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan 3. çıkışa girin",
+    "lat": 38.46743,
+    "lng": 27.08784
+   },
+   {
+    "meters": 794,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "6436/1 Sk yönünde devam edin",
+    "lat": 38.46711,
+    "lng": 27.08851
+   },
+   {
+    "meters": 108,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Caher Dudayev Blv yönündeki 2. çıkışa girin",
+    "lat": 38.46426,
+    "lng": 27.09542
+   },
+   {
+    "meters": 853,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Caher Dudayev Blv üzerinde kalmak için soldan ilerleyin",
+    "lat": 38.46471,
+    "lng": 27.09647
+   },
+   {
+    "meters": 672,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Gün Sazak Bulvari/Ordu Blv yönünde sağa dönün",
+    "lat": 38.46998,
+    "lng": 27.10285
+   },
+   {
+    "meters": 81,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Girne Blv yönünde sola dönün",
+    "lat": 38.46771,
+    "lng": 27.10985
+   },
+   {
+    "meters": 338,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Konak/Aydin/İstanbul/Ankara yönündeki rampaya girin",
+    "lat": 38.46829,
+    "lng": 27.11028
+   },
+   {
+    "meters": 1461,
+    "maneuver": "MERGE",
+    "instructions": "Anadolu Cd./D550 girin",
+    "lat": 38.46837,
+    "lng": 27.11388
+   },
+   {
+    "meters": 5996,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Anadolu Cd./D550 üzerinde kalmak için soldan ilerleyin\nD550 boyunca ilerleyin",
+    "lat": 38.46638,
+    "lng": 27.12937
+   },
+   {
+    "meters": 1606,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Alsancak çıkışına girin",
+    "lat": 38.44064,
+    "lng": 27.16948
+   },
+   {
+    "meters": 438,
+    "maneuver": "MERGE",
+    "instructions": "Liman Cd. girin",
+    "lat": 38.44074,
+    "lng": 27.15208
+   },
+   {
+    "meters": 176,
+    "maneuver": "STRAIGHT",
+    "instructions": "Atatürk Cd. yönünde dümdüz ilerleyin",
+    "lat": 38.43937,
+    "lng": 27.1474
+   },
+   {
+    "meters": 59,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "1462. Sk. yönünde sağa dönün",
+    "lat": 38.43783,
+    "lng": 27.1475
+   },
+   {
+    "meters": 39,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "1458. Sk. yönünde sağa dönün",
+    "lat": 38.43784,
+    "lng": 27.14682
+   },
+   {
+    "meters": 70,
+    "maneuver": "TURN_LEFT",
+    "instructions": "1463. Sk. yönünde sola dönün\nAradığınız yeri solda göreceksiniz",
+    "lat": 38.43819,
+    "lng": 27.14678
+   }
+  ]
+ },
+ {
+  "name": "Bostanlı → Bayraklı",
+  "steps": [
+   {
+    "meters": 8,
+    "maneuver": "DEPART",
+    "instructions": "1735. Sk. yönünden Bestekar Yusuf Nalkesen Sok. konumuna doğru Kuzeybatı yönünde ilerleyin",
+    "lat": 38.45997,
+    "lng": 27.09598
+   },
+   {
+    "meters": 65,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Bestekar Yusuf Nalkesen Sok. yönünde sağa dönün",
+    "lat": 38.46001,
+    "lng": 27.0959
+   },
+   {
+    "meters": 40,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Bestekar Sadi Hoşses Sk yönünde sola dönün",
+    "lat": 38.46058,
+    "lng": 27.09609
+   },
+   {
+    "meters": 412,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "6323. Sk. yönünde sağa dönün",
+    "lat": 38.46075,
+    "lng": 27.09569
+   },
+   {
+    "meters": 86,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Caher Dudayev Blv yönündeki 1. çıkışa girin",
+    "lat": 38.46429,
+    "lng": 27.09566
+   },
+   {
+    "meters": 853,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Caher Dudayev Blv üzerinde kalmak için soldan ilerleyin",
+    "lat": 38.46471,
+    "lng": 27.09647
+   },
+   {
+    "meters": 672,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Gün Sazak Bulvari/Ordu Blv yönünde sağa dönün",
+    "lat": 38.46998,
+    "lng": 27.10285
+   },
+   {
+    "meters": 81,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Girne Blv yönünde sola dönün",
+    "lat": 38.46771,
+    "lng": 27.10985
+   },
+   {
+    "meters": 338,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Konak/Aydin/İstanbul/Ankara yönündeki rampaya girin",
+    "lat": 38.46829,
+    "lng": 27.11028
+   },
+   {
+    "meters": 1461,
+    "maneuver": "MERGE",
+    "instructions": "Anadolu Cd./D550 girin",
+    "lat": 38.46837,
+    "lng": 27.11388
+   },
+   {
+    "meters": 5455,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Anadolu Cd./D550 üzerinde kalmak için soldan ilerleyin\nD550 boyunca ilerleyin",
+    "lat": 38.46638,
+    "lng": 27.12937
+   },
+   {
+    "meters": 80,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün",
+    "lat": 38.44522,
+    "lng": 27.17127
+   },
+   {
+    "meters": 215,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün",
+    "lat": 38.44462,
+    "lng": 27.17095
+   },
+   {
+    "meters": 880,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün\nAradığınız yeri solda göreceksiniz",
+    "lat": 38.44375,
+    "lng": 27.16933
+   }
+  ]
+ },
+ {
+  "name": "Karşıyaka Çarşı → Konak",
+  "steps": [
+   {
+    "meters": 828,
+    "maneuver": "DEPART",
+    "instructions": "Doç. Dr. Bahriye Üçok Blv. yönünden Berin Taşan Sk konumuna doğru Kuzey yönünde ilerleyin",
+    "lat": 38.45911,
+    "lng": 27.11466
+   },
+   {
+    "meters": 43,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Cevdet Bilsay Cd. yönündeki 1. çıkışa girin",
+    "lat": 38.46648,
+    "lng": 27.11578
+   },
+   {
+    "meters": 119,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Zübeyde Hanım Cd. yönünde sola dönün",
+    "lat": 38.4665,
+    "lng": 27.11625
+   },
+   {
+    "meters": 1195,
+    "maneuver": "MERGE",
+    "instructions": "Anadolu Cd./D550 girin",
+    "lat": 38.46745,
+    "lng": 27.11665
+   },
+   {
+    "meters": 6208,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Anadolu Cd./D550 üzerinde kalmak için soldan ilerleyin\nD550 boyunca ilerleyin",
+    "lat": 38.46638,
+    "lng": 27.12937
+   },
+   {
+    "meters": 1896,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Isparta - İzmir Yolu/Mürselpaşa Blv/Sivrihisar - Afyon - İzmir Yolu/D300/D550 üzerinde devam etmek için soldan ilerleyin",
+    "lat": 38.4392,
+    "lng": 27.16788
+   },
+   {
+    "meters": 276,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Basmane/Şehir Merkezi çıkışına girin",
+    "lat": 38.42704,
+    "lng": 27.15266
+   },
+   {
+    "meters": 661,
+    "maneuver": "STRAIGHT",
+    "instructions": "Isparta - İzmir Yolu/Mürsel Paşa Blv/Sivrihisar - Afyon - İzmir Yolu yönünde dümdüz ilerleyin",
+    "lat": 38.42515,
+    "lng": 27.15065
+   },
+   {
+    "meters": 512,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "9 Eylül Meydanı döner kavşağından Gazi Blv. yönündeki 5. çıkışa girin\nBu yolun bölümleri 07:00–15:00 kapalıdır",
+    "lat": 38.42394,
+    "lng": 27.1433
+   },
+   {
+    "meters": 424,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Gazi Osman Paşa Blv. yönünde sola dönün\nBu yolun bölümleri 07:00–15:00 kapalıdır",
+    "lat": 38.42405,
+    "lng": 27.13779
+   },
+   {
+    "meters": 231,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Eşrefpaşa Cd. yönünde devam edin",
+    "lat": 38.4204,
+    "lng": 27.13697
+   },
+   {
+    "meters": 116,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "920. Sk. yönünde sağa dönün",
+    "lat": 38.41834,
+    "lng": 27.13679
+   },
+   {
+    "meters": 43,
+    "maneuver": "TURN_LEFT",
+    "instructions": "920. Sk. boyunca ilerlemek için sola dönün",
+    "lat": 38.41847,
+    "lng": 27.13548
+   },
+   {
+    "meters": 130,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "920. Sk. boyunca ilerlemek için sağa dönün",
+    "lat": 38.41819,
+    "lng": 27.13527
+   },
+   {
+    "meters": 279,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Anafartalar Cd. yönünde sola dönün",
+    "lat": 38.41892,
+    "lng": 27.13434
+   },
+   {
+    "meters": 213,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Anafartalar Cd. boyunca ilerlemek için sola dönün",
+    "lat": 38.41845,
+    "lng": 27.13171
+   },
+   {
+    "meters": 24,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "İzmir Valiliği İç yolu yönünde devam edin",
+    "lat": 38.41846,
+    "lng": 27.12932
+   }
+  ]
+ },
+ {
+  "name": "Çiğli AOSB → Karşıyaka Çarşı",
+  "steps": [
+   {
+    "meters": 281,
+    "maneuver": "DEPART",
+    "instructions": "10039. Sk. yönünden 10037. Sk. konumuna doğru Kuzey yönünde ilerleyin",
+    "lat": 38.5,
+    "lng": 27.02998
+   },
+   {
+    "meters": 639,
+    "maneuver": "UTURN_LEFT",
+    "instructions": "10037. Sk. konumunda U dönüşü yapın",
+    "lat": 38.50253,
+    "lng": 27.03008
+   },
+   {
+    "meters": 628,
+    "maneuver": "TURN_LEFT",
+    "instructions": "10035. Sk. yönünde sola dönün",
+    "lat": 38.49688,
+    "lng": 27.02978
+   },
+   {
+    "meters": 254,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Mustafa Kemal Atatürk Blv. yönünde sağa dönün",
+    "lat": 38.4966,
+    "lng": 27.03691
+   },
+   {
+    "meters": 60,
+    "maneuver": "TURN_SLIGHT_RIGHT",
+    "instructions": "Eski Havaalanı Cd. yönünde hafif sağa yönelin",
+    "lat": 38.49432,
+    "lng": 27.03682
+   },
+   {
+    "meters": 765,
+    "maneuver": "MERGE",
+    "instructions": "Eski Havaalanı Cd. girin",
+    "lat": 38.49392,
+    "lng": 27.03637
+   },
+   {
+    "meters": 321,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Karşıyaka/Havalimanı yönündeki rampaya girin",
+    "lat": 38.49406,
+    "lng": 27.02758
+   },
+   {
+    "meters": 5619,
+    "maneuver": "MERGE",
+    "instructions": "İzmir Çevre Yolu/O-30/E87 girin",
+    "lat": 38.49462,
+    "lng": 27.02816
+   },
+   {
+    "meters": 616,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Karşıyaka (Batı) çıkışına girin",
+    "lat": 38.4835,
+    "lng": 27.07791
+   },
+   {
+    "meters": 2586,
+    "maneuver": "MERGE",
+    "instructions": "Anadolu Cd./D550 girin",
+    "lat": 38.48387,
+    "lng": 27.08481
+   },
+   {
+    "meters": 281,
+    "maneuver": "STRAIGHT",
+    "instructions": "Anadolu Cd./D550 boyunca ilerlemek için düz devam edin",
+    "lat": 38.47117,
+    "lng": 27.10944
+   },
+   {
+    "meters": 382,
+    "maneuver": "STRAIGHT",
+    "instructions": "Anadolu Cd./D550 boyunca ilerlemek için düz devam edin",
+    "lat": 38.46957,
+    "lng": 27.11193
+   },
+   {
+    "meters": 121,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "1830/2. Sk. yönünde sağa dönün",
+    "lat": 38.46765,
+    "lng": 27.11554
+   },
+   {
+    "meters": 898,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Doç. Dr. Bahriye Üçok Blv. yönündeki 2. çıkışa girin",
+    "lat": 38.46666,
+    "lng": 27.11563
+   },
+   {
+    "meters": 107,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan 4. çıkışa girin ve Doç. Dr. Bahriye Üçok Blv. boyunca ilerleyin\nAradığınız yeri sağda göreceksiniz",
+    "lat": 38.45868,
+    "lng": 27.11448
+   }
+  ]
+ },
+ {
+  "name": "Bornova Metro → Balçova",
+  "steps": [
+   {
+    "meters": 95,
+    "maneuver": "DEPART",
+    "instructions": "156. Sk. yönünden Fevzi Çakmak Cd. konumuna doğru Güneydoğu yönünde ilerleyin",
+    "lat": 38.46173,
+    "lng": 27.21635
+   },
+   {
+    "meters": 246,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Fevzi Çakmak Cd. yönünde sağa dönün",
+    "lat": 38.46118,
+    "lng": 27.21718
+   },
+   {
+    "meters": 489,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün",
+    "lat": 38.4593,
+    "lng": 27.21634
+   },
+   {
+    "meters": 526,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Ankara Cd. Yanyolu yönündeki 2. çıkışa girin",
+    "lat": 38.45874,
+    "lng": 27.21093
+   },
+   {
+    "meters": 81,
+    "maneuver": "RAMP_LEFT",
+    "instructions": "Liman/Alsancak/Konak yönünde soldaki rampaya girin",
+    "lat": 38.45745,
+    "lng": 27.20519
+   },
+   {
+    "meters": 3864,
+    "maneuver": "MERGE",
+    "instructions": "Ankara Cd./Isparta - İzmir Yolu/Sivrihisar - Afyon - İzmir Yolu/İstanbul - İzmir Otoyolu/D300 girin\nIsparta - İzmir Yolu/Sivrihisar - Afyon - İzmir Yolu/D300 boyunca ilerleyin",
+    "lat": 38.45704,
+    "lng": 27.20443
+   },
+   {
+    "meters": 1896,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Isparta - İzmir Yolu/Mürselpaşa Blv/Sivrihisar - Afyon - İzmir Yolu/D300/D550 üzerinde devam etmek için soldan ilerleyin",
+    "lat": 38.4392,
+    "lng": 27.16788
+   },
+   {
+    "meters": 276,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Basmane/Şehir Merkezi çıkışına girin",
+    "lat": 38.42704,
+    "lng": 27.15266
+   },
+   {
+    "meters": 661,
+    "maneuver": "STRAIGHT",
+    "instructions": "Isparta - İzmir Yolu/Mürsel Paşa Blv/Sivrihisar - Afyon - İzmir Yolu yönünde dümdüz ilerleyin",
+    "lat": 38.42515,
+    "lng": 27.15065
+   },
+   {
+    "meters": 1000,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "9 Eylül Meydanı döner kavşağından Gazi Blv. yönündeki 5. çıkışa girin\nBu yolun bölümleri belirli saatler veya günlerde kapalı olabilir",
+    "lat": 38.42394,
+    "lng": 27.1433
+   },
+   {
+    "meters": 655,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Cumhuriyet Blv yönünde sola dönün",
+    "lat": 38.42445,
+    "lng": 27.13222
+   },
+   {
+    "meters": 4314,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Mustafa Kemal Sahil Blv. yönünde devam edin",
+    "lat": 38.41992,
+    "lng": 27.128
+   },
+   {
+    "meters": 1709,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Mustafa Kemal Sahil Blv. üzerinde kalmak için sağdan ilerleyin",
+    "lat": 38.39927,
+    "lng": 27.08964
+   },
+   {
+    "meters": 95,
+    "maneuver": "TURN_SLIGHT_LEFT",
+    "instructions": "Ş. B. Ali Resmi Tufan Cd. yönünde hafif sola yönelin",
+    "lat": 38.40341,
+    "lng": 27.07186
+   },
+   {
+    "meters": 298,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Ş. B. Ali Resmi Tufan Cd. yönünde devam edin",
+    "lat": 38.40327,
+    "lng": 27.07086
+   },
+   {
+    "meters": 552,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşakta, Ay Sk. üzerinden düz devam edin",
+    "lat": 38.40129,
+    "lng": 27.06858
+   },
+   {
+    "meters": 420,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Mithatpaşa Cd. yönünde sağa dönün",
+    "lat": 38.39736,
+    "lng": 27.065
+   },
+   {
+    "meters": 241,
+    "maneuver": "TURN_SLIGHT_RIGHT",
+    "instructions": "Mithatpaşa Cd. Yanyolu yönünde hafif sağa dönün",
+    "lat": 38.39607,
+    "lng": 27.06064
+   },
+   {
+    "meters": 542,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan 2. çıkışa girin ve Mithatpaşa Cd. Yanyolu boyunca ilerleyin",
+    "lat": 38.39563,
+    "lng": 27.05795
+   },
+   {
+    "meters": 299,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Sarmaşık Cd. yönünde sola dönün",
+    "lat": 38.39416,
+    "lng": 27.0522
+   },
+   {
+    "meters": 62,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan 1. çıkışa girin ve Sarmaşık Cd. boyunca ilerleyin",
+    "lat": 38.39152,
+    "lng": 27.05206
+   },
+   {
+    "meters": 284,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Timurlenk Sk. yönünde sola dönün",
+    "lat": 38.39121,
+    "lng": 27.05152
+   },
+   {
+    "meters": 213,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Yeşil Cami Sk. yönünde sağa dönün\nAradığınız yeri sağda göreceksiniz",
+    "lat": 38.38881,
+    "lng": 27.05243
+   }
+  ]
+ },
+ {
+  "name": "Ege Üni → Fuar",
+  "steps": [
+   {
+    "meters": 271,
+    "maneuver": "DEPART",
+    "instructions": "Ege Ünv. yönünden Güney yönünde ilerleyin\nKullanımı kısıtlı yol",
+    "lat": 38.456,
+    "lng": 27.22817
+   },
+   {
+    "meters": 1062,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Ege Ünv. boyunca ilerlemek için sağa dönün\nKullanımı kısıtlı yol\n1 döner kavşaktan geçin",
+    "lat": 38.45356,
+    "lng": 27.22818
+   },
+   {
+    "meters": 852,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Ege Ünv. Ögrenci Köyü İç Yol yönündeki 1. çıkışa girin\nKullanımı kısıtlı yol\n2 tane döner kavşaktan geçin",
+    "lat": 38.45344,
+    "lng": 27.21614
+   },
+   {
+    "meters": 19,
+    "maneuver": "MERGE",
+    "instructions": "Üniversite Cd. girin",
+    "lat": 38.45786,
+    "lng": 27.21047
+   },
+   {
+    "meters": 640,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Ankara Cd. Yanyolu yönündeki 3. çıkışa girin",
+    "lat": 38.45801,
+    "lng": 27.21057
+   },
+   {
+    "meters": 81,
+    "maneuver": "RAMP_LEFT",
+    "instructions": "Liman/Alsancak/Konak yönünde soldaki rampaya girin",
+    "lat": 38.45745,
+    "lng": 27.20519
+   },
+   {
+    "meters": 3864,
+    "maneuver": "MERGE",
+    "instructions": "Ankara Cd./Isparta - İzmir Yolu/Sivrihisar - Afyon - İzmir Yolu/İstanbul - İzmir Otoyolu/D300 girin\nIsparta - İzmir Yolu/Sivrihisar - Afyon - İzmir Yolu/D300 boyunca ilerleyin",
+    "lat": 38.45704,
+    "lng": 27.20443
+   },
+   {
+    "meters": 1896,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Isparta - İzmir Yolu/Mürselpaşa Blv/Sivrihisar - Afyon - İzmir Yolu/D300/D550 üzerinde devam etmek için soldan ilerleyin",
+    "lat": 38.4392,
+    "lng": 27.16788
+   },
+   {
+    "meters": 276,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Basmane/Şehir Merkezi çıkışına girin",
+    "lat": 38.42704,
+    "lng": 27.15266
+   },
+   {
+    "meters": 309,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "1397. Sk. yönünde sağa dönün",
+    "lat": 38.42515,
+    "lng": 27.15065
+   },
+   {
+    "meters": 88,
+    "maneuver": "STRAIGHT",
+    "instructions": "Dümdüz ilerleyin",
+    "lat": 38.42555,
+    "lng": 27.14715
+   }
+  ]
+ },
+ {
+  "name": "Buca Koop → Konak",
+  "steps": [
+   {
+    "meters": 54,
+    "maneuver": "DEPART",
+    "instructions": "552. Sk. yönünde Kuzeydoğu ilerleyin",
+    "lat": 38.387,
+    "lng": 27.175
+   },
+   {
+    "meters": 9,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "552. Sk. yönünde sağa dönün",
+    "lat": 38.38734,
+    "lng": 27.17545
+   },
+   {
+    "meters": 27,
+    "maneuver": "TURN_LEFT",
+    "instructions": "88. Sk. yönünde sola dönün",
+    "lat": 38.38727,
+    "lng": 27.17549
+   },
+   {
+    "meters": 464,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Erdem Cd. yönünde sola dönün",
+    "lat": 38.38742,
+    "lng": 27.17573
+   },
+   {
+    "meters": 536,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan 1. çıkışa girin ve Erdem Cd. boyunca ilerleyin",
+    "lat": 38.39096,
+    "lng": 27.17297
+   },
+   {
+    "meters": 224,
+    "maneuver": "MERGE",
+    "instructions": "Gazi Osman Paşa Cd. girin",
+    "lat": 38.39468,
+    "lng": 27.16929
+   },
+   {
+    "meters": 581,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan İstiklal Cd. yönündeki 3. çıkışa girin",
+    "lat": 38.3967,
+    "lng": 27.16932
+   },
+   {
+    "meters": 38,
+    "maneuver": "TURN_LEFT",
+    "instructions": "869/1. Sk. yönünde sola dönün",
+    "lat": 38.39839,
+    "lng": 27.16334
+   },
+   {
+    "meters": 698,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "367. Sk. yönünde sağa dönün",
+    "lat": 38.39806,
+    "lng": 27.16326
+   },
+   {
+    "meters": 69,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Onat Cd. yönünde sağa dönün",
+    "lat": 38.40006,
+    "lng": 27.1557
+   },
+   {
+    "meters": 1099,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan 806. Sk./Homeros Blv yönündeki 3. çıkışa girin\nHomeros Blv boyunca ilerleyin",
+    "lat": 38.40064,
+    "lng": 27.15594
+   },
+   {
+    "meters": 2180,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Konak Tüneli yönündeki 2. çıkışa girin",
+    "lat": 38.40247,
+    "lng": 27.1441
+   },
+   {
+    "meters": 109,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Halil Rıfat Paşa Cd. çıkışına girin",
+    "lat": 38.4159,
+    "lng": 27.12752
+   },
+   {
+    "meters": 181,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Soldan devam edin",
+    "lat": 38.41661,
+    "lng": 27.12672
+   },
+   {
+    "meters": 106,
+    "maneuver": "RAMP_LEFT",
+    "instructions": "Halil Rıfat Paşa Cd. yönündeki rampaya doğru sola yönelin",
+    "lat": 38.41616,
+    "lng": 27.12651
+   },
+   {
+    "meters": 112,
+    "maneuver": "TURN_SLIGHT_RIGHT",
+    "instructions": "Halil Rıfat Paşa Cd. yönünde hafif sağa dönün",
+    "lat": 38.4157,
+    "lng": 27.12756
+   },
+   {
+    "meters": 137,
+    "maneuver": "STRAIGHT",
+    "instructions": "Birleşmiş Milletler Cd. yönünde dümdüz ilerleyin",
+    "lat": 38.41481,
+    "lng": 27.12815
+   },
+   {
+    "meters": 97,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Halil Rıfat Paşa Cd. yönünde sola dönün",
+    "lat": 38.41423,
+    "lng": 27.12902
+   },
+   {
+    "meters": 121,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "451. Sk. yönünde sağa dönün",
+    "lat": 38.41504,
+    "lng": 27.12859
+   },
+   {
+    "meters": 55,
+    "maneuver": "TURN_LEFT",
+    "instructions": "452. Sk. yönünde sola dönün",
+    "lat": 38.41518,
+    "lng": 27.12986
+   },
+   {
+    "meters": 62,
+    "maneuver": "TURN_LEFT",
+    "instructions": "452. Sk. boyunca ilerlemek için sola dönün",
+    "lat": 38.41565,
+    "lng": 27.13004
+   },
+   {
+    "meters": 294,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "846. Sk. yönünde sağa dönün",
+    "lat": 38.41604,
+    "lng": 27.12953
+   },
+   {
+    "meters": 117,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Anafartalar Cd. yönünde sola dönün",
+    "lat": 38.41829,
+    "lng": 27.13064
+   },
+   {
+    "meters": 24,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "İzmir Valiliği İç yolu yönünde devam edin",
+    "lat": 38.41846,
+    "lng": 27.12932
+   }
+  ]
+ },
+ {
+  "name": "Buca Koop → Bayraklı",
+  "steps": [
+   {
+    "meters": 54,
+    "maneuver": "DEPART",
+    "instructions": "552. Sk. yönünde Kuzeydoğu ilerleyin",
+    "lat": 38.387,
+    "lng": 27.175
+   },
+   {
+    "meters": 9,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "552. Sk. yönünde sağa dönün",
+    "lat": 38.38734,
+    "lng": 27.17545
+   },
+   {
+    "meters": 27,
+    "maneuver": "TURN_LEFT",
+    "instructions": "88. Sk. yönünde sola dönün",
+    "lat": 38.38727,
+    "lng": 27.17549
+   },
+   {
+    "meters": 464,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Erdem Cd. yönünde sola dönün",
+    "lat": 38.38742,
+    "lng": 27.17573
+   },
+   {
+    "meters": 536,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan 1. çıkışa girin ve Erdem Cd. boyunca ilerleyin",
+    "lat": 38.39096,
+    "lng": 27.17297
+   },
+   {
+    "meters": 224,
+    "maneuver": "MERGE",
+    "instructions": "Gazi Osman Paşa Cd. girin",
+    "lat": 38.39468,
+    "lng": 27.16929
+   },
+   {
+    "meters": 581,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan İstiklal Cd. yönündeki 3. çıkışa girin",
+    "lat": 38.3967,
+    "lng": 27.16932
+   },
+   {
+    "meters": 38,
+    "maneuver": "TURN_LEFT",
+    "instructions": "869/1. Sk. yönünde sola dönün",
+    "lat": 38.39839,
+    "lng": 27.16334
+   },
+   {
+    "meters": 698,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "367. Sk. yönünde sağa dönün",
+    "lat": 38.39806,
+    "lng": 27.16326
+   },
+   {
+    "meters": 69,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Onat Cd. yönünde sağa dönün",
+    "lat": 38.40006,
+    "lng": 27.1557
+   },
+   {
+    "meters": 1099,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan 806. Sk./Homeros Blv yönündeki 3. çıkışa girin\nHomeros Blv boyunca ilerleyin",
+    "lat": 38.40064,
+    "lng": 27.15594
+   },
+   {
+    "meters": 309,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Bornova/Karşıyaka/Çanakkale/Manisa/Ankara/İstanbul yönündeki Yeşildere Cd./D300/D550 rampasına doğru 1. çıkışa girin",
+    "lat": 38.40247,
+    "lng": 27.1441
+   },
+   {
+    "meters": 5434,
+    "maneuver": "MERGE",
+    "instructions": "Yeşildere Cd./D300/D550 girin\nD300/D550 boyunca ilerleyin",
+    "lat": 38.40501,
+    "lng": 27.14405
+   },
+   {
+    "meters": 1988,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Mürselpaşa Blv/D550 üzerinde devam etmek için sağdan ilerleyin, Karşıyaka/Çanakkale/Bayraklı/Smyrna tabelalarını takip edin",
+    "lat": 38.4416,
+    "lng": 27.17051
+   },
+   {
+    "meters": 233,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "1597/1. Sk çıkışına girin",
+    "lat": 38.45802,
+    "lng": 27.16625
+   },
+   {
+    "meters": 508,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "1597/1. Sk hafif sağa döner ve Nursultan Nazarbayev Cd başlar",
+    "lat": 38.45998,
+    "lng": 27.16601
+   },
+   {
+    "meters": 95,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Smyrna Meydanı döner kavşağından 1912. Sk. yönündeki 3. çıkışa girin",
+    "lat": 38.4618,
+    "lng": 27.17133
+   },
+   {
+    "meters": 211,
+    "maneuver": "TURN_SLIGHT_LEFT",
+    "instructions": "Nursultan Nazarbayev Cd yönünde hafif sola dönün",
+    "lat": 38.46208,
+    "lng": 27.17104
+   },
+   {
+    "meters": 275,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Nursultan Nazarbayev Cd üzerinde kalmak için soldan ilerleyin",
+    "lat": 38.4612,
+    "lng": 27.16889
+   },
+   {
+    "meters": 306,
+    "maneuver": "STRAIGHT",
+    "instructions": "Liman/Konak/Havalimanıt/Aydın yönündeki rampaya girin",
+    "lat": 38.46009,
+    "lng": 27.16607
+   },
+   {
+    "meters": 1788,
+    "maneuver": "MERGE",
+    "instructions": "Mürselpaşa Blv/D550 girin",
+    "lat": 38.46031,
+    "lng": 27.16489
+   },
+   {
+    "meters": 80,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün",
+    "lat": 38.44522,
+    "lng": 27.17127
+   },
+   {
+    "meters": 215,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün",
+    "lat": 38.44462,
+    "lng": 27.17095
+   },
+   {
+    "meters": 880,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün\nAradığınız yeri solda göreceksiniz",
+    "lat": 38.44375,
+    "lng": 27.16933
+   }
+  ]
+ },
+ {
+  "name": "Karabağlar → Alsancak Gar",
+  "steps": [
+   {
+    "meters": 10,
+    "maneuver": "DEPART",
+    "instructions": "5770/16. Sk. yönünden 5770/5. Sk. konumuna doğru Doğu yönünde ilerleyin",
+    "lat": 38.37999,
+    "lng": 27.13
+   },
+   {
+    "meters": 93,
+    "maneuver": "TURN_LEFT",
+    "instructions": "5770/5. Sk. yönünde sola dönün",
+    "lat": 38.37997,
+    "lng": 27.13011
+   },
+   {
+    "meters": 85,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "5794. Sk. yönünde sağa dönün",
+    "lat": 38.3808,
+    "lng": 27.13004
+   },
+   {
+    "meters": 77,
+    "maneuver": "TURN_LEFT",
+    "instructions": "4032. Sk. yönünde sola dönün",
+    "lat": 38.38122,
+    "lng": 27.13083
+   },
+   {
+    "meters": 172,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "5780. Sk. yönünde devam edin",
+    "lat": 38.38188,
+    "lng": 27.13076
+   },
+   {
+    "meters": 9,
+    "maneuver": "TURN_LEFT",
+    "instructions": "5760. Sk. yönünde sola dönün",
+    "lat": 38.38315,
+    "lng": 27.13166
+   },
+   {
+    "meters": 197,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "5767. Sk. yönünde sağa dönün",
+    "lat": 38.38319,
+    "lng": 27.13158
+   },
+   {
+    "meters": 105,
+    "maneuver": "TURN_LEFT",
+    "instructions": "5758. Sk. yönünde sola dönün",
+    "lat": 38.3844,
+    "lng": 27.13323
+   },
+   {
+    "meters": 147,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "5758/2. Sk. yönünde sağa dönün",
+    "lat": 38.38519,
+    "lng": 27.1328
+   },
+   {
+    "meters": 66,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Yeşillik Cd. Yanyolu yönünde sağa dönün",
+    "lat": 38.38517,
+    "lng": 27.13448
+   },
+   {
+    "meters": 1132,
+    "maneuver": "TURN_SHARP_LEFT",
+    "instructions": "Yeşillik Cd./D300/D550 yönünde tam sola dönün",
+    "lat": 38.38458,
+    "lng": 27.13448
+   },
+   {
+    "meters": 912,
+    "maneuver": "STRAIGHT",
+    "instructions": "Yeşillik Cd./D300/D550 boyunca ilerlemek için düz devam edin",
+    "lat": 38.39435,
+    "lng": 27.13544
+   },
+   {
+    "meters": 4767,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Yeşildere Cd./D300/D550 üzerinde devam etmek için soldan ilerleyin\nD300/D550 boyunca ilerleyin",
+    "lat": 38.40059,
+    "lng": 27.1416
+   },
+   {
+    "meters": 380,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Liman/Alsancak/Stadyum çıkışına girin",
+    "lat": 38.43371,
+    "lng": 27.16087
+   },
+   {
+    "meters": 65,
+    "maneuver": "MERGE",
+    "instructions": "Şehitler Cd. girin",
+    "lat": 38.43581,
+    "lng": 27.16413
+   },
+   {
+    "meters": 184,
+    "maneuver": "STRAIGHT",
+    "instructions": "Liman/Alsancak/Çınarlı çıkışına girin",
+    "lat": 38.43553,
+    "lng": 27.16479
+   },
+   {
+    "meters": 301,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Liman/Alsancak yönündeki Halkapınar Kavşağı rampasına doğru 2. çıkışa girin",
+    "lat": 38.43468,
+    "lng": 27.16659
+   },
+   {
+    "meters": 349,
+    "maneuver": "STRAIGHT",
+    "instructions": "Liman/Alsancak yönündeki rampaya girin",
+    "lat": 38.43653,
+    "lng": 27.1662
+   },
+   {
+    "meters": 650,
+    "maneuver": "TURN_SLIGHT_LEFT",
+    "instructions": "Halkapınar Kavşağı yönünde hafif sola dönün",
+    "lat": 38.43885,
+    "lng": 27.16388
+   },
+   {
+    "meters": 850,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Liman Cd. yönünde devam edin",
+    "lat": 38.44044,
+    "lng": 27.15672
+   },
+   {
+    "meters": 176,
+    "maneuver": "STRAIGHT",
+    "instructions": "Atatürk Cd. yönünde dümdüz ilerleyin",
+    "lat": 38.43937,
+    "lng": 27.1474
+   },
+   {
+    "meters": 59,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "1462. Sk. yönünde sağa dönün",
+    "lat": 38.43783,
+    "lng": 27.1475
+   },
+   {
+    "meters": 39,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "1458. Sk. yönünde sağa dönün",
+    "lat": 38.43784,
+    "lng": 27.14682
+   },
+   {
+    "meters": 70,
+    "maneuver": "TURN_LEFT",
+    "instructions": "1463. Sk. yönünde sola dönün\nAradığınız yeri solda göreceksiniz",
+    "lat": 38.43819,
+    "lng": 27.14678
+   }
+  ]
+ },
+ {
+  "name": "Hatay → Bornova Metro",
+  "steps": [
+   {
+    "meters": 379,
+    "maneuver": "DEPART",
+    "instructions": "Şht. Ceysu Ceylan Sk. yönünden 155. Sk. konumuna doğru Güneydoğu yönünde ilerleyin",
+    "lat": 38.40488,
+    "lng": 27.10481
+   },
+   {
+    "meters": 1511,
+    "maneuver": "TURN_LEFT",
+    "instructions": "İnönü Cd. yönünde sola dönün",
+    "lat": 38.40161,
+    "lng": 27.10591
+   },
+   {
+    "meters": 58,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Halide Edip Adıvar Cd. yönünde sağa dönün",
+    "lat": 38.40594,
+    "lng": 27.12167
+   },
+   {
+    "meters": 1504,
+    "maneuver": "MERGE",
+    "instructions": "Halide Edip Adıvar Cd. girin",
+    "lat": 38.40566,
+    "lng": 27.1222
+   },
+   {
+    "meters": 448,
+    "maneuver": "STRAIGHT",
+    "instructions": "Buca/Otogar/Bornova/Karşıyaka yönündeki rampaya girin",
+    "lat": 38.39564,
+    "lng": 27.13336
+   },
+   {
+    "meters": 87,
+    "maneuver": "MERGE",
+    "instructions": "Yeşillik Cd./D300/D550 girin",
+    "lat": 38.39367,
+    "lng": 27.13493
+   },
+   {
+    "meters": 912,
+    "maneuver": "STRAIGHT",
+    "instructions": "Yeşillik Cd./D300/D550 boyunca ilerlemek için düz devam edin",
+    "lat": 38.39435,
+    "lng": 27.13544
+   },
+   {
+    "meters": 5986,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Yeşildere Cd./D300/D550 üzerinde devam etmek için soldan ilerleyin\nD300/D550 boyunca ilerleyin",
+    "lat": 38.40059,
+    "lng": 27.1416
+   },
+   {
+    "meters": 3222,
+    "maneuver": "TURN_SLIGHT_LEFT",
+    "instructions": "Ankara Asfatli/Isparta - İzmir Yolu/Sivrihisar - Afyon - İzmir Yolu/İstanbul - İzmir Otoyolu/D300 yönünde hafif sola dönün\nIsparta - İzmir Yolu/Sivrihisar - Afyon - İzmir Yolu/İstanbul - İzmir Otoyolu/D300 boyunca ilerleyin",
+    "lat": 38.4416,
+    "lng": 27.17051
+   },
+   {
+    "meters": 160,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "E. Ü. Hastanesi/O-30/Adnan Menderes Havalimanı çıkışına girin",
+    "lat": 38.4558,
+    "lng": 27.20153
+   },
+   {
+    "meters": 367,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağdan devam edin",
+    "lat": 38.45627,
+    "lng": 27.20327
+   },
+   {
+    "meters": 185,
+    "maneuver": "MERGE",
+    "instructions": "Üniversite Cd. girin",
+    "lat": 38.45674,
+    "lng": 27.20738
+   },
+   {
+    "meters": 87,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Üniversite Cd. üzerinde kalmak için sağdan ilerleyin",
+    "lat": 38.45754,
+    "lng": 27.20924
+   },
+   {
+    "meters": 44,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Üniversite Cd. boyunca ilerlemek için sola dönün",
+    "lat": 38.4578,
+    "lng": 27.21018
+   },
+   {
+    "meters": 198,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Süvari Sokağı yönündeki 2. çıkışa girin",
+    "lat": 38.45801,
+    "lng": 27.21057
+   },
+   {
+    "meters": 189,
+    "maneuver": "STRAIGHT",
+    "instructions": "169. Sk. yönünde dümdüz ilerleyin",
+    "lat": 38.45933,
+    "lng": 27.21115
+   },
+   {
+    "meters": 74,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Zafer Cd. yönünde sola dönün",
+    "lat": 38.46024,
+    "lng": 27.21297
+   },
+   {
+    "meters": 315,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Süvari Cd. yönünde sağa dönün",
+    "lat": 38.46073,
+    "lng": 27.21239
+   },
+   {
+    "meters": 182,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "156. Sk. yönünde sağa dönün\nAradığınız yeri solda göreceksiniz",
+    "lat": 38.46287,
+    "lng": 27.21473
+   }
+  ]
+ },
+ {
+  "name": "Narlıdere → Konak",
+  "steps": [
+   {
+    "meters": 10,
+    "maneuver": "DEPART",
+    "instructions": "Güney yönünde ilerleyin",
+    "lat": 38.39301,
+    "lng": 26.99506
+   },
+   {
+    "meters": 44,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Emekli Sandığı Genel Md. Eğitim ve Dinlenme Tesisi yönünde sola dönün",
+    "lat": 38.39291,
+    "lng": 26.99508
+   },
+   {
+    "meters": 20,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Emekli Sandığı Genel Md. Eğitim ve Dinlenme Tesisi yönünde sağa dönün",
+    "lat": 38.39293,
+    "lng": 26.99559
+   },
+   {
+    "meters": 35,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Emekli Sandığı Genel Md. Eğitim ve Dinlenme Tesisi yönünde sola dönün",
+    "lat": 38.39275,
+    "lng": 26.99554
+   },
+   {
+    "meters": 68,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Emekli Sandığı Genel Md. Eğitim ve Dinlenme Tesisi yönünde sağa dönün\nKullanımı kısıtlı yol",
+    "lat": 38.39272,
+    "lng": 26.99594
+   },
+   {
+    "meters": 96,
+    "maneuver": "TURN_SHARP_LEFT",
+    "instructions": "Seda Sk. yönünde tam sola dönün",
+    "lat": 38.39231,
+    "lng": 26.99652
+   },
+   {
+    "meters": 348,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Ahmet Taner Kışlalı Cd. yönünde sola dönün",
+    "lat": 38.39301,
+    "lng": 26.99672
+   },
+   {
+    "meters": 334,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Mithatpaşa Cd. yönünde sağa dönün",
+    "lat": 38.396,
+    "lng": 26.99726
+   },
+   {
+    "meters": 148,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Çevreyolu/Şehir Merkezi/Havalimanı/Fuarizmir/Ankara/İstanbul/Feribot yönündeki F.Altay rampasına doğru 2. çıkışa girin",
+    "lat": 38.39535,
+    "lng": 27.00095
+   },
+   {
+    "meters": 4963,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Çatalın sağından devam edin, Balçova/Konak/Çevreyolu tabelalarını takip edin ve O-32/D300/E881 üzerine çıkın",
+    "lat": 38.39642,
+    "lng": 27.00097
+   },
+   {
+    "meters": 882,
+    "maneuver": "STRAIGHT",
+    "instructions": "konak/Feribot/O-32 çıkışına girin",
+    "lat": 38.39627,
+    "lng": 27.05681
+   },
+   {
+    "meters": 592,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Mustafa Kemal Atatürk Blv. yönünde devam edin",
+    "lat": 38.39964,
+    "lng": 27.06588
+   },
+   {
+    "meters": 5693,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Mustafa Kemal Sahil Blv. yönünde sağa dönün",
+    "lat": 38.4033,
+    "lng": 27.07076
+   },
+   {
+    "meters": 121,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Atatürk Kültür Merk/Devlet Tiyatrosu çıkışına girin",
+    "lat": 38.41647,
+    "lng": 27.12525
+   },
+   {
+    "meters": 106,
+    "maneuver": "RAMP_LEFT",
+    "instructions": "Halil Rıfat Paşa Cd. yönündeki rampaya doğru sola yönelin",
+    "lat": 38.41616,
+    "lng": 27.12651
+   },
+   {
+    "meters": 112,
+    "maneuver": "TURN_SLIGHT_RIGHT",
+    "instructions": "Halil Rıfat Paşa Cd. yönünde hafif sağa dönün",
+    "lat": 38.4157,
+    "lng": 27.12756
+   },
+   {
+    "meters": 137,
+    "maneuver": "STRAIGHT",
+    "instructions": "Birleşmiş Milletler Cd. yönünde dümdüz ilerleyin",
+    "lat": 38.41481,
+    "lng": 27.12815
+   },
+   {
+    "meters": 97,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Halil Rıfat Paşa Cd. yönünde sola dönün",
+    "lat": 38.41423,
+    "lng": 27.12902
+   },
+   {
+    "meters": 121,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "451. Sk. yönünde sağa dönün",
+    "lat": 38.41504,
+    "lng": 27.12859
+   },
+   {
+    "meters": 55,
+    "maneuver": "TURN_LEFT",
+    "instructions": "452. Sk. yönünde sola dönün",
+    "lat": 38.41518,
+    "lng": 27.12986
+   },
+   {
+    "meters": 62,
+    "maneuver": "TURN_LEFT",
+    "instructions": "452. Sk. boyunca ilerlemek için sola dönün",
+    "lat": 38.41565,
+    "lng": 27.13004
+   },
+   {
+    "meters": 294,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "846. Sk. yönünde sağa dönün",
+    "lat": 38.41604,
+    "lng": 27.12953
+   },
+   {
+    "meters": 117,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Anafartalar Cd. yönünde sola dönün",
+    "lat": 38.41829,
+    "lng": 27.13064
+   },
+   {
+    "meters": 24,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "İzmir Valiliği İç yolu yönünde devam edin",
+    "lat": 38.41846,
+    "lng": 27.12932
+   }
+  ]
+ },
+ {
+  "name": "Güzelbahçe → Bayraklı",
+  "steps": [
+   {
+    "meters": 1356,
+    "maneuver": "DEPART",
+    "instructions": "Ali İhsan Gedik Cd. yönünden Müzeyyen Senar Cd. konumuna doğru Batı yönünde ilerleyin",
+    "lat": 38.37007,
+    "lng": 26.89
+   },
+   {
+    "meters": 671,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "İzmir-Seferihisar Yolu/D300 yönünde sağa dönün",
+    "lat": 38.36934,
+    "lng": 26.87458
+   },
+   {
+    "meters": 1279,
+    "maneuver": "UTURN_LEFT",
+    "instructions": "U dönüşü yapın",
+    "lat": 38.37526,
+    "lng": 26.87588
+   },
+   {
+    "meters": 270,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan İzmir/Çeşme yönündeki O-32/E881 rampasına doğru 1. çıkışa girin",
+    "lat": 38.3651,
+    "lng": 26.87306
+   },
+   {
+    "meters": 414,
+    "maneuver": "STRAIGHT",
+    "instructions": "Narlıdere/İzmir yönündeki rampaya girin",
+    "lat": 38.36609,
+    "lng": 26.87062
+   },
+   {
+    "meters": 17132,
+    "maneuver": "MERGE",
+    "instructions": "O-32/E881 girin",
+    "lat": 38.36897,
+    "lng": 26.8723
+   },
+   {
+    "meters": 882,
+    "maneuver": "STRAIGHT",
+    "instructions": "konak/Feribot/O-32 çıkışına girin",
+    "lat": 38.39627,
+    "lng": 27.05681
+   },
+   {
+    "meters": 592,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Mustafa Kemal Atatürk Blv. yönünde devam edin",
+    "lat": 38.39964,
+    "lng": 27.06588
+   },
+   {
+    "meters": 6562,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Mustafa Kemal Sahil Blv. yönünde sağa dönün",
+    "lat": 38.4033,
+    "lng": 27.07076
+   },
+   {
+    "meters": 1024,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Fevzi Paşa Blv yönünde sağa dönün",
+    "lat": 38.42248,
+    "lng": 27.13115
+   },
+   {
+    "meters": 46,
+    "maneuver": "TURN_SLIGHT_LEFT",
+    "instructions": "Anafartalar Cd. yönünde hafif sola dönün",
+    "lat": 38.42248,
+    "lng": 27.1429
+   },
+   {
+    "meters": 83,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Anafartalar Cd. boyunca ilerlemek için sola dönün",
+    "lat": 38.42275,
+    "lng": 27.1433
+   },
+   {
+    "meters": 1128,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "9 Eylül Meydanı döner kavşağından Mürsel Paşa Blv/Sivrihisar - Afyon - İzmir Yolu yönündeki 1. çıkışa girin",
+    "lat": 38.42349,
+    "lng": 27.14322
+   },
+   {
+    "meters": 2152,
+    "maneuver": "MERGE",
+    "instructions": "Isparta - İzmir Yolu/Mürselpaşa Blv/Sivrihisar - Afyon - İzmir Yolu/D300/D550 girin",
+    "lat": 38.42758,
+    "lng": 27.15356
+   },
+   {
+    "meters": 1988,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Mürselpaşa Blv/D550 üzerinde devam etmek için sağdan ilerleyin, Karşıyaka/Çanakkale/Bayraklı/Smyrna tabelalarını takip edin",
+    "lat": 38.4416,
+    "lng": 27.17051
+   },
+   {
+    "meters": 233,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "1597/1. Sk çıkışına girin",
+    "lat": 38.45802,
+    "lng": 27.16625
+   },
+   {
+    "meters": 508,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "1597/1. Sk hafif sağa döner ve Nursultan Nazarbayev Cd başlar",
+    "lat": 38.45998,
+    "lng": 27.16601
+   },
+   {
+    "meters": 95,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Smyrna Meydanı döner kavşağından 1912. Sk. yönündeki 3. çıkışa girin",
+    "lat": 38.4618,
+    "lng": 27.17133
+   },
+   {
+    "meters": 211,
+    "maneuver": "TURN_SLIGHT_LEFT",
+    "instructions": "Nursultan Nazarbayev Cd yönünde hafif sola dönün",
+    "lat": 38.46208,
+    "lng": 27.17104
+   },
+   {
+    "meters": 275,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Nursultan Nazarbayev Cd üzerinde kalmak için soldan ilerleyin",
+    "lat": 38.4612,
+    "lng": 27.16889
+   },
+   {
+    "meters": 306,
+    "maneuver": "STRAIGHT",
+    "instructions": "Liman/Konak/Havalimanıt/Aydın yönündeki rampaya girin",
+    "lat": 38.46009,
+    "lng": 27.16607
+   },
+   {
+    "meters": 1788,
+    "maneuver": "MERGE",
+    "instructions": "Mürselpaşa Blv/D550 girin",
+    "lat": 38.46031,
+    "lng": 27.16489
+   },
+   {
+    "meters": 80,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün",
+    "lat": 38.44522,
+    "lng": 27.17127
+   },
+   {
+    "meters": 215,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün",
+    "lat": 38.44462,
+    "lng": 27.17095
+   },
+   {
+    "meters": 880,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün\nAradığınız yeri solda göreceksiniz",
+    "lat": 38.44375,
+    "lng": 27.16933
+   }
+  ]
+ },
+ {
+  "name": "Gaziemir → Konak",
+  "steps": [
+   {
+    "meters": 275,
+    "maneuver": "DEPART",
+    "instructions": "Güney yönünde ilerleyin",
+    "lat": 38.32395,
+    "lng": 27.14967
+   },
+   {
+    "meters": 301,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün",
+    "lat": 38.32152,
+    "lng": 27.15028
+   },
+   {
+    "meters": 163,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Hava Eğitim Yolu Sk. yönünde sola dönün",
+    "lat": 38.32089,
+    "lng": 27.14693
+   },
+   {
+    "meters": 778,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Hava Eğitim Yolu Sk. yönünde sağa dönün",
+    "lat": 38.31946,
+    "lng": 27.1473
+   },
+   {
+    "meters": 295,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Akçay Cd./D550 yönünde sağa dönün",
+    "lat": 38.31973,
+    "lng": 27.13847
+   },
+   {
+    "meters": 1247,
+    "maneuver": "STRAIGHT",
+    "instructions": "Akçay Cd./D550 boyunca ilerlemek için düz devam edin",
+    "lat": 38.32223,
+    "lng": 27.13736
+   },
+   {
+    "meters": 6923,
+    "maneuver": "STRAIGHT",
+    "instructions": "Akçay Cd./D550 boyunca ilerlemek için düz devam edin\nD550 boyunca ilerleyin",
+    "lat": 38.33321,
+    "lng": 27.13462
+   },
+   {
+    "meters": 912,
+    "maneuver": "STRAIGHT",
+    "instructions": "Yeşillik Cd./D300/D550 yönünde dümdüz ilerleyin",
+    "lat": 38.39435,
+    "lng": 27.13544
+   },
+   {
+    "meters": 214,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Buca çıkışına girin",
+    "lat": 38.40059,
+    "lng": 27.1416
+   },
+   {
+    "meters": 2280,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Konak Tüneli yönündeki 3. çıkışa girin",
+    "lat": 38.40171,
+    "lng": 27.14358
+   },
+   {
+    "meters": 109,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Halil Rıfat Paşa Cd. çıkışına girin",
+    "lat": 38.4159,
+    "lng": 27.12752
+   },
+   {
+    "meters": 181,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Soldan devam edin",
+    "lat": 38.41661,
+    "lng": 27.12672
+   },
+   {
+    "meters": 106,
+    "maneuver": "RAMP_LEFT",
+    "instructions": "Halil Rıfat Paşa Cd. yönündeki rampaya doğru sola yönelin",
+    "lat": 38.41616,
+    "lng": 27.12651
+   },
+   {
+    "meters": 112,
+    "maneuver": "TURN_SLIGHT_RIGHT",
+    "instructions": "Halil Rıfat Paşa Cd. yönünde hafif sağa dönün",
+    "lat": 38.4157,
+    "lng": 27.12756
+   },
+   {
+    "meters": 137,
+    "maneuver": "STRAIGHT",
+    "instructions": "Birleşmiş Milletler Cd. yönünde dümdüz ilerleyin",
+    "lat": 38.41481,
+    "lng": 27.12815
+   },
+   {
+    "meters": 97,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Halil Rıfat Paşa Cd. yönünde sola dönün",
+    "lat": 38.41423,
+    "lng": 27.12902
+   },
+   {
+    "meters": 121,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "451. Sk. yönünde sağa dönün",
+    "lat": 38.41504,
+    "lng": 27.12859
+   },
+   {
+    "meters": 55,
+    "maneuver": "TURN_LEFT",
+    "instructions": "452. Sk. yönünde sola dönün",
+    "lat": 38.41518,
+    "lng": 27.12986
+   },
+   {
+    "meters": 62,
+    "maneuver": "TURN_LEFT",
+    "instructions": "452. Sk. boyunca ilerlemek için sola dönün",
+    "lat": 38.41565,
+    "lng": 27.13004
+   },
+   {
+    "meters": 294,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "846. Sk. yönünde sağa dönün",
+    "lat": 38.41604,
+    "lng": 27.12953
+   },
+   {
+    "meters": 117,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Anafartalar Cd. yönünde sola dönün",
+    "lat": 38.41829,
+    "lng": 27.13064
+   },
+   {
+    "meters": 24,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "İzmir Valiliği İç yolu yönünde devam edin",
+    "lat": 38.41846,
+    "lng": 27.12932
+   }
+  ]
+ },
+ {
+  "name": "Havalimanı → Alsancak Gar",
+  "steps": [
+   {
+    "meters": 223,
+    "maneuver": "DEPART",
+    "instructions": "Güney yönünde ilerleyin",
+    "lat": 38.29267,
+    "lng": 27.15943
+   },
+   {
+    "meters": 232,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün",
+    "lat": 38.29213,
+    "lng": 27.16052
+   },
+   {
+    "meters": 171,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün",
+    "lat": 38.29198,
+    "lng": 27.16317
+   },
+   {
+    "meters": 1023,
+    "maneuver": "STRAIGHT",
+    "instructions": "Dümdüz ilerleyin",
+    "lat": 38.29045,
+    "lng": 27.16334
+   },
+   {
+    "meters": 1611,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Sola dönün",
+    "lat": 38.28175,
+    "lng": 27.16584
+   },
+   {
+    "meters": 594,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Sola dönün",
+    "lat": 38.27502,
+    "lng": 27.18069
+   },
+   {
+    "meters": 17,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Kısık Köyü yönünde sağa dönün",
+    "lat": 38.27738,
+    "lng": 27.18677
+   },
+   {
+    "meters": 8022,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Menderes-İzmir-Aydın Yolu/D550 yönünde sağa dönün\nD550 boyunca ilerleyin",
+    "lat": 38.27722,
+    "lng": 27.18681
+   },
+   {
+    "meters": 1447,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Akçay Cd./D550 üzerinde devam etmek için soldan ilerleyin",
+    "lat": 38.31011,
+    "lng": 27.14253
+   },
+   {
+    "meters": 1247,
+    "maneuver": "STRAIGHT",
+    "instructions": "Akçay Cd./D550 boyunca ilerlemek için düz devam edin",
+    "lat": 38.32223,
+    "lng": 27.13736
+   },
+   {
+    "meters": 6923,
+    "maneuver": "STRAIGHT",
+    "instructions": "Akçay Cd./D550 boyunca ilerlemek için düz devam edin\nD550 boyunca ilerleyin",
+    "lat": 38.33321,
+    "lng": 27.13462
+   },
+   {
+    "meters": 912,
+    "maneuver": "STRAIGHT",
+    "instructions": "Yeşillik Cd./D300/D550 yönünde dümdüz ilerleyin",
+    "lat": 38.39435,
+    "lng": 27.13544
+   },
+   {
+    "meters": 4767,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Yeşildere Cd./D300/D550 üzerinde devam etmek için soldan ilerleyin\nD300/D550 boyunca ilerleyin",
+    "lat": 38.40059,
+    "lng": 27.1416
+   },
+   {
+    "meters": 380,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Liman/Alsancak/Stadyum çıkışına girin",
+    "lat": 38.43371,
+    "lng": 27.16087
+   },
+   {
+    "meters": 65,
+    "maneuver": "MERGE",
+    "instructions": "Şehitler Cd. girin",
+    "lat": 38.43581,
+    "lng": 27.16413
+   },
+   {
+    "meters": 184,
+    "maneuver": "STRAIGHT",
+    "instructions": "Liman/Alsancak/Çınarlı çıkışına girin",
+    "lat": 38.43553,
+    "lng": 27.16479
+   },
+   {
+    "meters": 301,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Liman/Alsancak yönündeki Halkapınar Kavşağı rampasına doğru 2. çıkışa girin",
+    "lat": 38.43468,
+    "lng": 27.16659
+   },
+   {
+    "meters": 349,
+    "maneuver": "STRAIGHT",
+    "instructions": "Liman/Alsancak yönündeki rampaya girin",
+    "lat": 38.43653,
+    "lng": 27.1662
+   },
+   {
+    "meters": 650,
+    "maneuver": "TURN_SLIGHT_LEFT",
+    "instructions": "Halkapınar Kavşağı yönünde hafif sola dönün",
+    "lat": 38.43885,
+    "lng": 27.16388
+   },
+   {
+    "meters": 850,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Liman Cd. yönünde devam edin",
+    "lat": 38.44044,
+    "lng": 27.15672
+   },
+   {
+    "meters": 176,
+    "maneuver": "STRAIGHT",
+    "instructions": "Atatürk Cd. yönünde dümdüz ilerleyin",
+    "lat": 38.43937,
+    "lng": 27.1474
+   },
+   {
+    "meters": 59,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "1462. Sk. yönünde sağa dönün",
+    "lat": 38.43783,
+    "lng": 27.1475
+   },
+   {
+    "meters": 39,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "1458. Sk. yönünde sağa dönün",
+    "lat": 38.43784,
+    "lng": 27.14682
+   },
+   {
+    "meters": 70,
+    "maneuver": "TURN_LEFT",
+    "instructions": "1463. Sk. yönünde sola dönün\nAradığınız yeri solda göreceksiniz",
+    "lat": 38.43819,
+    "lng": 27.14678
+   }
+  ]
+ },
+ {
+  "name": "Torbalı → Bornova Metro",
+  "steps": [
+   {
+    "meters": 73,
+    "maneuver": "DEPART",
+    "instructions": "3076. Sk. yönünden 3115. Sk. konumuna doğru Kuzey yönünde ilerleyin",
+    "lat": 38.15999,
+    "lng": 27.36016
+   },
+   {
+    "meters": 56,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "3115. Sk. yönünde sağa dönün",
+    "lat": 38.16064,
+    "lng": 27.36024
+   },
+   {
+    "meters": 382,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Torbalı Cd. yönünde sola dönün",
+    "lat": 38.16065,
+    "lng": 27.36088
+   },
+   {
+    "meters": 83,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "5601. Sk. yönünde sağa dönün",
+    "lat": 38.16406,
+    "lng": 27.36054
+   },
+   {
+    "meters": 143,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "5625. Sk. yönünde sağa dönün",
+    "lat": 38.16447,
+    "lng": 27.36129
+   },
+   {
+    "meters": 401,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "5572. Sk. yönünde sağa dönün",
+    "lat": 38.16454,
+    "lng": 27.36264
+   },
+   {
+    "meters": 84,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "5645. Sk. yönünde sağa dönün",
+    "lat": 38.16102,
+    "lng": 27.36349
+   },
+   {
+    "meters": 1847,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "İzmir Aydın Cd./D550 yönünde sağa dönün",
+    "lat": 38.16091,
+    "lng": 27.36254
+   },
+   {
+    "meters": 2338,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan 2. çıkışa girin ve İzmir Aydın Cd./D550 boyunca ilerleyin",
+    "lat": 38.17675,
+    "lng": 27.3562
+   },
+   {
+    "meters": 967,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "İzmir-Aydın Otoyolu Torbalı Bağlantısı yönündeki rampaya girin\nParalı yol",
+    "lat": 38.19525,
+    "lng": 27.34474
+   },
+   {
+    "meters": 2683,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "İzmir-Aydın Otoyolu Torbalı Bağlantısı yönünde devam edin\nParalı yol",
+    "lat": 38.19752,
+    "lng": 27.34075
+   },
+   {
+    "meters": 616,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan 2. çıkışa girin ve İzmir-Aydın Otoyolu Torbalı Bağlantısı boyunca ilerleyin\nParalı yol",
+    "lat": 38.17843,
+    "lng": 27.32222
+   },
+   {
+    "meters": 36160,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Isparta - İzmir Yolu/E87 girmek için hafif sağa dönün\nParalı yol",
+    "lat": 38.17661,
+    "lng": 27.31578
+   },
+   {
+    "meters": 259,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Ege Üni. Hastanesi çıkışına girin",
+    "lat": 38.45263,
+    "lng": 27.20572
+   },
+   {
+    "meters": 282,
+    "maneuver": "MERGE",
+    "instructions": "Sanayi Cd. girin",
+    "lat": 38.45492,
+    "lng": 27.20629
+   },
+   {
+    "meters": 141,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Üniversite Cd. yönünde devam edin",
+    "lat": 38.45695,
+    "lng": 27.20782
+   },
+   {
+    "meters": 87,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Üniversite Cd. üzerinde kalmak için sağdan ilerleyin",
+    "lat": 38.45754,
+    "lng": 27.20924
+   },
+   {
+    "meters": 44,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Üniversite Cd. boyunca ilerlemek için sola dönün",
+    "lat": 38.4578,
+    "lng": 27.21018
+   },
+   {
+    "meters": 198,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Süvari Sokağı yönündeki 2. çıkışa girin",
+    "lat": 38.45801,
+    "lng": 27.21057
+   },
+   {
+    "meters": 189,
+    "maneuver": "STRAIGHT",
+    "instructions": "169. Sk. yönünde dümdüz ilerleyin",
+    "lat": 38.45933,
+    "lng": 27.21115
+   },
+   {
+    "meters": 74,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Zafer Cd. yönünde sola dönün",
+    "lat": 38.46024,
+    "lng": 27.21297
+   },
+   {
+    "meters": 315,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Süvari Cd. yönünde sağa dönün",
+    "lat": 38.46073,
+    "lng": 27.21239
+   },
+   {
+    "meters": 182,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "156. Sk. yönünde sağa dönün\nAradığınız yeri solda göreceksiniz",
+    "lat": 38.46287,
+    "lng": 27.21473
+   }
+  ]
+ },
+ {
+  "name": "Kemalpaşa OSB → Bornova Metro",
+  "steps": [
+   {
+    "meters": 781,
+    "maneuver": "DEPART",
+    "instructions": "Doğu yönünde ilerleyin",
+    "lat": 38.44922,
+    "lng": 27.35995
+   },
+   {
+    "meters": 254,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Kemalpaşa Asfaltı 4. Çıkmaz Sk. yönünde devam edin",
+    "lat": 38.45015,
+    "lng": 27.36398
+   },
+   {
+    "meters": 342,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Kemalpaşa Asfaltı 4. Çıkmaz Sk. hafif sağa döner ve Kemalpaşa Çk. Sk. başlar",
+    "lat": 38.4522,
+    "lng": 27.36289
+   },
+   {
+    "meters": 334,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Mopak Meslek Lisesi Cd. yönünde sola dönün",
+    "lat": 38.45518,
+    "lng": 27.36263
+   },
+   {
+    "meters": 2011,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Ulucak Kemal Paşa Cd. yönünde devam edin",
+    "lat": 38.45691,
+    "lng": 27.35951
+   },
+   {
+    "meters": 10076,
+    "maneuver": "MERGE",
+    "instructions": "Afyon - İzmir Yolu/Ankara Asfaltı Cd./Sivrihisar - Afyon - İzmir Yolu/D300/E96 girin\nSivrihisar - Afyon - İzmir Yolu/D300/E96 boyunca ilerleyin",
+    "lat": 38.46226,
+    "lng": 27.34074
+   },
+   {
+    "meters": 529,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Bornova/Manisa/İstanbul/E. Ü. Hastanesi çıkışına girin",
+    "lat": 38.4609,
+    "lng": 27.23318
+   },
+   {
+    "meters": 1089,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan 3. çıkışa girin",
+    "lat": 38.46213,
+    "lng": 27.22733
+   },
+   {
+    "meters": 164,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Fevzi Çakmak Cd. yönünde sağa dönün",
+    "lat": 38.45919,
+    "lng": 27.21642
+   },
+   {
+    "meters": 34,
+    "maneuver": "TURN_LEFT",
+    "instructions": "162. Sk. yönünde sola dönün",
+    "lat": 38.46062,
+    "lng": 27.21636
+   },
+   {
+    "meters": 263,
+    "maneuver": "TURN_SLIGHT_RIGHT",
+    "instructions": "159. Sk. yönünde hafif sağa dönün",
+    "lat": 38.46062,
+    "lng": 27.21597
+   },
+   {
+    "meters": 103,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Süvari Cd. yönünde sağa dönün",
+    "lat": 38.46226,
+    "lng": 27.21384
+   },
+   {
+    "meters": 182,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "156. Sk. yönünde sağa dönün\nAradığınız yeri solda göreceksiniz",
+    "lat": 38.46287,
+    "lng": 27.21473
+   }
+  ]
+ },
+ {
+  "name": "Otogar → Konak",
+  "steps": [
+   {
+    "meters": 83,
+    "maneuver": "DEPART",
+    "instructions": "Ege Endüstri İç Yolu yönünden Kemalpaşa Cd. konumuna doğru Kuzey yönünde ilerleyin\nKullanımı kısıtlı yol",
+    "lat": 38.43797,
+    "lng": 27.24886
+   },
+   {
+    "meters": 660,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Kemalpaşa Cd. yönünde sağa dönün",
+    "lat": 38.4387,
+    "lng": 27.24868
+   },
+   {
+    "meters": 616,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Pınar Cd. yönündeki 3. çıkışa girin",
+    "lat": 38.43884,
+    "lng": 27.25621
+   },
+   {
+    "meters": 223,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Okul Sk. yönünde devam edin",
+    "lat": 38.44387,
+    "lng": 27.25449
+   },
+   {
+    "meters": 210,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "1605. Sk. yönünde sağa dönün",
+    "lat": 38.44555,
+    "lng": 27.25311
+   },
+   {
+    "meters": 51,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "1605. Sk. hafif sağa döner ve 1610. Sk. başlar",
+    "lat": 38.44557,
+    "lng": 27.25545
+   },
+   {
+    "meters": 663,
+    "maneuver": "TURN_LEFT",
+    "instructions": "1607. Sk. yönünde sola dönün",
+    "lat": 38.44512,
+    "lng": 27.25556
+   },
+   {
+    "meters": 551,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan 1410. Sk. yönündeki 2. çıkışa girin",
+    "lat": 38.4488,
+    "lng": 27.26129
+   },
+   {
+    "meters": 670,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Ankara Cd. Yanyolu yönündeki 3. çıkışa girin",
+    "lat": 38.45212,
+    "lng": 27.26572
+   },
+   {
+    "meters": 18,
+    "maneuver": "TURN_SLIGHT_LEFT",
+    "instructions": "Ankara Cd./Sivrihisar - Afyon - İzmir Yolu/D300/E96 yönünde hafif sola yönelin (Bornova/Manisa/İzmir (Konak) işaretleri)",
+    "lat": 38.45466,
+    "lng": 27.26007
+   },
+   {
+    "meters": 8921,
+    "maneuver": "MERGE",
+    "instructions": "Ankara Cd./Sivrihisar - Afyon - İzmir Yolu/D300/E96 girin\nSivrihisar - Afyon - İzmir Yolu/D300 boyunca ilerleyin",
+    "lat": 38.45466,
+    "lng": 27.25986
+   },
+   {
+    "meters": 1896,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Isparta - İzmir Yolu/Mürselpaşa Blv/Sivrihisar - Afyon - İzmir Yolu/D300/D550 üzerinde devam etmek için soldan ilerleyin",
+    "lat": 38.4392,
+    "lng": 27.16788
+   },
+   {
+    "meters": 276,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Basmane/Şehir Merkezi çıkışına girin",
+    "lat": 38.42704,
+    "lng": 27.15266
+   },
+   {
+    "meters": 661,
+    "maneuver": "STRAIGHT",
+    "instructions": "Isparta - İzmir Yolu/Mürsel Paşa Blv/Sivrihisar - Afyon - İzmir Yolu yönünde dümdüz ilerleyin",
+    "lat": 38.42515,
+    "lng": 27.15065
+   },
+   {
+    "meters": 512,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "9 Eylül Meydanı döner kavşağından Gazi Blv. yönündeki 5. çıkışa girin\nBu yolun bölümleri 07:00–15:00 kapalıdır",
+    "lat": 38.42394,
+    "lng": 27.1433
+   },
+   {
+    "meters": 424,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Gazi Osman Paşa Blv. yönünde sola dönün\nBu yolun bölümleri 07:00–15:00 kapalıdır",
+    "lat": 38.42405,
+    "lng": 27.13779
+   },
+   {
+    "meters": 231,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Eşrefpaşa Cd. yönünde devam edin",
+    "lat": 38.4204,
+    "lng": 27.13697
+   },
+   {
+    "meters": 116,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "920. Sk. yönünde sağa dönün",
+    "lat": 38.41834,
+    "lng": 27.13679
+   },
+   {
+    "meters": 43,
+    "maneuver": "TURN_LEFT",
+    "instructions": "920. Sk. boyunca ilerlemek için sola dönün",
+    "lat": 38.41847,
+    "lng": 27.13548
+   },
+   {
+    "meters": 130,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "920. Sk. boyunca ilerlemek için sağa dönün",
+    "lat": 38.41819,
+    "lng": 27.13527
+   },
+   {
+    "meters": 279,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Anafartalar Cd. yönünde sola dönün",
+    "lat": 38.41892,
+    "lng": 27.13434
+   },
+   {
+    "meters": 213,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Anafartalar Cd. boyunca ilerlemek için sola dönün",
+    "lat": 38.41845,
+    "lng": 27.13171
+   },
+   {
+    "meters": 24,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "İzmir Valiliği İç yolu yönünde devam edin",
+    "lat": 38.41846,
+    "lng": 27.12932
+   }
+  ]
+ },
+ {
+  "name": "Balçova → Bostanlı",
+  "steps": [
+   {
+    "meters": 15,
+    "maneuver": "DEPART",
+    "instructions": "Yeşil Cami Sk. yönünden İrim Sk. konumuna doğru Batı yönünde ilerleyin",
+    "lat": 38.38894,
+    "lng": 27.04999
+   },
+   {
+    "meters": 163,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "İrim Sk. yönünde sağa dönün",
+    "lat": 38.38895,
+    "lng": 27.04982
+   },
+   {
+    "meters": 63,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sarmaşık Cd. yönünde sağa dönün",
+    "lat": 38.39041,
+    "lng": 27.04997
+   },
+   {
+    "meters": 11,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Çağatay Sk. yönünde sola dönün",
+    "lat": 38.39066,
+    "lng": 27.05061
+   },
+   {
+    "meters": 146,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sarmaşık Cd. yönünde sağa dönün",
+    "lat": 38.39075,
+    "lng": 27.05056
+   },
+   {
+    "meters": 309,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan 3. çıkışa girin ve Sarmaşık Cd. boyunca ilerleyin",
+    "lat": 38.39135,
+    "lng": 27.05203
+   },
+   {
+    "meters": 150,
+    "maneuver": "MERGE",
+    "instructions": "Mithatpaşa Cd. Yanyolu girin",
+    "lat": 38.39392,
+    "lng": 27.05237
+   },
+   {
+    "meters": 839,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Mithatpaşa Cd. üzerinde devam etmek için soldan ilerleyin",
+    "lat": 38.39407,
+    "lng": 27.05407
+   },
+   {
+    "meters": 196,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Mithatpaşa Cd. üzerinde kalmak için sağdan ilerleyin",
+    "lat": 38.39663,
+    "lng": 27.06311
+   },
+   {
+    "meters": 79,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Ay Sk. yönünde sola dönün",
+    "lat": 38.39688,
+    "lng": 27.06534
+   },
+   {
+    "meters": 500,
+    "maneuver": "STRAIGHT",
+    "instructions": "Ay Sk. boyunca ilerlemek için düz devam edin",
+    "lat": 38.39753,
+    "lng": 27.06514
+   },
+   {
+    "meters": 348,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşakta, Ş. B. Ali Resmi Tufan Cd. üzerinden düz devam edin",
+    "lat": 38.40106,
+    "lng": 27.06852
+   },
+   {
+    "meters": 6526,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Ş. B. Ali Resmi Tufan Cd. sağa döner ve Mustafa Kemal Sahil Blv. başlar",
+    "lat": 38.40328,
+    "lng": 27.07116
+   },
+   {
+    "meters": 1024,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Fevzi Paşa Blv yönünde sağa dönün",
+    "lat": 38.42248,
+    "lng": 27.13115
+   },
+   {
+    "meters": 46,
+    "maneuver": "TURN_SLIGHT_LEFT",
+    "instructions": "Anafartalar Cd. yönünde hafif sola dönün",
+    "lat": 38.42248,
+    "lng": 27.1429
+   },
+   {
+    "meters": 83,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Anafartalar Cd. boyunca ilerlemek için sola dönün",
+    "lat": 38.42275,
+    "lng": 27.1433
+   },
+   {
+    "meters": 1128,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "9 Eylül Meydanı döner kavşağından Mürsel Paşa Blv/Sivrihisar - Afyon - İzmir Yolu yönündeki 1. çıkışa girin",
+    "lat": 38.42349,
+    "lng": 27.14322
+   },
+   {
+    "meters": 2152,
+    "maneuver": "MERGE",
+    "instructions": "Isparta - İzmir Yolu/Mürselpaşa Blv/Sivrihisar - Afyon - İzmir Yolu/D300/D550 girin",
+    "lat": 38.42758,
+    "lng": 27.15356
+   },
+   {
+    "meters": 7718,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Mürselpaşa Blv/D550 üzerinde devam etmek için sağdan ilerleyin, Karşıyaka/Çanakkale/Bayraklı/Smyrna tabelalarını takip edin\nD550 boyunca ilerleyin",
+    "lat": 38.4416,
+    "lng": 27.17051
+   },
+   {
+    "meters": 215,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Karşıyaka/Feribot çıkışına girin",
+    "lat": 38.47019,
+    "lng": 27.11113
+   },
+   {
+    "meters": 109,
+    "maneuver": "MERGE",
+    "instructions": "6065. Sk./Girne Blv girin",
+    "lat": 38.47027,
+    "lng": 27.11188
+   },
+   {
+    "meters": 1292,
+    "maneuver": "STRAIGHT",
+    "instructions": "Girne Blv yönünde dümdüz ilerleyin",
+    "lat": 38.4695,
+    "lng": 27.1111
+   },
+   {
+    "meters": 530,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "1671. Sk. yönünde sağa dönün",
+    "lat": 38.45837,
+    "lng": 27.10726
+   },
+   {
+    "meters": 396,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Şehitler Blv yönünde sola dönün",
+    "lat": 38.46102,
+    "lng": 27.10284
+   },
+   {
+    "meters": 346,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "1735. Sk. yönünde sağa dönün\nAradığınız yeri sağda göreceksiniz",
+    "lat": 38.45866,
+    "lng": 27.09957
+   }
+  ]
+ },
+ {
+  "name": "Menemen → Çiğli AOSB",
+  "steps": [
+   {
+    "meters": 34,
+    "maneuver": "DEPART",
+    "instructions": "Kumru Çk. yönünden Kumru Sk. konumuna doğru Kuzey yönünde ilerleyin",
+    "lat": 38.6076,
+    "lng": 27.06996
+   },
+   {
+    "meters": 219,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Kumru Sk. yönünde sağa dönün",
+    "lat": 38.6079,
+    "lng": 27.07002
+   },
+   {
+    "meters": 164,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Atatürk Cd. yönünde sağa dönün",
+    "lat": 38.60839,
+    "lng": 27.07243
+   },
+   {
+    "meters": 265,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Altuğ Karaburun Cd. yönünde devam edin",
+    "lat": 38.60738,
+    "lng": 27.07379
+   },
+   {
+    "meters": 112,
+    "maneuver": "TURN_LEFT",
+    "instructions": "İzmir-Çanakkale Yolu/D550 yönünde sola dönün",
+    "lat": 38.60581,
+    "lng": 27.07606
+   },
+   {
+    "meters": 403,
+    "maneuver": "MERGE",
+    "instructions": "İzmir-Çanakkale Yolu/D550 girin",
+    "lat": 38.60579,
+    "lng": 27.07715
+   },
+   {
+    "meters": 3773,
+    "maneuver": "TURN_LEFT",
+    "instructions": "İzmir-Çanakkale Yolu/D550 üzerinde kalmak için soldan ilerleyin",
+    "lat": 38.60232,
+    "lng": 27.07809
+   },
+   {
+    "meters": 502,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Seyrek/Çeşme yönündeki rampaya girin",
+    "lat": 38.57278,
+    "lng": 27.059
+   },
+   {
+    "meters": 9739,
+    "maneuver": "MERGE",
+    "instructions": "İzmir Çevre Yolu/O-30/E87 girin",
+    "lat": 38.5715,
+    "lng": 27.05358
+   },
+   {
+    "meters": 321,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "A.O.S.B./Çiğli çıkışına girin",
+    "lat": 38.49347,
+    "lng": 27.02818
+   },
+   {
+    "meters": 765,
+    "maneuver": "MERGE",
+    "instructions": "Eski Havaalanı Cd. girin",
+    "lat": 38.49399,
+    "lng": 27.02761
+   },
+   {
+    "meters": 28,
+    "maneuver": "TURN_SLIGHT_LEFT",
+    "instructions": "Eski Havaalanı Cd. boyunca ilerlemek için hafif sola yönelin",
+    "lat": 38.49371,
+    "lng": 27.03638
+   },
+   {
+    "meters": 352,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Mustafa Kemal Atatürk Blv. yönündeki 2. çıkışa girin",
+    "lat": 38.49372,
+    "lng": 27.0367
+   },
+   {
+    "meters": 628,
+    "maneuver": "TURN_LEFT",
+    "instructions": "10035. Sk. yönünde sola dönün",
+    "lat": 38.4966,
+    "lng": 27.037
+   },
+   {
+    "meters": 348,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "10039. Sk. yönünde sağa dönün",
+    "lat": 38.49687,
+    "lng": 27.02989
+   }
+  ]
+ },
+ {
+  "name": "Gaziemir → Buca Koop",
+  "steps": [
+   {
+    "meters": 275,
+    "maneuver": "DEPART",
+    "instructions": "Güney yönünde ilerleyin",
+    "lat": 38.32395,
+    "lng": 27.14967
+   },
+   {
+    "meters": 301,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün",
+    "lat": 38.32152,
+    "lng": 27.15028
+   },
+   {
+    "meters": 163,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Hava Eğitim Yolu Sk. yönünde sola dönün",
+    "lat": 38.32089,
+    "lng": 27.14693
+   },
+   {
+    "meters": 778,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Hava Eğitim Yolu Sk. yönünde sağa dönün",
+    "lat": 38.31946,
+    "lng": 27.1473
+   },
+   {
+    "meters": 295,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Akçay Cd./D550 yönünde sağa dönün",
+    "lat": 38.31973,
+    "lng": 27.13847
+   },
+   {
+    "meters": 1247,
+    "maneuver": "STRAIGHT",
+    "instructions": "Akçay Cd./D550 boyunca ilerlemek için düz devam edin",
+    "lat": 38.32223,
+    "lng": 27.13736
+   },
+   {
+    "meters": 1060,
+    "maneuver": "STRAIGHT",
+    "instructions": "Akçay Cd./D550 boyunca ilerlemek için düz devam edin",
+    "lat": 38.33321,
+    "lng": 27.13462
+   },
+   {
+    "meters": 4902,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Ankara/İstanbul/Çanakkale yönündeki rampadan İzmir Çevre Yolu/O-30/E881  girin",
+    "lat": 38.34268,
+    "lng": 27.13347
+   },
+   {
+    "meters": 401,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Buca (Bati) çıkışına girin",
+    "lat": 38.36517,
+    "lng": 27.17576
+   },
+   {
+    "meters": 1633,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan 206/5. Sk. yönündeki 3. çıkışa girin",
+    "lat": 38.36441,
+    "lng": 27.18016
+   },
+   {
+    "meters": 15,
+    "maneuver": "TURN_SLIGHT_LEFT",
+    "instructions": "Hoca Ahmet Yesevi Cd. yönünde hafif sola dönün",
+    "lat": 38.37768,
+    "lng": 27.17622
+   },
+   {
+    "meters": 472,
+    "maneuver": "TURN_SLIGHT_RIGHT",
+    "instructions": "220. Sk. yönünde hafif sağa dönün",
+    "lat": 38.37779,
+    "lng": 27.17614
+   },
+   {
+    "meters": 129,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Özmen Cd. yönündeki 3. çıkışa girin",
+    "lat": 38.38199,
+    "lng": 27.17643
+   },
+   {
+    "meters": 218,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "83. Sk. yönünde sağa dönün",
+    "lat": 38.38242,
+    "lng": 27.17541
+   },
+   {
+    "meters": 221,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "74. Sk. yönünde sağa dönün",
+    "lat": 38.38425,
+    "lng": 27.17465
+   },
+   {
+    "meters": 151,
+    "maneuver": "TURN_LEFT",
+    "instructions": "79. Sk. yönünde sola dönün",
+    "lat": 38.38591,
+    "lng": 27.17604
+   },
+   {
+    "meters": 7,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Sağa dönün",
+    "lat": 38.38696,
+    "lng": 27.17494
+   }
+  ]
+ },
+ {
+  "name": "Bayraklı → Mavişehir",
+  "steps": [
+   {
+    "meters": 880,
+    "maneuver": "DEPART",
+    "instructions": "Batı yönünde ilerleyin",
+    "lat": 38.44703,
+    "lng": 27.16982
+   },
+   {
+    "meters": 215,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Sola dönün",
+    "lat": 38.44375,
+    "lng": 27.16933
+   },
+   {
+    "meters": 29,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Mürselpaşa Blv/D550 yönünde sağa dönün",
+    "lat": 38.44462,
+    "lng": 27.17095
+   },
+   {
+    "meters": 659,
+    "maneuver": "MERGE",
+    "instructions": "Mürselpaşa Blv/D550 girin",
+    "lat": 38.44438,
+    "lng": 27.17107
+   },
+   {
+    "meters": 383,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Stadyum/1. Sanayi çıkışına girin",
+    "lat": 38.4392,
+    "lng": 27.16788
+   },
+   {
+    "meters": 163,
+    "maneuver": "STRAIGHT",
+    "instructions": "Halkapınar Kavşağı yönündeki rampaya girin",
+    "lat": 38.4377,
+    "lng": 27.16398
+   },
+   {
+    "meters": 704,
+    "maneuver": "TURN_SLIGHT_LEFT",
+    "instructions": "Hafif sola yönelin",
+    "lat": 38.43686,
+    "lng": 27.16268
+   },
+   {
+    "meters": 342,
+    "maneuver": "MERGE",
+    "instructions": "Isparta - İzmir Yolu/Mürselpaşa Blv/Sivrihisar - Afyon - İzmir Yolu/D300/D550 girin",
+    "lat": 38.43917,
+    "lng": 27.16812
+   },
+   {
+    "meters": 10854,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Mürselpaşa Blv/D550 üzerinde devam etmek için sağdan ilerleyin, Karşıyaka/Çanakkale/Bayraklı/Smyrna tabelalarını takip edin\nD550 boyunca ilerleyin",
+    "lat": 38.4416,
+    "lng": 27.17051
+   },
+   {
+    "meters": 1420,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Mavişehir/Atatürk Org. San./Sasalı yönünde İzmir Çevre Yolu/O-30/E87 girmek için hafif sağa yönelin",
+    "lat": 38.48545,
+    "lng": 27.08113
+   },
+   {
+    "meters": 203,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Mavişehir/Bostanlı/K.Çiğli yönündeki 18-Mavişehir çıkışına girin",
+    "lat": 38.48281,
+    "lng": 27.0702
+   },
+   {
+    "meters": 438,
+    "maneuver": "MERGE",
+    "instructions": "Mavisehir-Bostanli-Karsiyaka Çıkışı-K17 girin",
+    "lat": 38.48293,
+    "lng": 27.06788
+   },
+   {
+    "meters": 220,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Mavişehir/Bostanlı yönündeki rampaya girin",
+    "lat": 38.48212,
+    "lng": 27.06296
+   },
+   {
+    "meters": 696,
+    "maneuver": "MERGE",
+    "instructions": "Caher Dudayev Blv girin",
+    "lat": 38.48255,
+    "lng": 27.06313
+   },
+   {
+    "meters": 232,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Nevzat Çobanoğlu Blv yönünde devam edin",
+    "lat": 38.47685,
+    "lng": 27.06637
+   },
+   {
+    "meters": 206,
+    "maneuver": "TURN_SLIGHT_RIGHT",
+    "instructions": "2041/3. Sk. yönünde hafif sağa dönün",
+    "lat": 38.47516,
+    "lng": 27.06792
+   },
+   {
+    "meters": 1061,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Aziz Nesin Blv. yönündeki 3. çıkışa girin",
+    "lat": 38.47372,
+    "lng": 27.06663
+   },
+   {
+    "meters": 66,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Sola dönün",
+    "lat": 38.47232,
+    "lng": 27.07757
+   }
+  ]
+ },
+ {
+  "name": "Konak → Karşıyaka Çarşı",
+  "steps": [
+   {
+    "meters": 24,
+    "maneuver": "DEPART",
+    "instructions": "İzmir Valiliği İç yolu yönünden Cumhuriyet Blv konumuna doğru Doğu yönünde ilerleyin",
+    "lat": 38.41846,
+    "lng": 27.12905
+   },
+   {
+    "meters": 213,
+    "maneuver": "NAME_CHANGE",
+    "instructions": "Anafartalar Cd. yönünde devam edin",
+    "lat": 38.41846,
+    "lng": 27.12932
+   },
+   {
+    "meters": 169,
+    "maneuver": "TURN_LEFT",
+    "instructions": "853. Sk. yönünde sola dönün",
+    "lat": 38.41845,
+    "lng": 27.13171
+   },
+   {
+    "meters": 233,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Mücibur Rahman Sokağı yönünde sola dönün",
+    "lat": 38.41991,
+    "lng": 27.13117
+   },
+   {
+    "meters": 345,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Cumhuriyet Blv/Mustafa Kemal Sahil Blv. yönünde sağa dönün",
+    "lat": 38.42035,
+    "lng": 27.12862
+   },
+   {
+    "meters": 1024,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Fevzi Paşa Blv yönünde sağa dönün",
+    "lat": 38.42248,
+    "lng": 27.13115
+   },
+   {
+    "meters": 46,
+    "maneuver": "TURN_SLIGHT_LEFT",
+    "instructions": "Anafartalar Cd. yönünde hafif sola dönün",
+    "lat": 38.42248,
+    "lng": 27.1429
+   },
+   {
+    "meters": 83,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Anafartalar Cd. boyunca ilerlemek için sola dönün",
+    "lat": 38.42275,
+    "lng": 27.1433
+   },
+   {
+    "meters": 1128,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "9 Eylül Meydanı döner kavşağından Mürsel Paşa Blv/Sivrihisar - Afyon - İzmir Yolu yönündeki 1. çıkışa girin",
+    "lat": 38.42349,
+    "lng": 27.14322
+   },
+   {
+    "meters": 2152,
+    "maneuver": "MERGE",
+    "instructions": "Isparta - İzmir Yolu/Mürselpaşa Blv/Sivrihisar - Afyon - İzmir Yolu/D300/D550 girin",
+    "lat": 38.42758,
+    "lng": 27.15356
+   },
+   {
+    "meters": 7718,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Mürselpaşa Blv/D550 üzerinde devam etmek için sağdan ilerleyin, Karşıyaka/Çanakkale/Bayraklı/Smyrna tabelalarını takip edin\nD550 boyunca ilerleyin",
+    "lat": 38.4416,
+    "lng": 27.17051
+   },
+   {
+    "meters": 215,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Karşıyaka/Feribot çıkışına girin",
+    "lat": 38.47019,
+    "lng": 27.11113
+   },
+   {
+    "meters": 109,
+    "maneuver": "MERGE",
+    "instructions": "6065. Sk./Girne Blv girin",
+    "lat": 38.47027,
+    "lng": 27.11188
+   },
+   {
+    "meters": 207,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Konak yönündeki rampaya doğru sağa yönelin",
+    "lat": 38.4695,
+    "lng": 27.1111
+   },
+   {
+    "meters": 94,
+    "maneuver": "MERGE",
+    "instructions": "Anadolu Cd./D550 girin",
+    "lat": 38.47009,
+    "lng": 27.11108
+   },
+   {
+    "meters": 382,
+    "maneuver": "STRAIGHT",
+    "instructions": "Anadolu Cd./D550 boyunca ilerlemek için düz devam edin",
+    "lat": 38.46957,
+    "lng": 27.11193
+   },
+   {
+    "meters": 121,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "1830/2. Sk. yönünde sağa dönün",
+    "lat": 38.46765,
+    "lng": 27.11554
+   },
+   {
+    "meters": 898,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Doç. Dr. Bahriye Üçok Blv. yönündeki 2. çıkışa girin",
+    "lat": 38.46666,
+    "lng": 27.11563
+   },
+   {
+    "meters": 107,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan 4. çıkışa girin ve Doç. Dr. Bahriye Üçok Blv. boyunca ilerleyin\nAradığınız yeri sağda göreceksiniz",
+    "lat": 38.45868,
+    "lng": 27.11448
+   }
+  ]
+ },
+ {
+  "name": "Fuar → Ege Üni",
+  "steps": [
+   {
+    "meters": 88,
+    "maneuver": "DEPART",
+    "instructions": "Bozkurt Cd. yönünde Güney ilerleyin",
+    "lat": 38.42603,
+    "lng": 27.14693
+   },
+   {
+    "meters": 122,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Bozkurt Cd. yönünde sağa dönün",
+    "lat": 38.42555,
+    "lng": 27.14715
+   },
+   {
+    "meters": 744,
+    "maneuver": "TURN_LEFT",
+    "instructions": "Mürsel Paşa Blv/Sivrihisar - Afyon - İzmir Yolu yönünde sola dönün",
+    "lat": 38.42448,
+    "lng": 27.14745
+   },
+   {
+    "meters": 2152,
+    "maneuver": "MERGE",
+    "instructions": "Isparta - İzmir Yolu/Mürselpaşa Blv/Sivrihisar - Afyon - İzmir Yolu/D300/D550 girin",
+    "lat": 38.42758,
+    "lng": 27.15356
+   },
+   {
+    "meters": 5134,
+    "maneuver": "TURN_SLIGHT_LEFT",
+    "instructions": "Ankara Asfatli/Isparta - İzmir Yolu/Sivrihisar - Afyon - İzmir Yolu/İstanbul - İzmir Otoyolu/D300 yönünde hafif sola dönün\nSivrihisar - Afyon - İzmir Yolu/İstanbul - İzmir Otoyolu/D300 boyunca ilerleyin",
+    "lat": 38.4416,
+    "lng": 27.17051
+   },
+   {
+    "meters": 57,
+    "maneuver": "TURN_RIGHT",
+    "instructions": "Ankara Cd./Sivrihisar - Afyon - İzmir Yolu/İstanbul - İzmir Otoyolu/D300/E96 üzerinde devam etmek için sağdan ilerleyin",
+    "lat": 38.45969,
+    "lng": 27.22273
+   },
+   {
+    "meters": 346,
+    "maneuver": "RAMP_RIGHT",
+    "instructions": "Bornova çıkışına girin",
+    "lat": 38.45984,
+    "lng": 27.22336
+   },
+   {
+    "meters": 320,
+    "maneuver": "ROUNDABOUT_RIGHT",
+    "instructions": "Döner kavşaktan Ege Ünv. yönündeki 1. çıkışa girin\nKullanımı kısıtlı yol",
+    "lat": 38.46145,
+    "lng": 27.22674
+   },
+   {
+    "meters": 322,
+    "maneuver": "STRAIGHT",
+    "instructions": "Ege Ünv. boyunca ilerlemek için düz devam edin\nKullanımı kısıtlı yol\nAradığınız yeri sağda göreceksiniz",
+    "lat": 38.45881,
+    "lng": 27.22753
+   }
+  ]
+ }
+]

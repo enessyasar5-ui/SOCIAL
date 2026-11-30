@@ -170,6 +170,13 @@ public class TransportService {
         return toRideRequestResponse(saved, driver);
     }
 
+    private com.startup.social.feature.hazard.StopHazardService stopHazardService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setStopHazardService(com.startup.social.feature.hazard.StopHazardService stopHazardService) {
+        this.stopHazardService = stopHazardService;
+    }
+
     private boolean featureOn(String feature) {
         return featureFlags == null || featureFlags.isEnabled(feature);
     }
@@ -1385,7 +1392,10 @@ public class TransportService {
 
         // Biniş/iniş noktası: önce rotadaki ESHOT durağı, sonra ana cadde, son çare ara sokak.
         // Otoyol/rampa/kavşak/köprü/tünel kesin yasak; hızlı yollarda yalnızca durak cebi (bkz. StopPointSelector).
-        List<NoStopRange> noStopRanges = readNoStopRanges(routeOffer);
+        List<NoStopRange> noStopRanges = new ArrayList<>(readNoStopRanges(routeOffer));
+        if (stopHazardService != null) {
+            noStopRanges.addAll(stopHazardService.rangesFor(routePath)); // sürücülerin "burada durulmaz" bildirimleri
+        }
         Optional<StopPointSelector.StopPoint> pickupPoint = StopPointSelector.select(
                 routePath, noStopRanges,
                 nearbyBusStops(request.getPickupLatitude(), request.getPickupLongitude(), maxPickupWalkMeters),
