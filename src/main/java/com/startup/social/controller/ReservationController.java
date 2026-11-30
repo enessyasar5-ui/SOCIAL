@@ -28,6 +28,12 @@ public class ReservationController {
         return ResponseEntity.ok(reservationService.makeReservation(userService.getCurrentUser(), eventId, packageId, byCar));
     }
 
+    /** Rezervasyonu iptal et (özellik: reservation-cancel). */
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<ReservationResponseDTO> cancel(@PathVariable Long id) {
+        return ResponseEntity.ok(reservationService.cancel(userService.getCurrentUser(), id));
+    }
+
     @GetMapping
     public ResponseEntity<List<ReservationResponseDTO>> getAll() {
         return ResponseEntity.ok(reservationService.findAll(userService.getCurrentUser()));

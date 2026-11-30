@@ -140,6 +140,9 @@ export interface VenueResponse {
 }
 
 export interface ReservationResponse {
+  eventId?: number;
+  refundedAmount?: number;
+  freeCancellation?: boolean;
   id: number;
   status: string;
   createdAt: string;

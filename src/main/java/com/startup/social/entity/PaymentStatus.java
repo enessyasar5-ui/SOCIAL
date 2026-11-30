@@ -4,5 +4,7 @@ public enum PaymentStatus {
     PENDING,
     REQUIRES_ACTION,
     SUCCEEDED,
-    FAILED
+    FAILED,
+    /** İade edildi (rezervasyon iptali). */
+    REFUNDED
 }

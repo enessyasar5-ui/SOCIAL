@@ -12,10 +12,15 @@ public class ReservationResponseDTO {
     private LocalDateTime createdAt;
     private String userName;
     private String eventTitle;
+    private Long eventId;
     private String venueName;
     private boolean paymentRequired;
     private java.math.BigDecimal amountToPay;
     private Long packageId;
     private String packageName;
     private boolean arrivalByCar;
+    /** İptal edilince iade edilen tutar (özellik: reservation-cancel). */
+    private java.math.BigDecimal refundedAmount;
+    /** Şu an iptal edilirse tam iade alır mı (etkinliğe ücretsiz iptal süresinden fazla var mı). */
+    private boolean freeCancellation;
 }

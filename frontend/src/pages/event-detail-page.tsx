@@ -7,6 +7,7 @@ import type { TFunction } from '../lib/i18n';
 import { pointsFromTl } from '../lib/points';
 import { getEventImage } from '../mock/events';
 import type { EventResponse, ReservationResponse } from '../types/api';
+import { ReservationCancelCard } from '../features/reservation-cancel/reservation-cancel';
 
 const TYPE_META: Record<string, { label: string; icon: string }> = {
   CONCERT: { label: 'Konser', icon: '🎵' },
@@ -326,6 +327,9 @@ export function EventDetailPage() {
           <p className="mt-2 text-sm text-[var(--altmetin)]">{t('Bu etkinlikte ödeme kullanıcıdan alınmaz; katılım şirket planına dahildir.')}</p>
         </section>
       ) : null}
+
+      {/* Mevcut rezervasyon + iptal (özellik: reservation-cancel) */}
+      {!result && Number.isFinite(id) ? <ReservationCancelCard eventId={id} /> : null}
 
       {/* Sonuç */}
       {result ? (

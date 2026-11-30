@@ -128,6 +128,60 @@ public class ReservationService {
         return convertToDTO(savedReservation);
     }
 
+    /** Etkinliğe bu kadar saatten fazla varken iptal: tam iade; daha az: iade yok. */
+    @org.springframework.beans.factory.annotation.Value("${app.reservations.free-cancel-hours:24}")
+    private int freeCancelHours = 24;
+
+    private com.startup.social.payment.RefundGateway refundGateway;
+    private com.startup.social.repository.PaymentTransactionRepository paymentTransactionRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setRefundSupport(com.startup.social.payment.RefundGateway refundGateway,
+                          com.startup.social.repository.PaymentTransactionRepository paymentTransactionRepository) {
+        this.refundGateway = refundGateway;
+        this.paymentTransactionRepository = paymentTransactionRepository;
+    }
+
+    /**
+     * Rezervasyon iptali (özellik: reservation-cancel). Yer geri açılır (kapasite sayımı iptali saymaz).
+     * Ödenmişse ve etkinliğe {@code freeCancelHours}'tan fazla varsa tam iade; değilse iade yok.
+     */
+    @Transactional
+    public ReservationResponseDTO cancel(User user, Long id) {
+        Reservation reservation = reservationRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Reservation not found with id: " + id));
+        if (!reservation.getUser().getId().equals(user.getId())) {
+            throw new NotFoundException("Reservation not found with id: " + id);
+        }
+        if (!EnumSet.of(ReservationStatus.PENDING, ReservationStatus.APPROVED,
+                ReservationStatus.AWAITING_PAYMENT, ReservationStatus.CONFIRMED).contains(reservation.getStatus())) {
+            throw new ConflictException("NOT_CANCELLABLE", "Bu rezervasyon iptal edilemez");
+        }
+        if (reservation.getEvent().getEventDate().isBefore(LocalDateTime.now())) {
+            throw new ConflictException("EVENT_PAST", "Geçmiş etkinliğin rezervasyonu iptal edilemez");
+        }
+        java.math.BigDecimal refunded = java.math.BigDecimal.ZERO;
+        com.startup.social.entity.PaymentTransaction transaction = paymentTransactionRepository == null ? null
+                : paymentTransactionRepository.findByReservationId(id).orElse(null);
+        if (transaction != null && transaction.getStatus() == com.startup.social.entity.PaymentStatus.SUCCEEDED
+                && isFreeCancellation(reservation) && refundGateway != null) {
+            java.math.BigDecimal amount = transaction.getPaidPrice() == null ? java.math.BigDecimal.ZERO : transaction.getPaidPrice();
+            if (refundGateway.refund(transaction, amount)) {
+                transaction.setStatus(com.startup.social.entity.PaymentStatus.REFUNDED);
+                paymentTransactionRepository.save(transaction);
+                refunded = amount;
+            }
+        }
+        reservation.setStatus(ReservationStatus.CANCELLED);
+        ReservationResponseDTO dto = convertToDTO(reservationRepository.save(reservation));
+        dto.setRefundedAmount(refunded);
+        return dto;
+    }
+
+    private boolean isFreeCancellation(Reservation reservation) {
+        return reservation.getEvent().getEventDate().isAfter(LocalDateTime.now().plusHours(freeCancelHours));
+    }
+
     @Transactional(readOnly = true)
     public ReservationResponseDTO findById(User user, Long id) {
         Reservation reservation = reservationRepository.findByIdAndUserId(id, user.getId())
@@ -147,6 +201,9 @@ public class ReservationService {
     private ReservationResponseDTO convertToDTO(Reservation reservation) {
         ReservationResponseDTO dto = new ReservationResponseDTO();
         dto.setId(reservation.getId());
+        dto.setEventId(reservation.getEvent() == null ? null : reservation.getEvent().getId());
+        dto.setFreeCancellation(reservation.getEvent() != null && reservation.getEvent().getEventDate() != null
+                && isFreeCancellation(reservation));
         dto.setStatus(reservation.getStatus().name());
         dto.setCreatedAt(reservation.getCreatedAt());
         dto.setUserName(reservation.getUser().getFullName());
