@@ -42,6 +42,9 @@ public class RouteMatchResponseDTO {
     private Integer destinationWalkMeters;
     // Yürüme mesafesi nasıl ölçüldü: GOOGLE_WALKING (gerçek yaya rotası) ya da STRAIGHT_LINE (kuş uçuşu)
     private String walkDistanceSource;
+    // Yaya rotası çizgileri (Google encoded polyline): yolcu → biniş noktası, iniş noktası → hedef
+    private String pickupWalkPolyline;
+    private String dropoffWalkPolyline;
     // Biniş/iniş noktasının türü: BUS_STOP (ESHOT durağı) / MAIN_STREET / SIDE_STREET; durak ise adı
     private String pickupPointType;
     private String pickupPointName;

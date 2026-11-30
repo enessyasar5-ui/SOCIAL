@@ -1487,19 +1487,21 @@ public class TransportService {
         if (walkingDistanceService == null) {
             return;
         }
-        java.util.OptionalInt pickupWalk = walkingDistanceService.walkingMeters(
+        Optional<WalkingDistanceService.WalkRoute> pickupWalk = walkingDistanceService.walkingRoute(
                 request.getPickupLatitude(), request.getPickupLongitude(), dto.getPickupLatitude(), dto.getPickupLongitude());
-        java.util.OptionalInt destinationWalk = walkingDistanceService.walkingMeters(
+        Optional<WalkingDistanceService.WalkRoute> destinationWalk = walkingDistanceService.walkingRoute(
                 dto.getDropoffLatitude(), dto.getDropoffLongitude(), request.getDestinationLatitude(), request.getDestinationLongitude());
         if (pickupWalk.isEmpty() || destinationWalk.isEmpty()) {
             return;
         }
-        dto.setPickupWalkMeters(pickupWalk.getAsInt());
-        dto.setDestinationWalkMeters(destinationWalk.getAsInt());
+        dto.setPickupWalkMeters(pickupWalk.get().meters());
+        dto.setDestinationWalkMeters(destinationWalk.get().meters());
+        dto.setPickupWalkPolyline(pickupWalk.get().encodedPolyline());
+        dto.setDropoffWalkPolyline(destinationWalk.get().encodedPolyline());
         dto.setWalkDistanceSource("GOOGLE_WALKING");
-        if (pickupWalk.getAsInt() > walkLimit(maxPickupWalkMeters)) {
+        if (pickupWalk.get().meters() > walkLimit(maxPickupWalkMeters)) {
             dto.setRejectionReason("PICKUP_TOO_FAR");
-        } else if (destinationWalk.getAsInt() > walkLimit(maxDestinationWalkMeters)) {
+        } else if (destinationWalk.get().meters() > walkLimit(maxDestinationWalkMeters)) {
             dto.setRejectionReason("DESTINATION_TOO_FAR");
         }
     }

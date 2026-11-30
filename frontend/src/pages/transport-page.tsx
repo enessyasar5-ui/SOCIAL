@@ -286,6 +286,30 @@ function stopPointLabel(type?: string | null, name?: string | null) {
   }
 }
 
+/** Google encoded polyline → koordinatlar (yaya rotasını haritada çizmek için). */
+function decodePolyline(encoded: string): LatLng[] {
+  const points: LatLng[] = [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
+  while (index < encoded.length) {
+    for (const axis of [0, 1]) {
+      let result = 0;
+      let shift = 0;
+      let byte: number;
+      do {
+        byte = encoded.charCodeAt(index++) - 63;
+        result |= (byte & 0x1f) << shift;
+        shift += 5;
+      } while (byte >= 0x20 && index < encoded.length);
+      const delta = result & 1 ? ~(result >> 1) : result >> 1;
+      if (axis === 0) lat += delta; else lng += delta;
+    }
+    points.push({ latitude: lat / 1e5, longitude: lng / 1e5 });
+  }
+  return points;
+}
+
 function canCancelRideRequest(request: RideRequestResponse) {
   return request.status === 'PENDING' || request.status === 'APPROVED';
 }
@@ -1344,6 +1368,24 @@ function PassengerDragMap({
   const walkLinesRef = useRef<any[]>([]);
   const [mapStatus, setMapStatus] = useState<'loading' | 'google' | 'fallback'>('loading');
   const [dragging, setDragging] = useState<PassengerPin | null>(null);
+
+  // "Biniş/İniş yerini göster": haritayı iki noktayı (yolcu ↔ sanal durak) kapsayacak şekilde yakınlaştır
+  useEffect(() => {
+    const onFocus = (event: Event) => {
+      const detail = (event as CustomEvent<{ from: LatLng; to: LatLng }>).detail;
+      const googleMaps = window.google?.maps;
+      if (!detail || !mapRef.current || !googleMaps) return;
+      const focusBounds = new googleMaps.LatLngBounds();
+      focusBounds.extend(googlePoint(detail.from));
+      focusBounds.extend(googlePoint(detail.to));
+      // Alttaki panel haritanın alt yarısını kapatır: noktaları üstteki görünür alana sığdır
+      const height = mapContainerRef.current?.clientHeight ?? 0;
+      mapRef.current.fitBounds(focusBounds, { top: 90, left: 50, right: 50, bottom: Math.max(80, Math.round(height * 0.55)) });
+      if (mapRef.current.getZoom() > 18) mapRef.current.setZoom(18);
+    };
+    window.addEventListener('atla:map-focus', onFocus);
+    return () => window.removeEventListener('atla:map-focus', onFocus);
+  }, []);
   const pickupPoint = passengerPointToSvg(pickup);
   const destinationPoint = passengerPointToSvg(destination);
 
@@ -1376,7 +1418,8 @@ function PassengerDragMap({
         walkLinesRef.current = [];
 
         const bounds = new googleMaps.LatLngBounds();
-        const dash = { icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.95, strokeWeight: 3, scale: 3 }, offset: '0', repeat: '9px' };
+        // Yürüme çizgisi: koyu mürekkep noktalı çizgi (araba rotası yeşil düz çizgiden ayrılsın)
+        const dash = { icon: { path: 'M 0,-1 0,1', strokeColor: BRAND.murekkep, strokeOpacity: 1, strokeWeight: 4, scale: 3 }, offset: '0', repeat: '10px' };
         const journey = showRoute
           && match?.pickupLatitude != null && match?.pickupLongitude != null
           && match?.dropoffLatitude != null && match?.dropoffLongitude != null;
@@ -1412,6 +1455,23 @@ function PassengerDragMap({
           mk(snappedPickup, 'B', BRAND.ana);
           mk(snappedDropoff, 'H', BRAND.murekkep);
 
+          // Sanal durak etiketleri: biniş/iniş noktasının adı (ESHOT durağıysa adıyla)
+          const stopCaption = (type?: string | null, name?: string | null, fallback?: string) =>
+            type === 'BUS_STOP' && name ? `🚏 ${name}` : type === 'MAIN_STREET' ? t('Ana cadde üzeri') : type === 'SIDE_STREET' ? t('Ara sokak') : fallback ?? '';
+          const caption = (point: LatLng, title: string, text: string) => {
+            if (!text) return;
+            const info = new googleMaps.InfoWindow({
+              content: `<div style="font:600 12px Onest,system-ui,sans-serif;color:${BRAND.murekkep}">${title}<div style="font-weight:500">${text.replace(/[<>&]/g, '')}</div></div>`,
+              position: googlePoint(point),
+              disableAutoPan: true,
+              pixelOffset: new googleMaps.Size(0, -12),
+            });
+            info.open({ map });
+            snapMarkersRef.current.push({ setMap: (value: unknown) => { if (value === null) info.close(); } });
+          };
+          caption(snappedPickup, t('Biniş noktan'), stopCaption(match?.pickupPointType, match?.pickupPointName, t('Biniş')));
+          caption(snappedDropoff, t('İniş noktan'), stopCaption(match?.dropoffPointType, match?.dropoffPointName, t('İniş')));
+
           // Gerçek uçlar (sen / varış) — küçük noktalar
           snapMarkersRef.current.push(new googleMaps.Marker({ map, position: googlePoint(pickup), title: t('Sen'), zIndex: 35, icon: { path: googleMaps.SymbolPath.CIRCLE, fillColor: BRAND.ikincil, fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2, scale: 6 } }));
           snapMarkersRef.current.push(new googleMaps.Marker({ map, position: googlePoint(destination), title: t('Varış'), zIndex: 35, icon: { path: googleMaps.SymbolPath.CIRCLE, fillColor: BRAND.murekkep, fillOpacity: 1, strokeColor: '#ffffff', strokeWeight: 2, scale: 6 } }));
@@ -1419,7 +1479,16 @@ function PassengerDragMap({
           bounds.extend(googlePoint(destination));
 
           // Yürüme rotaları (Google Directions WALKING) — yeşil kesikli; başarısızsa düz kesikli
-          const drawWalk = (from: LatLng, to: LatLng) => {
+          const drawWalk = (from: LatLng, to: LatLng, encoded?: string | null) => {
+            // Backend zaten gerçek yaya rotasını verdiyse onu çiz (Google Routes, WALK)
+            if (encoded) {
+              const path = decodePolyline(encoded);
+              if (path.length > 1) {
+                path.forEach((point) => bounds.extend(googlePoint(point)));
+                walkLinesRef.current.push(new googleMaps.Polyline({ map, path: path.map(googlePoint), strokeOpacity: 0, icons: [dash], zIndex: 30 }));
+                return;
+              }
+            }
             const placeholder = new googleMaps.Polyline({ map, path: [googlePoint(from), googlePoint(to)], strokeOpacity: 0, icons: [dash] });
             walkLinesRef.current.push(placeholder);
             try {
@@ -1433,8 +1502,8 @@ function PassengerDragMap({
               });
             } catch { /* Directions yoksa düz kesikli kalır */ }
           };
-          drawWalk(pickup, snappedPickup);
-          drawWalk(snappedDropoff, destination);
+          drawWalk(pickup, snappedPickup, match?.pickupWalkPolyline);
+          drawWalk(snappedDropoff, destination, match?.dropoffWalkPolyline);
         } else {
           // ── Arama modu: B/H pinleri SALT-GÖSTERİM (rota yok) ──
           // Konum düzenleme YALNIZ "Ev/İş konumunu düzenle" butonları + picker'dan yapılır.
@@ -2823,6 +2892,30 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
                     {stopPointLabel(confirmMatch.dropoffPointType, confirmMatch.dropoffPointName) && (
                       <p><span className="text-[var(--altmetin)]">{t('İniş')}: </span>{stopPointLabel(confirmMatch.dropoffPointType, confirmMatch.dropoffPointName)}</p>
                     )}
+                  </div>
+                )}
+                {confirmMatch.pickupLatitude != null && confirmMatch.dropoffLatitude != null && (
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => window.dispatchEvent(new CustomEvent('atla:map-focus', { detail: {
+                        from: { latitude: confirmMatch.requestedPickupLatitude, longitude: confirmMatch.requestedPickupLongitude },
+                        to: { latitude: confirmMatch.pickupLatitude as number, longitude: confirmMatch.pickupLongitude as number },
+                      } }))}
+                      className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-3 py-1 text-[11px] font-semibold text-[var(--baslik)]"
+                    >
+                      {t('Biniş yerini göster')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => window.dispatchEvent(new CustomEvent('atla:map-focus', { detail: {
+                        from: { latitude: confirmMatch.dropoffLatitude as number, longitude: confirmMatch.dropoffLongitude as number },
+                        to: { latitude: confirmMatch.requestedDestinationLatitude, longitude: confirmMatch.requestedDestinationLongitude },
+                      } }))}
+                      className="rounded-full border border-[var(--kenar)] bg-[var(--kart)] px-3 py-1 text-[11px] font-semibold text-[var(--baslik)]"
+                    >
+                      {t('İniş yerini göster')}
+                    </button>
                   </div>
                 )}
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center">

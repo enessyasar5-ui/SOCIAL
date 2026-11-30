@@ -171,4 +171,8 @@ export const TRANSPORT_PAGE_EN: Record<string, string> = {
   'Ara sokak': 'Side street',
   'Binişe yürüyüş': 'Walk to pickup',
   'İnişten yürüyüş': 'Walk from drop-off',
+  'Biniş noktan': 'Your pickup',
+  'İniş noktan': 'Your drop-off',
+  'Biniş yerini göster': 'Show pickup',
+  'İniş yerini göster': 'Show drop-off',
 };

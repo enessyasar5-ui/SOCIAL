@@ -377,6 +377,9 @@ export interface RouteMatchResponse {
   destinationWalkMeters?: number;
   /** GOOGLE_WALKING = gerçek yaya rotası, STRAIGHT_LINE = kuş uçuşu */
   walkDistanceSource?: 'GOOGLE_WALKING' | 'STRAIGHT_LINE';
+  /** Yaya rotası çizgileri (Google encoded polyline) */
+  pickupWalkPolyline?: string | null;
+  dropoffWalkPolyline?: string | null;
   /** BUS_STOP = ESHOT durağı, MAIN_STREET = ana cadde, SIDE_STREET = ara sokak */
   pickupPointType?: 'BUS_STOP' | 'MAIN_STREET' | 'SIDE_STREET';
   pickupPointName?: string | null;

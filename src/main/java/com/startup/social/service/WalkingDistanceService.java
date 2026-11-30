@@ -40,9 +40,13 @@ public class WalkingDistanceService {
     private boolean withinBudget(GoogleApiBudget.Api api) {
         return budget == null || budget.tryAcquire(api);
     }
-    private final Map<String, Integer> cache = new LinkedHashMap<>(256, 0.75f, true) {
+    /** Gerçek yaya rotası: metre + çizgi (Google encoded polyline, haritada çizmek için). */
+    public record WalkRoute(int meters, String encodedPolyline) {
+    }
+
+    private final Map<String, WalkRoute> cache = new LinkedHashMap<>(256, 0.75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, Integer> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<String, WalkRoute> eldest) {
             return size() > CACHE_LIMIT;
         }
     };
@@ -55,45 +59,50 @@ public class WalkingDistanceService {
     }
 
     public OptionalInt walkingMeters(double fromLatitude, double fromLongitude, double toLatitude, double toLongitude) {
+        return walkingRoute(fromLatitude, fromLongitude, toLatitude, toLongitude)
+                .map(route -> OptionalInt.of(route.meters()))
+                .orElse(OptionalInt.empty());
+    }
+
+    public Optional<WalkRoute> walkingRoute(double fromLatitude, double fromLongitude, double toLatitude, double toLongitude) {
         if (apiKey.isBlank()) {
-            return OptionalInt.empty();
+            return Optional.empty();
         }
         String key = String.format(java.util.Locale.ROOT, "%.5f,%.5f>%.5f,%.5f", fromLatitude, fromLongitude, toLatitude, toLongitude);
         synchronized (cache) {
-            Integer cached = cache.get(key);
+            WalkRoute cached = cache.get(key);
             if (cached != null) {
-                return OptionalInt.of(cached);
+                return Optional.of(cached);
             }
         }
         if (!withinBudget(GoogleApiBudget.Api.WALKING)) {
-            return OptionalInt.empty();
+            return Optional.empty();
         }
         try {
             JsonNode response = restClient.post()
                     .uri("/directions/v2:computeRoutes")
                     .contentType(MediaType.APPLICATION_JSON)
                     .header("X-Goog-Api-Key", apiKey)
-                    .header("X-Goog-FieldMask", "routes.distanceMeters")
+                    .header("X-Goog-FieldMask", "routes.distanceMeters,routes.polyline.encodedPolyline")
                     .body(Map.of(
                             "origin", waypoint(fromLatitude, fromLongitude),
                             "destination", waypoint(toLatitude, toLongitude),
                             "travelMode", "WALK"))
                     .retrieve()
                     .body(JsonNode.class);
-            Optional<Integer> meters = Optional.ofNullable(response)
-                    .map(body -> body.path("routes").path(0).path("distanceMeters"))
-                    .filter(JsonNode::isNumber)
-                    .map(JsonNode::asInt);
-            if (meters.isEmpty()) {
-                return OptionalInt.empty();
+            JsonNode route = response == null ? null : response.path("routes").path(0);
+            if (route == null || !route.path("distanceMeters").isNumber()) {
+                return Optional.empty();
             }
+            String polyline = route.path("polyline").path("encodedPolyline").asText(null);
+            WalkRoute walkRoute = new WalkRoute(route.path("distanceMeters").asInt(), polyline);
             synchronized (cache) {
-                cache.put(key, meters.get());
+                cache.put(key, walkRoute);
             }
-            return OptionalInt.of(meters.get());
+            return Optional.of(walkRoute);
         } catch (RestClientException exception) {
             LOGGER.warn("Google walking distance request failed, using straight-line distance: {}", exception.getMessage());
-            return OptionalInt.empty();
+            return Optional.empty();
         }
     }
 
