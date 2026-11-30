@@ -1,0 +1,140 @@
+# Atla! — Ek özellikler (aç / kapat / sil rehberi)
+
+Her özellik **tek bir ayarla kapatılabilir** ve kendi klasöründe durur, böylece gerekirse tamamen silinebilir.
+
+- **Kapatmak:** `.env` ya da ortam değişkeniyle `APP_FEATURES_<AD>=false`. Örnek: `APP_FEATURES_CHAT=false`. Spring karşılığı: `app.features.<ad>=false`.
+  - Listede olmayan özellik **açık** sayılır.
+  - Ön yüz bayrakları `GET /api/features` ile öğrenir (`frontend/src/lib/features.ts` → `useFeature('<ad>')`).
+  - Kapalı bir özelliğin uç noktası `404 FEATURE_DISABLED` döner; ön yüzdeki bileşeni hiç görünmez.
+- **Silmek:** Aşağıda her özellik için "Silmek için" maddesi var: hangi klasörler silinecek, hangi bağlantı satırları kaldırılacak, hangi tablolar düşürülebilir.
+  - Şema `ddl-auto=update` ile yönetildiği için tablolar kendiliğinden silinmez. İstenirse elle `DROP TABLE`.
+
+Ortak altyapı: `config/FeatureFlags.java`, `controller/FeatureController.java`, `frontend/src/lib/features.ts`.
+
+---
+
+## trip-rating — Puanlama ve şikâyet
+- **Ne yapar:**
+  - Yolculuktan sonra iki taraf birbirini 1–5 yıldız ve etiketlerle puanlar. Yalnızca biniş onaylı ya da tamamlanmış yolculukta, 7 gün içinde, her taraf bir kez.
+  - Profilde gerçek ortalama görünür.
+  - "Sorun bildir": kategorili şikâyet.
+  - **Otomatik inceleme:** En az 5 puanı olup ortalaması 3.5'in altına düşen ya da 3 açık şikâyeti olan sürücü `PENDING_REVIEW` olur ve eşleşmeden çıkar.
+- **Uçlar:**
+  - `POST /api/ratings`
+  - `GET /api/ratings/pending`
+  - `GET /api/ratings/users/{id}`
+  - `POST /api/reports`
+  - Admin: `GET /api/admin/reports`, `PATCH /api/admin/reports/{id}`
+- **Tablolar:** `trip_ratings`, `user_reports`
+- **Dosyalar:** `feature/rating/*`, `frontend/src/features/trip-rating/*`. Bağlantı noktaları: `transport-page.tsx` (`<RatingPrompt/>`), `profile-page.tsx` (`useMyRating`).
+- **Silmek için:** İki klasörü sil, bu iki bağlantıyı kaldır. Profildeki puan satırını eski hâline döndür.
+- **Ayarlanabilir:** `RatingService` içindeki sabitler: `REVIEW_THRESHOLD`, `REVIEW_MIN_RATINGS`, `REVIEW_OPEN_REPORTS`.
+
+## boarding-pin — Biniş PIN'i
+- **Ne yapar:**
+  - Talep onaylanınca 4 haneli PIN üretilir. Yalnızca yolcu görür, sürücü girer.
+  - 5 yanlış denemede kilitlenir.
+  - Özellik açıkken yolcu kendi başına "bindim" diyemez.
+- **Uç:** `POST /api/routes/requests/{id}/boarding-pin` `{pin}`
+- **Alanlar:** `ride_requests.boarding_pin`, `boarding_pin_attempts`
+- **Dosyalar:** `frontend/src/features/boarding-pin/*`. Ayrıca `TransportService` (`confirmBoardingWithPin`, `newBoardingPin`, `toRideRequestResponse(…, viewer)`).
+- **Kapatınca:** Eski "Araca bindim" butonu geri gelir.
+
+## trip-safety — Yolculuğu paylaş + acil durum
+- **Paylaş:**
+  - `/izle/<token>` linki: tahmin edilemez, 6 saat geçerli.
+  - Girişsiz izleme sayfası: sürücünün ilk adı, araç, plaka ve son konum.
+  - Yolculuk bitince kapanır. 7 günden eski linkler gece silinir (privacy).
+- **Acil durum:**
+  - 3 saniye basılı tutunca `tel:112` açılır.
+  - Aynı anda acil durum kişisine SMS ile izleme linki ve plaka gider.
+- **SMS:** `feature/safety/SmsSender.java` arayüzü. Varsayılanı **yalnızca log'a yazar**. Gerçek SMS için Netgsm, İleti Merkezi vb. bir sağlayıcıyla bu arayüzü uygulayan bir `@Component` ekle.
+- **Canlı konum:** `service/LiveLocationStore` yalnızca **bellekte** tutulur, veritabanına yazılmaz.
+- **Uçlar:**
+  - `POST /api/safety/share-links`
+  - `GET /api/public/trip-share/{token}` (kimliksiz)
+  - `POST /api/safety/emergency`
+  - `GET` ve `PUT /api/safety/emergency-contact`
+- **Tablo:** `trip_share_links`. Alanlar: `users.emergency_contact_name`, `users.emergency_contact_phone`.
+- **Ayar:** `APP_PUBLIC_BASE_URL` (linklerin alan adı).
+
+## push — Web Push bildirimleri, "sürücün yaklaşıyor"
+- **Bildirimler:**
+  - Yeni talep (sürücüye).
+  - Kabul / ret / sürücü iptali (yolcuya).
+  - Sürücü biniş noktasına 700 m'den fazla yaklaşınca (yolcuya).
+  - Sürücü durakta beklemeye başlayınca (yolcuya).
+- **Teknik:**
+  - Şifreleme (RFC 8291) ve VAPID imzası (RFC 8292) yalnızca JDK ile yazıldı; dış kütüphane yok. Test: `WebPushCryptoTest`.
+  - Service worker: `frontend/public/sw.js`.
+  - Ön yüz: `frontend/src/features/push/push.ts`. Profildeki "Bildirimler" düğmesi izin ister ve abone yapar.
+- **Anahtarlar:**
+  - `python scripts/generate-vapid-keys.py` → `APP_PUSH_VAPID_PUBLIC_KEY`, `APP_PUSH_VAPID_PRIVATE_KEY`.
+  - **Yayından sonra değiştirme**: değişirse herkes yeniden abone olmak zorunda kalır.
+  - Anahtar yoksa bildirimler sessizce kapalıdır.
+- **Tablo:** `push_subscriptions`
+- **Dosyalar:** `feature/push/*`. Bağlantılar: `TripLocationController` (ApproachNotifier), `TransportService.push(...)`.
+
+## no-show — "Gelmedi" kuralı
+- **Akış:**
+  - Sürücü "Bekle"ye basınca sunucu saati kaydedilir (`POST /api/routes/requests/{id}/wait`).
+  - 3 dakika dolmadan "Gelmedi" kabul edilmez (`POST …/no-show`).
+- **Sonuç:** Talep iptal olur ve yolcunun `no_show_count` değeri artar.
+- **Alanlar:** `ride_requests.no_show`, `driver_wait_started_at`, `users.no_show_count`
+
+## stop-hazards — "Burada araç durulmaz" bildirimi
+- **Ne yapar:**
+  - Onaylı sürücü bulunduğu konumu bildirir.
+  - 30 m içinde 3 farklı sürücü bildirirse ya da admin onaylarsa nokta, rota üzerinde ±40 m'lik **kesin yasak** aralık olur.
+- **Uçlar:** `POST /api/stop-hazards`. Admin: `GET /api/admin/stop-hazards`, `PATCH /api/admin/stop-hazards/{id}`.
+- **Tablo:** `stop_hazard_reports`
+- **Dosyalar:** `feature/hazard/*`, `frontend/src/features/stop-hazards/*`. Bağlantı: `TransportService` eşleşmede `stopHazardService.rangesFor(...)`.
+
+## reservation-cancel — Rezervasyon iptali
+- **Kural:**
+  - Etkinliğe `APP_RESERVATIONS_FREE_CANCEL_HOURS` (varsayılan 24) saatten fazla varken iptal: **tam iade**.
+  - Daha az kaldıysa iade yok.
+  - Her durumda yer geri açılır.
+- **İade:** `payment/RefundGateway.java`. Varsayılanı **sandbox**: para hareketi yok, log. iyzico canlı anahtarları gelince iyzico Refund API ile uygulanır.
+- **Uç:** `POST /api/reservations/{id}/cancel`
+- **Ön yüz:** `frontend/src/features/reservation-cancel/*` (etkinlik sayfası)
+
+## event-rides — Etkinliğe birlikte git
+- **Ne yapar:**
+  - Etkinlik sayfasında o etkinliğe giden, yaklaşan ya da aktif sürüşler listelenir. Yalnızca onaylı sürücüler, ilk ad.
+  - "Bu sürücüyle git", ulaşım ekranını hedef = mekân olarak açar ve arar. Güvenli durak kuralları aynen geçerli.
+- **Uç:** `GET /api/events/{id}/rides`
+- **Dosyalar:** `controller/EventRideController.java`, `TransportService.listEventRides`, `frontend/src/features/event-rides/*`, `transport-page.tsx` (`?to=` okuyan effect).
+
+## referral — Davet et, kazan
+- **Ne yapar:**
+  - Her kullanıcının 8 karakterlik davet kodu var. `/auth?davet=KOD` linki kayıt formunu kod dolu açar.
+  - Davetli **ilk gerçek yolculuğunu** tamamlayınca (biniş onaylı) iki taraf da 50 Atla Puan kazanır.
+  - Kayıtta değil yolculukta ödül verildiği için sahte hesapla puan toplamak zorlaşır.
+- **Uç:** `GET /api/referrals/me`. Kayıtta `inviteCode` alanı.
+- **Alanlar:** `users.invite_code`, `referred_by_id`, `referral_rewarded`, `bonus_points`
+- **Dosyalar:** `feature/referral/*`, `frontend/src/features/referral/*`
+
+## privacy — KVKK
+- **Kayıt:**
+  - Kullanım koşulları ve aydınlatma metni onayı **zorunlu**.
+  - Konum işleme için ayrı açık rıza.
+  - Sürüm ve tarih saklanır. Sürüm değişince mevcut kullanıcıdan uygulama içinde bir kez onay istenir (`TermsGate`).
+- **Profil:** Konum rızası, "Verimi indir" (JSON), "Hesabımı sil".
+  - Silme 30 gün sonra gerçekleşir: kişisel alanlar anonimleştirilir, yolculuk ve ödeme kayıtları anonim kalır.
+- **Gece temizliği (03:15):** Süresi dolan silmeler ve 7 günden eski izleme linkleri.
+- **Metinler:** `frontend/public/legal/*.md` (**TASLAK — avukat onayı gerekli**). Sayfalar: `/yasal/aydinlatma`, `/yasal/kosullar`. Avukata sorular: `docs/legal/avukata-sorular.md`.
+- **Uçlar:**
+  - `GET /api/privacy`
+  - `POST /api/privacy/accept-terms`
+  - `PUT /api/privacy/location-consent`
+  - `GET /api/privacy/export`
+  - `POST` ve `DELETE /api/privacy/deletion`
+- **Sürüm:** `PrivacyService.LEGAL_VERSION`. Metin değişince artır; herkesten yeniden onay istenir.
+
+## Bayraksız altyapı (kapatılmaz)
+- **Güvenli biniş/iniş kuralları** (ESHOT durağı önceliği, otoyol/rampa/hızlı yol eleme): `docs/transport-stop-rules.md`. İzmir saha raporu: `docs/izmir-rota-raporu.md`.
+- **Google API günlük sınırı:** `GoogleApiBudget`, `docs/google-api-guvenlik.md`.
+- **Tarayıcı hata kaydı:** `/api/client-errors`, `frontend/src/lib/error-reporting.ts`.
+- **Veritabanı yedeği:** `scripts/backup-db.ps1`.
+- **Gerçek yürüme rotası ve sanal durak etiketi:** "Rotayı göster" ekranı (`WalkingDistanceService.walkingRoute`).
