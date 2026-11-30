@@ -2618,6 +2618,32 @@ function PassengerTransportView({ mode }: { mode: AppMode }) {
     setMessage(null);
   }, []);
 
+  // Etkinlik sayfasından "Bu sürücüyle git": /transport?to=lat,lng → hedefi ayarla ve sürücüleri ara (özellik: event-rides)
+  useEffect(() => {
+    const to = new URLSearchParams(window.location.search).get('to');
+    if (!to) return;
+    const [lat, lng] = to.split(',').map(Number);
+    window.history.replaceState(null, '', '/transport');
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    const target: LatLng = { latitude: lat, longitude: lng };
+    setDestination(target);
+    setMatchedPickup(pickup);
+    setMatchedDestination(target);
+    setConfirmMatch(null);
+    matchMutation.mutate({
+      context,
+      pickupLatitude: pickup.latitude,
+      pickupLongitude: pickup.longitude,
+      destinationLatitude: lat,
+      destinationLongitude: lng,
+      requestedSeats: 1,
+      maxPickupWalkMeters: walkRadius,
+      maxDestinationWalkMeters: walkRadius,
+    });
+    // yalnızca açılışta bir kez
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function matchRoutesFromPickup(pickupPoint: LatLng) {
     setMatchedPickup(pickupPoint);
     setMatchedDestination(destination);

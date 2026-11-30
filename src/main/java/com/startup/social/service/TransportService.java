@@ -376,6 +376,39 @@ public class TransportService {
 
     private static final int PASSENGER_INTENT_NOTIFY_RADIUS_METERS = 2_000;
 
+    /** Etkinliğe giden bir sürüş (özellik: event-rides). Sürücünün yalnızca ilk adı gösterilir. */
+    public record EventRideView(Long routeOfferId, String driverFirstName, LocalDateTime departureTime,
+                                int remainingSeats, String originName, boolean active,
+                                Double destinationLatitude, Double destinationLongitude) {
+    }
+
+    /** Bu etkinliğe giden, yaklaşan ya da şu an aktif sürüşler (yalnızca onaylı sürücüler, kullanıcının görebildikleri). */
+    @Transactional(readOnly = true)
+    public List<EventRideView> listEventRides(User user, Long eventId) {
+        if (!featureOn("event-rides")) {
+            return List.of();
+        }
+        Optional<CompanyMembership> membership = companyMembershipRepository.findFirstByUserIdAndActiveTrue(user.getId());
+        LocalDateTime from = LocalDateTime.now().minusHours(3);
+        List<RouteOffer> routes = onlyApprovedDrivers(routeOfferRepository.findAllByOrderByDepartureTimeAsc().stream()
+                .filter(route -> route.getEvent() != null && route.getEvent().getId().equals(eventId))
+                .filter(route -> !route.getDriver().getId().equals(user.getId()))
+                .filter(route -> route.getDepartureTime() == null || route.getDepartureTime().isAfter(from))
+                .filter(route -> routeVisibleToPassenger(route, route.getContext(), membership))
+                .collect(Collectors.toList()));
+        return routes.stream().map(route -> {
+            boolean active = tripSessionRepository
+                    .findFirstByRouteOffer_IdAndStatusOrderByStartedAtDesc(route.getId(), TripSessionStatus.STARTED).isPresent();
+            int remaining = Math.max(0, route.getAvailableSeats() - reservedSeatCount(route));
+            String fullName = route.getDriver().getFullName();
+            return new EventRideView(route.getId(), fullName == null ? null : fullName.trim().split("\\s+")[0],
+                    route.getDepartureTime(), remaining,
+                    route.getOriginStop() == null ? null : route.getOriginStop().getName(), active,
+                    route.getDestinationStop() == null ? null : route.getDestinationStop().getLatitude(),
+                    route.getDestinationStop() == null ? null : route.getDestinationStop().getLongitude());
+        }).filter(view -> view.remainingSeats() > 0).toList();
+    }
+
     @Transactional
     public List<RouteOfferResponseDTO> listRouteOffers(ContextType context,
                                                        User user,

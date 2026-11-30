@@ -74,4 +74,8 @@ export const EVENTS_EN: Record<string, string> = {
   'Evet, iptal et': 'Yes, cancel',
   'Rezervasyonu iptal et': 'Cancel reservation',
   'İptal edilemedi. Tekrar dene.': 'Could not cancel. Try again.',
+  'Bu etkinliğe giden sürücüler': 'Drivers going to this event',
+  'yolda': 'on the way',
+  '{n} boş koltuk': '{n} free seats',
+  'Bu sürücüyle git': 'Ride with this driver',
 };
