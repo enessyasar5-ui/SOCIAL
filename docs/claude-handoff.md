@@ -5,7 +5,7 @@ Product name is **Atla!** (repo/package still called `social`). Backend: Spring 
 
 ## Branch state
 - `main`: merged `onurtamer` + Atla! rebrand + safe pickup rules + optional features (flags) + JWT/demo-seed hardening + test/CI infrastructure.
-- `ek-ozellikler/sohbet-engelleme`: **parked** features (in-app chat with leak filter, user blocking, repeat-pair limit). Do NOT merge or reimplement them unless the owner asks.
+- `ek-ozellikler/sohbet-engelleme` (local only, not pushed): **parked** features (in-app chat with leak filter, user blocking, repeat-pair limit). Do NOT merge or reimplement them unless the owner asks.
 
 ## Non-negotiable invariants (tests enforce most of them)
 1. **JWT secret**: `APP_JWT_SECRET` is required. The old default `change-me-please-…` is refused in every environment (`JwtUtil`). Never add a fallback secret.

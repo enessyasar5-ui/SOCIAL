@@ -43,7 +43,7 @@ Hepsini aldım: WebSocket/JWT, IP bazlı giriş sınırı, CSP ve güvenlik baş
 - Davet kodu.
 - KVKK: onay kutuları, verimi indir, hesabımı sil. **Yasal metinler taslak, avukat onayı bekliyor.**
 
-**Bekleyen özellikler:** Uygulama içi mesajlaşma, kullanıcı engelleme ve "aynı ikili sınırı" yazıldı ama şimdilik `main`'e alınmadı. `ek-ozellikler/sohbet-engelleme` dalında bekliyorlar; ileride değerlendireceğiz.
+**Bekleyen özellikler:** Uygulama içi mesajlaşma, kullanıcı engelleme ve "aynı ikili sınırı" yazıldı ama şimdilik `main`'e alınmadı. Yerelde ayrı bir dalda (`ek-ozellikler/sohbet-engelleme`, henüz push edilmedi) bekliyorlar; ileride değerlendireceğiz.
 
 ## 4. Kapatılan güvenlik açıkları
 
