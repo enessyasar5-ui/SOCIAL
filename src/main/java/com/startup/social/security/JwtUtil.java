@@ -20,15 +20,20 @@ public class JwtUtil {
     public JwtUtil(@Value("${app.jwt.secret}") String secret,
                    @Value("${app.jwt.expiration-hours:24}") long expirationHours,
                    @Value("${spring.profiles.active:}") String activeProfiles) {
-        if (secret == null || secret.length() < 32) {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException(
+                    "APP_JWT_SECRET ayarlanmamis. Uretmek icin: python scripts/generate-jwt-secret.py (ciktisini .env'ye ekle).");
+        }
+        if (secret.length() < 32) {
             throw new IllegalArgumentException("app.jwt.secret must be at least 32 characters long");
         }
-        // Canli ortamda (prod profili) herkesin bildigi varsayilan anahtarla acilma;
-        // aksi halde biri sahte token uretip istedigi hesaba girebilir.
-        boolean isProd = activeProfiles != null && activeProfiles.toLowerCase().contains("prod");
-        if (isProd && INSECURE_DEFAULT_SECRET.equals(secret)) {
+        // Herkesin bildigi eski varsayilan anahtarla HICBIR ortamda acilma: bu anahtarla biri sahte token
+        // uretip istedigi hesaba (admin dahil) girebilir. Eskiden yalnizca "prod" profilinde reddediliyordu,
+        // ama Docker kurulumu bu profili acmadigi icin koruma fiilen calismiyordu.
+        if (INSECURE_DEFAULT_SECRET.equals(secret)) {
             throw new IllegalStateException(
-                    "Guvenli olmayan varsayilan JWT anahtari prod'da kullanilamaz. APP_JWT_SECRET ortam degiskenini guclu, rastgele bir degerle ayarlayin.");
+                    "Guvenli olmayan varsayilan JWT anahtari kullanilamaz. APP_JWT_SECRET'i guclu, rastgele bir degerle ayarlayin "
+                            + "(python scripts/generate-jwt-secret.py).");
         }
         this.secret = secret;
         this.expirationMillis = expirationHours * 60L * 60L * 1000L;
