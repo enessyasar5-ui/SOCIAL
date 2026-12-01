@@ -3,11 +3,14 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 // https://vite.dev/config/
+// Backend adresi: varsayılan 8080; uçtan uca testler kendi test backend'ini başka portta açar (E2E_BACKEND_URL).
+const backendUrl = process.env.E2E_BACKEND_URL ?? 'http://localhost:8080'
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     host: '0.0.0.0',
-    port: 5173,
+    port: Number(process.env.E2E_FRONTEND_PORT ?? 5173),
     // Cloudflare tüneli rastgele bir *.trycloudflare.com host'u gönderir; Vite varsayılan
     // olarak bilinmeyen host'ları reddeder. true = host kontrolünü kapat (test için).
     allowedHosts: true,
@@ -17,7 +20,7 @@ export default defineConfig({
     // izinli bir origin'e çevirince hangi tünel/host olursa olsun çalışır (backend'e dokunmadan).
     proxy: {
       '/api': {
-        target: 'http://localhost:8080',
+        target: backendUrl,
         changeOrigin: true,
         configure: (proxy) => {
           proxy.on('proxyReq', (proxyReq) => {
@@ -26,7 +29,7 @@ export default defineConfig({
         },
       },
       '/ws': {
-        target: 'http://localhost:8080',
+        target: backendUrl,
         changeOrigin: true,
         ws: true,
         configure: (proxy) => {

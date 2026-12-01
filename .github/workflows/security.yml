@@ -1,0 +1,75 @@
+# Atla! — güvenlik taramaları. Her push'ta ve her pazartesi sabahı çalışır. Ayrıntı: docs/testing.md
+#  - Gitleaks   : git geçmişi dahil sızmış parola / API anahtarı
+#  - OSV-Scanner: Java (pom.xml) ve npm kütüphanelerinde bilinen açıklar (Google OSV veritabanı)
+#  - Semgrep    : kodda tehlikeli kalıplar (enjeksiyon, XSS, zayıf kripto, sabit sır...)
+#  - npm audit  : ön yüz paketleri
+# Hepsi ücretsiz; hesap ya da anahtar gerekmez.
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 6 * * 1' # her pazartesi 09:00 (İstanbul)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Sızmış sır taraması (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tüm geçmiş: eskiden commit'lenip silinen sırlar da bulunur
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+  dependencies:
+    name: Açıklı kütüphane taraması (OSV)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: OSV-Scanner'ı indir
+        run: |
+          curl -sSfL -o osv-scanner https://github.com/google/osv-scanner/releases/latest/download/osv-scanner_linux_amd64
+          chmod +x osv-scanner
+      - name: pom.xml + package-lock.json dosyalarını tara
+        run: ./osv-scanner scan source --lockfile=pom.xml --lockfile=frontend/package-lock.json --lockfile=e2e/package-lock.json
+
+  code:
+    name: Kod güvenlik analizi (Semgrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install semgrep
+      - name: Semgrep (yalnızca yüksek önem kırar)
+        run: >-
+          semgrep scan --metrics=off --error --severity ERROR
+          --config p/java --config p/typescript --config p/react
+          --config p/owasp-top-ten --config p/secrets
+          --exclude e2e --exclude 'src/test' --exclude 'frontend/dist'
+
+  npm-audit:
+    name: Ön yüz paket denetimi (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Yüksek ve kritik açıklar (yalnızca uygulamaya giren paketler)
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high

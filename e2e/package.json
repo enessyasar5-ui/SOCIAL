@@ -1,0 +1,17 @@
+{
+  "name": "atla-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Atla! uçtan uca testleri (Playwright). Ayrıntı: docs/testing.md",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report",
+    "install-browser": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.52.0",
+    "@types/node": "24.12.2"
+  }
+}

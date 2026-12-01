@@ -1,0 +1,16 @@
+# Gitleaks ayarı: varsayılan kurallar + bilinçli istisnalar. Ayrıntı: docs/testing.md
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Bilinçli olarak herkese açık test/örnek değerleri (gerçek sır değil)"
+paths = [
+  # Testlere özel imza anahtarları ve test veritabanı parolası: yalnızca test/CI ortamında geçerli
+  '''src/test/.*''',
+  '''e2e/start-backend\.mjs''',
+  '''\.github/workflows/.*''',
+]
+regexes = [
+  # Eski, artık her ortamda REDDEDİLEN varsayılan JWT anahtarı (JwtUtil bunu engeller; testler doğrular)
+  '''change-me-please-change-me-please-1234567890''',
+]

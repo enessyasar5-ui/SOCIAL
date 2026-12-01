@@ -1,0 +1,26 @@
+import { expect, type Page } from '@playwright/test';
+
+/** Demo verisindeki hesaplar (yalnızca test veritabanında; parola 123456). */
+export const USERS = {
+  demo: 'demo@arkashollandbv.com',
+  driver800: 'driver800@arkashollandbv.com',
+  passengerBayrakli: 'yolcu.bayrakli@arkashollandbv.com',
+} as const;
+
+export async function login(page: Page, email: string, password = '123456') {
+  await page.goto('/auth');
+  await page.getByPlaceholder('Email').fill(email);
+  await page.getByPlaceholder('Sifre').fill(password);
+  await page.getByRole('button', { name: 'Giris yap' }).click();
+  await expect(page).toHaveURL(/\/profile$/);
+  await acceptUpdatedTermsIfAsked(page);
+}
+
+/** Güncel koşullar kabul edilmemişse uygulama bir kez onay ister (özellik: privacy). */
+export async function acceptUpdatedTermsIfAsked(page: Page) {
+  const accept = page.getByRole('button', { name: 'Okudum, kabul ediyorum' });
+  if (await accept.isVisible({ timeout: 3_000 }).catch(() => false)) {
+    await accept.click();
+    await expect(accept).toBeHidden();
+  }
+}
