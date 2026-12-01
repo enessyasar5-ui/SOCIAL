@@ -8,6 +8,7 @@ This repo is a backend-first social/events/transport product that is being prepa
 
 ## Where to look first
 
+0. `docs/claude-handoff.md` (current state, security invariants, how to test)
 1. `README.md`
 2. `docs/architecture.md`
 3. `docs/api-surface.md`

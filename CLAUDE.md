@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Start with `AGENTS.md`, then follow the documents it references.
+Start with `docs/claude-handoff.md` (current state, invariants, tests), then `AGENTS.md` and the documents it references.
 
 ## Project intent
 
