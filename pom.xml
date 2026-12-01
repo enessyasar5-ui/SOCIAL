@@ -107,4 +107,31 @@
         </plugins>
     </build>
 
+    <profiles>
+        <!--
+          Entegrasyon + guvenlik testleri (*IT.java): gercek uygulama + ayri MySQL test veritabani.
+          Calistirma:  .\scripts\maven.ps1 verify -Pintegration   (ayrinti: docs/testing.md)
+          Varsayilan "mvn test" bunlari calistirmaz; veritabani olmayan ortamda da hizli kalir.
+        -->
+        <profile>
+            <id>integration</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <goals>
+                                    <goal>integration-test</goal>
+                                    <goal>verify</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+
 </project>

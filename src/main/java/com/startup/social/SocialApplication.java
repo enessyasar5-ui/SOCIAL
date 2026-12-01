@@ -122,6 +122,7 @@ public class SocialApplication {
                                SubscriptionRepository subscriptionRepository,
                                PasswordEncoder passwordEncoder,
                                @Value("${app.seed.transport-demo.enabled:false}") boolean transportDemoSeedEnabled,
+                               @Value("${app.seed.demo-data.enabled:false}") boolean demoDataSeedEnabled,
                                PlatformTransactionManager transactionManager) {
         // Tum seed tek transaction'da calisir; aksi halde (open-in-view=false) Event.packages gibi
         // lazy iliskiler bos DB'de ilk acilista LazyInitializationException ile uygulamayi durdurur.
@@ -142,6 +143,12 @@ public class SocialApplication {
                     .orElseGet(() -> createPlan(subscriptionPlanRepository, "Haftalik Ulasim", "WEEKLY", "149.99"));
             subscriptionPlanRepository.findByName("Aylik Ulasim")
                     .orElseGet(() -> createPlan(subscriptionPlanRepository, "Aylik Ulasim", "MONTHLY", "499.99"));
+
+            // GUVENLIK: bilinen parolali (123456) demo hesaplar ve demo katalog YALNIZCA acikca izin verilince
+            // olusturulur (APP_SEED_DEMO_DATA_ENABLED=true; yerel gelistirme/test). Yayinda varsayilan kapali.
+            if (!demoDataSeedEnabled) {
+                return;
+            }
 
             User demoUser = userRepository.findByEmail("demo@arkashollandbv.com")
                     .orElseGet(() -> userRepository.save(createUser(

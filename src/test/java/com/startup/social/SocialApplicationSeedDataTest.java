@@ -238,6 +238,7 @@ class SocialApplicationSeedDataTest {
                 subscriptionRepository,
                 passwordEncoder,
                 true,
+                true, // demo verisi açık (yerel/test); yayında kapalıdır
                 org.mockito.Mockito.mock(PlatformTransactionManager.class)
         );
 
